@@ -15,6 +15,8 @@ HOST_ONLY=0
 EXPECTED_COMMIT_ARG=""
 CONFIRM_COMMIT=""
 MIGRATION_PATHS=()
+MIGRATION_BACKUP_ROOT="/var/backups/zephyrus"
+MIGRATION_BACKUP_KEEP=3
 
 usage() {
     cat <<'USAGE'
@@ -281,6 +283,23 @@ exec env \
 REMOTE_RELEASE
 }
 
+# Each --db release adds a ~5 GB full dump to the host root disk; unpruned they
+# reached 39 GB. Called only after a successful migration, so a failed release
+# keeps every earlier dump for recovery.
+prune_migration_backups() {
+    local backup_root="$1"
+    local keep="$2"
+    local stale
+
+    sudo sh -c 'ls -1dt "$1"/pre-migrate-*.dir 2>/dev/null || true' _ "$backup_root" \
+        | tail -n +"$((keep + 1))" \
+        | while IFS= read -r stale; do
+            [[ "$stale" == "$backup_root"/pre-migrate-*.dir ]] || continue
+            echo "🧹 Removing superseded migration backup: $stale"
+            sudo rm -rf -- "$stale" "${stale}.migrate-status.txt"
+        done
+}
+
 run_path_scoped_migrations() {
     local release_commit="$1"
     local deployed_commit
@@ -338,10 +357,10 @@ run_path_scoped_migrations() {
     )
 
     timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
-    backup_path="/var/backups/zephyrus/pre-migrate-${short_commit}-${timestamp}.dir"
+    backup_path="${MIGRATION_BACKUP_ROOT}/pre-migrate-${short_commit}-${timestamp}.dir"
     ledger_path="${backup_path}.migrate-status.txt"
 
-    sudo install -d -o postgres -g postgres -m 0700 /var/backups/zephyrus
+    sudo install -d -o postgres -g postgres -m 0700 "$MIGRATION_BACKUP_ROOT"
     if sudo test -e "$backup_path" || sudo test -e "$ledger_path"; then
         fail "migration backup target already exists"
     fi
@@ -373,6 +392,7 @@ run_path_scoped_migrations() {
         sudo -u www-data php artisan migrate:status --no-ansi
     )
     echo "✅ Path-scoped migration release completed for $release_commit"
+    prune_migration_backups "$MIGRATION_BACKUP_ROOT" "$MIGRATION_BACKUP_KEEP"
 }
 
 REPOSITORY_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
