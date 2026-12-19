@@ -5,6 +5,7 @@ namespace Tests\Feature\CarePathways;
 use App\Services\CarePathways\ApprovedPathwayCatalogReadService;
 use App\Services\CarePathways\CatalogImportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -19,6 +20,10 @@ class ApprovedPathwayCatalogReadServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // The read boundary filters on the grouper effective window (fixture: 2026-04-01..2026-09-30)
+        // as of now(); pin the clock inside that window so these tests do not expire with the calendar.
+        $this->travelTo(Carbon::parse('2026-08-01 12:00:00', 'UTC'));
 
         $this->configureCarePathwayFixture();
         $this->seedCarePathwayRawFixture();
@@ -68,6 +73,18 @@ class ApprovedPathwayCatalogReadServiceTest extends TestCase
         $this->assertCount(2, $candidates);
         $this->assertSame([1, 2], array_column($candidates, 'source_rank'));
         $this->assertSame([true, true], array_column(array_column($candidates, 'match'), 'requires_clinician_confirmation'));
+    }
+
+    public function test_versions_outside_the_grouper_effective_window_are_invisible(): void
+    {
+        $this->activateFixtureRelease();
+        $versionUuid = (string) DB::table('care_pathways.versions')->orderBy('source_rank')->value('pathway_version_uuid');
+        $reader = app(ApprovedPathwayCatalogReadService::class);
+
+        $this->assertNotNull($reader->findVersion($versionUuid, 'staff_reference', '2026-09-30'));
+        $this->assertNull($reader->findVersion($versionUuid, 'staff_reference', '2026-10-01'));
+        $this->assertNull($reader->findVersion($versionUuid, 'staff_reference', '2026-03-31'));
+        $this->assertSame([], $reader->candidatesForDrg('002', 'staff_reference', '2026-10-01'));
     }
 
     public function test_patient_audience_is_rejected_in_favor_of_the_patient_projection_boundary(): void
