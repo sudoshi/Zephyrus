@@ -33,7 +33,7 @@ export function ExecutiveBriefPanel() {
         </h2>
         <div className="flex items-center gap-3">
           <Link
-            href="/ops/executive-brief"
+            href={composed ? `/ops/executive-brief?run=${run.data?.agentRunId}` : '/ops/executive-brief'}
             className="text-xs font-medium text-healthcare-primary transition-colors duration-200 hover:text-healthcare-primary-hover dark:text-healthcare-primary-dark"
           >
             Full brief →

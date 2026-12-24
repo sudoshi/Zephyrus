@@ -143,6 +143,11 @@ export async function runAgent(agentKey: string): Promise<AgentRun> {
   return envelope(runSchema).parse(res.data).data;
 }
 
+export async function fetchAgentRun(runId: number): Promise<AgentRun> {
+  const res = await axios.get(`/api/ops/agents/runs/${runId}`);
+  return envelope(runSchema).parse(res.data).data;
+}
+
 // P6 WS-5: the cockpit ActionInboxModal decides approvals through the SAME
 // OperationalActionLifecycleService FSM as the standalone /ops/agent-inbox.
 export async function decideApproval(

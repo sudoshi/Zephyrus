@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const useRun = vi.hoisted(() => vi.fn());
-vi.mock('@/features/ops/hooks', () => ({ useRunAgent: useRun }));
+const useSaved = vi.hoisted(() => vi.fn());
+vi.mock('@/features/ops/hooks', () => ({ useRunAgent: useRun, useAgentRun: useSaved }));
 vi.mock('@/Components/Dashboard/DashboardLayout', () => ({
   default: ({ children }: { children: ReactNode }) => children,
 }));
@@ -21,13 +22,48 @@ const output = {
   },
 };
 const run = (over: Record<string, unknown> = {}) => ({
+  agentKey: 'executive_briefing_agent',
   status: 'completed', output, completedAtIso: '2026-12-23T12:00:00Z', blockedReason: null, toolCalls: [], evaluations: [], ...over,
 });
-const mutation = (over: Record<string, unknown>) => ({ mutate: vi.fn(), isPending: false, isError: false, error: null, data: undefined, ...over });
+const mutation = (over: Record<string, unknown>) => ({ mutate: vi.fn(), isIdle: false, isPending: false, isError: false, error: null, data: undefined, ...over });
 
-beforeEach(() => useRun.mockReset());
+beforeEach(() => {
+  useRun.mockReset();
+  useSaved.mockReset().mockReturnValue(mutation({}));
+  window.history.replaceState({}, '', '/ops/executive-brief');
+});
 
 describe('Executive brief', () => {
+  it('opens the brief the cockpit linked to without composing another', () => {
+    window.history.replaceState({}, '', '/ops/executive-brief?run=42');
+    const compose = mutation({ isIdle: true });
+    useRun.mockReturnValue(compose);
+    useSaved.mockReturnValue(mutation({ data: run() }));
+    render(<ExecutiveBrief />);
+    expect(useSaved).toHaveBeenCalledWith(42);
+    expect(screen.getByText(output.headline)).toBeVisible();
+    expect(compose.mutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh brief' }));
+    expect(compose.mutate).toHaveBeenCalledWith('executive_briefing_agent');
+  });
+
+  it('does not present another agent run as the brief', () => {
+    window.history.replaceState({}, '', '/ops/executive-brief?run=42');
+    useRun.mockReturnValue(mutation({ isIdle: true }));
+    useSaved.mockReturnValue(mutation({ data: run({ agentKey: 'capacity_commander' }) }));
+    render(<ExecutiveBrief />);
+    expect(screen.getByRole('alert')).toHaveTextContent('This brief could not be opened');
+    expect(screen.queryByText(output.headline)).toBeNull();
+  });
+
+  it('composes when the link carries no valid brief number', () => {
+    window.history.replaceState({}, '', '/ops/executive-brief?run=../1');
+    const compose = mutation({ isIdle: true });
+    useRun.mockReturnValue(compose);
+    render(<ExecutiveBrief />);
+    expect(compose.mutate).toHaveBeenCalledTimes(1);
+  });
+
   it('shows when the brief was composed', () => {
     useRun.mockReturnValue(mutation({ data: run() }));
     render(<ExecutiveBrief />);

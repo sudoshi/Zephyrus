@@ -2,10 +2,10 @@ import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
 import { OperationalDataError } from '@/Components/Operations/OperationalDataState';
 import { MetricTile, normalizeTone, Panel, ToneBadge } from './components';
-import { useRunAgent } from '@/features/ops/hooks';
+import { useAgentRun, useRunAgent } from '@/features/ops/hooks';
 import type { AgentRun } from '@/features/ops/types';
 import { Head } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { BadgeCheck, FileText, GitBranch, Layers, RefreshCcw, ShieldCheck, TrendingUp } from 'lucide-react';
 
 const HEADLINE_TONE: Record<string, string> = {
@@ -15,17 +15,30 @@ const HEADLINE_TONE: Record<string, string> = {
 };
 const NEUTRAL_TONE = 'border-healthcare-border bg-healthcare-surface dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark';
 
+/** The cockpit links to the brief it is showing, so both screens read the same run. */
+function linkedRunId(): number | null {
+  const value = new URLSearchParams(window.location.search).get('run') ?? '';
+  return /^[1-9]\d{0,14}$/.test(value) ? Number(value) : null;
+}
+
 export default function ExecutiveBrief() {
+  const [runId] = useState(linkedRunId);
+  const saved = useAgentRun(runId);
   const run = useRunAgent();
   const compose = () => run.mutate('executive_briefing_agent');
 
   useEffect(() => {
-    compose();
+    if (runId === null) compose();
     // Run once on mount; refresh is manual.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const data: AgentRun | undefined = run.data;
+  const showSaved = runId !== null && run.isIdle;
+  const data: AgentRun | undefined = showSaved ? saved.data : run.data ?? saved.data;
+  const isPending = showSaved ? saved.isPending : run.isPending;
+  const failed = showSaved
+    ? saved.isError || (data !== undefined && data.agentKey !== 'executive_briefing_agent')
+    : run.isError;
   const output = data?.output;
 
   return (
@@ -45,12 +58,16 @@ export default function ExecutiveBrief() {
           </button>
         }
       >
-        {run.isPending && !data ? (
+        {isPending && !data ? (
           <div className="rounded-md border border-healthcare-border p-6 text-sm text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark">
-            Composing executive brief...
+            {showSaved ? 'Loading executive brief...' : 'Composing executive brief...'}
           </div>
-        ) : run.isError || data?.status === 'failed' ? (
-          <OperationalDataError title="The executive brief could not be composed" error={run.error} onRetry={compose} />
+        ) : failed || data?.status === 'failed' ? (
+          <OperationalDataError
+            title={showSaved ? 'This brief could not be opened' : 'The executive brief could not be composed'}
+            error={showSaved ? saved.error : run.error}
+            onRetry={compose}
+          />
         ) : !output ? (
           <div className="rounded-md border border-healthcare-border p-6 text-sm text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark">
             No brief has been composed yet.
