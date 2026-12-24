@@ -69,4 +69,42 @@ class EddyLearningService
                 ->sortBy('net')->pluck('action_type')->values()->all(),
         ];
     }
+
+    /**
+     * Transparent breakdown of learned action weights for the Memory tab.
+     *
+     * @return array{enabled:bool, learned_at:?string, weights:array<int, array{action_type:string, approved:int, rejected:int, net:int}>}
+     */
+    public function summaryFor(User $user): array
+    {
+        $enabled = (bool) config('eddy.learning.enabled');
+        $profile = EddyUserProfile::where('user_id', $user->id)->first();
+        $tally = is_array($profile?->frequently_used) ? $profile->frequently_used : [];
+
+        $weights = collect($tally)
+            ->map(static fn (array $e, string $type): array => [
+                'action_type' => $type,
+                'approved' => (int) ($e['approved'] ?? 0),
+                'rejected' => (int) ($e['rejected'] ?? 0),
+                'net' => (int) ($e['approved'] ?? 0) - (int) ($e['rejected'] ?? 0),
+            ])
+            ->sortByDesc('net')
+            ->values()
+            ->all();
+
+        return [
+            'enabled' => $enabled,
+            'learned_at' => $profile?->learned_at?->toIso8601String(),
+            'weights' => $weights,
+        ];
+    }
+
+    /** Reset this operator's learned action weights (non-destructive to ops history). */
+    public function resetFor(User $user): void
+    {
+        EddyUserProfile::where('user_id', $user->id)->update([
+            'frequently_used' => [],
+            'learned_at' => null,
+        ]);
+    }
 }

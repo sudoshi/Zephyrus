@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.config import get_settings
-from app.routers import agent, eddy, embed, health
+from app.routers import agent, eddy, embed, health, voice
 
 settings = get_settings()
 
@@ -59,6 +59,7 @@ app.include_router(health.router)
 app.include_router(eddy.router)
 app.include_router(embed.router)
 app.include_router(agent.router)
+app.include_router(voice.router)
 
 
 @app.get("/")

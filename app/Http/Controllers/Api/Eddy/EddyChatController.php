@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Eddy\EddyChatRequest;
 use App\Models\Eddy\EddyConversation;
 use App\Services\Eddy\EddyChatService;
+use App\Services\Eddy\EddyLearningService;
+use App\Services\Eddy\EddyRailService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -15,7 +17,57 @@ class EddyChatController extends Controller
 {
     use ProxiesEddyChatStream;
 
-    public function __construct(private readonly EddyChatService $chat) {}
+    public function __construct(
+        private readonly EddyChatService $chat,
+        private readonly EddyRailService $rail,
+        private readonly EddyLearningService $learning,
+    ) {}
+
+    /** Report Eddy's active provider, PHI/BAA mode, and capabilities for the requested surface. */
+    public function status(Request $request): JsonResponse
+    {
+        $surface = $request->query('surface');
+
+        return response()->json([
+            'data' => $this->chat->statusFor($request->user(), is_string($surface) ? $surface : 'chat'),
+        ]);
+    }
+
+    /** Live operational snapshot for the Expanded Command Mode Right Rail. */
+    public function rail(Request $request): JsonResponse
+    {
+        $surface = is_string($request->query('surface')) ? $request->query('surface') : 'command_center';
+
+        return response()->json([
+            'data' => $this->rail->railFor($request->user(), $surface),
+        ]);
+    }
+
+    /** Bounded, deterministic 15-minute Huddle Prep Dossier for the current surface. */
+    public function huddlePrep(Request $request): JsonResponse
+    {
+        $surface = is_string($request->query('surface')) ? $request->query('surface') : 'rtdc';
+
+        return response()->json([
+            'data' => $this->rail->huddlePrepFor($request->user(), $surface),
+        ]);
+    }
+
+    /** Transparent view of this operator's learned preference weights. */
+    public function learning(Request $request): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->learning->summaryFor($request->user()),
+        ]);
+    }
+
+    /** Reset this operator's learned preference weights. */
+    public function resetLearning(Request $request): JsonResponse
+    {
+        $this->learning->resetFor($request->user());
+
+        return response()->json(['data' => ['reset' => true]]);
+    }
 
     /** Send a turn; returns the assistant reply + the conversation id. */
     public function chat(EddyChatRequest $request): JsonResponse
@@ -71,10 +123,17 @@ class EddyChatController extends Controller
             ->orderBy('eddy_message_id')
             ->get(['role', 'content', 'metadata', 'created_at'])
             ->map(fn ($m): array => [
+                'id' => (string) $m->eddy_message_id,
                 'role' => $m->role,
                 'content' => $m->content,
                 'provider' => $m->metadata['provider'] ?? null,
                 'model' => $m->metadata['model'] ?? null,
+                'route_reason' => $m->metadata['route_reason'] ?? null,
+                'fallback_reason' => $m->metadata['fallback_reason'] ?? null,
+                'proposed_action' => $m->metadata['proposed_action'] ?? null,
+                'drafts' => $m->metadata['drafts'] ?? [],
+                'follow_ups' => $m->metadata['follow_ups'] ?? [],
+                'sources' => $m->metadata['sources'] ?? [],
                 'createdAt' => $m->created_at,
             ]);
 

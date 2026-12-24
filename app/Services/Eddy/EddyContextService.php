@@ -5,7 +5,9 @@ namespace App\Services\Eddy;
 use App\Integrations\Healthcare\Services\SourceHealthDigestService;
 use App\Models\User;
 use App\Services\Ops\Agents\AgentToolRegistry;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Assembles the PHI-free LIVE OPERATIONS snapshot Eddy is given on every turn —
@@ -41,6 +43,10 @@ class EddyContextService
         }
 
         $summary = $snapshot['summary'] ?? [];
+        $integrationHealth = $this->integrationSourceHealth();
+        $surfaceDetail = $this->surfaceDetail($user, $surface);
+        $sources = $this->buildSourceBadges($summary, $integrationHealth, $surfaceDetail);
+
         $context = [
             'generated_at' => $snapshot['generatedAtIso'] ?? null,
             'overall_status' => $snapshot['status'] ?? 'success',
@@ -61,7 +67,9 @@ class EddyContextService
             ],
             // INT-OBS 6: contributing integration source health so Eddy never
             // reasons over a silently stale/synthetic feed as if it were live.
-            'integration_source_health' => $this->integrationSourceHealth(),
+            'integration_source_health' => $integrationHealth,
+            'sources' => $sources,
+            'surface_detail' => $surfaceDetail,
             'findings' => array_map(
                 static fn (array $f): array => [
                     'key' => $f['key'] ?? '',
@@ -77,6 +85,91 @@ class EddyContextService
         }
 
         return (array) $this->registry->redact($context);
+    }
+
+    /**
+     * Bounded, PHI-free surface-specific aggregate slice so Eddy sees domain-
+     * relevant telemetry beyond the house-wide capacity totals. Fail-open.
+     *
+     * @return array<string, mixed>
+     */
+    private function surfaceDetail(User $user, string $surface): array
+    {
+        $detail = ['surface' => $surface];
+
+        try {
+            if (in_array($surface, ['rtdc', 'improvement', 'command_center'], true) && Schema::hasTable('prod.barriers')) {
+                $detail['open_barriers'] = (int) DB::table('prod.barriers')
+                    ->whereNull('resolved_at')
+                    ->count();
+            }
+
+            if ($surface === 'ed' && Schema::hasTable('prod.ed_visits')) {
+                $detail['active_ed_visits'] = (int) DB::table('prod.ed_visits')
+                    ->whereNull('departed_at')
+                    ->where('is_deleted', false)
+                    ->count();
+            }
+
+            if ($surface === 'transport' && Schema::hasTable('prod.transport_requests')) {
+                $detail['active_transport_requests'] = (int) DB::table('prod.transport_requests')
+                    ->whereNotIn('status', ['completed', 'cancelled'])
+                    ->where('is_deleted', false)
+                    ->count();
+            }
+
+            if (in_array($surface, ['command_center', 'improvement'], true) || $user->hasRole(['super-admin', 'admin'])) {
+                $dq = $this->registry->call('data_quality.summary', [], $user);
+                if (is_array($dq)) {
+                    $detail['data_quality_status'] = $dq['status'] ?? $dq['overallStatus'] ?? 'unknown';
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::info('eddy.context.surface_detail_partial', ['surface' => $surface, 'error' => $e->getMessage()]);
+            $detail['partial'] = true;
+        }
+
+        return $detail;
+    }
+
+    /**
+     * Compact source-provenance pills surfaced inline on Eddy replies (Glance pattern).
+     *
+     * @param  array<string, mixed>  $summary
+     * @param  array<string, mixed>  $integrationHealth
+     * @param  array<string, mixed>  $surfaceDetail
+     * @return array<int, array{label:string, status:string, detail?:string}>
+     */
+    private function buildSourceBadges(array $summary, array $integrationHealth, array $surfaceDetail): array
+    {
+        $badges = [];
+
+        $lag = $summary['censusLagMinutes'] ?? null;
+        if ($lag === null) {
+            $badges[] = ['label' => 'Census', 'status' => 'stale', 'detail' => 'no timestamp'];
+        } elseif ((int) $lag > 60) {
+            $badges[] = ['label' => 'Census', 'status' => 'stale', 'detail' => "{$lag}m old"];
+        } else {
+            $badges[] = ['label' => 'Census', 'status' => 'live', 'detail' => "{$lag}m ago"];
+        }
+
+        $syntheticCount = (int) ($integrationHealth['synthetic_source_count'] ?? 0);
+        $liveCount = (int) ($integrationHealth['live_source_count'] ?? 0);
+        if ($integrationHealth['overall_status'] === 'unknown') {
+            $badges[] = ['label' => 'Feeds', 'status' => 'unavailable', 'detail' => 'digest unavailable'];
+        } elseif ($syntheticCount > 0 && $liveCount === 0) {
+            $badges[] = ['label' => 'Feeds', 'status' => 'simulated', 'detail' => "{$syntheticCount} synthetic"];
+        } elseif (($integrationHealth['any_degraded'] ?? false) || ($integrationHealth['any_stale'] ?? false)) {
+            $badges[] = ['label' => 'Feeds', 'status' => 'stale', 'detail' => (string) $integrationHealth['overall_status']];
+        } else {
+            $badges[] = ['label' => 'Feeds', 'status' => 'live', 'detail' => "{$liveCount} live"];
+        }
+
+        if (($surfaceDetail['partial'] ?? false) === true) {
+            $badges[] = ['label' => strtoupper((string) ($surfaceDetail['surface'] ?? 'surface')), 'status' => 'unavailable', 'detail' => 'partial'];
+        }
+
+        return $badges;
     }
 
     /**

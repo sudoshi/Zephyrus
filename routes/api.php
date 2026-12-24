@@ -34,6 +34,8 @@ use App\Http\Controllers\Api\Deployment\TransferRelationshipController;
 use App\Http\Controllers\Api\Eddy\EddyActionController;
 use App\Http\Controllers\Api\Eddy\EddyAdminController;
 use App\Http\Controllers\Api\Eddy\EddyChatController;
+use App\Http\Controllers\Api\Eddy\EddyToolController;
+use App\Http\Controllers\Api\Eddy\EddyVoiceController;
 use App\Http\Controllers\Api\Evs\EvsRequestController;
 use App\Http\Controllers\Api\Facility\FacilityModelController;
 use App\Http\Controllers\Api\Home\HomeCensusController;
@@ -534,8 +536,15 @@ Route::middleware(['web', 'auth', 'throttle:60,1', 'can:manageDeploymentConfig']
 
 // Eddy — process-aware AI agent (web session auth). Read-only chat in Phase 1.
 Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('eddy')->group(function () {
+    Route::get('/status', [EddyChatController::class, 'status']);
+    Route::get('/rail', [EddyChatController::class, 'rail']);
+    Route::get('/huddle-prep', [EddyChatController::class, 'huddlePrep']);
+    Route::get('/learning', [EddyChatController::class, 'learning']);
+    Route::post('/learning/reset', [EddyChatController::class, 'resetLearning']);
     Route::post('/chat', [EddyChatController::class, 'chat']);
     Route::post('/chat/stream', [EddyChatController::class, 'stream']);
+    Route::post('/tts', [EddyVoiceController::class, 'tts']);
+    Route::post('/transcribe', [EddyVoiceController::class, 'transcribe']);
     Route::get('/conversations', [EddyChatController::class, 'conversations']);
     Route::get('/conversations/{uuid}', [EddyChatController::class, 'conversation']);
     Route::delete('/conversations/{uuid}', [EddyChatController::class, 'destroy']);
@@ -543,6 +552,12 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('eddy')->group(funct
     Route::get('/actions/catalog', [EddyActionController::class, 'catalog']);
     Route::post('/actions/propose', [EddyActionController::class, 'propose'])
         ->middleware('can:useEddyActions');
+    Route::patch('/actions/{approvalUuid}', [EddyActionController::class, 'editDraft'])
+        ->middleware('can:useEddyActions');
+    Route::post('/actions/{approvalUuid}/approve', [EddyActionController::class, 'approveDraft'])
+        ->middleware('can:useEddyActions');
+    Route::post('/actions/dismiss', [EddyActionController::class, 'dismiss']);
+    Route::post('/tools/query', [EddyToolController::class, 'query']);
     Route::post('/agent/token', [EddyActionController::class, 'mintAgentToken'])
         ->middleware('can:useEddyActions');
 
@@ -560,6 +575,14 @@ Route::middleware([
     'throttle:machine-agent',
 ])->prefix('eddy/agent')->group(function () {
     Route::post('/actions/propose', [EddyActionController::class, 'propose']);
+});
+
+Route::middleware([
+    'auth:sanctum',
+    RequireMachineToken::class.':ops:read',
+    'throttle:machine-agent',
+])->prefix('eddy/agent')->group(function () {
+    Route::post('/tools/query', [EddyToolController::class, 'query']);
 });
 
 // Integration administration is a distinct, strict superuser boundary. General

@@ -4,9 +4,45 @@ import { EddyApprovalCard } from '@/Components/Eddy/EddyApprovalCard';
 import { useEddyStore, type EddyChatMessage } from '@/stores/eddyStore';
 
 vi.mock('@/features/eddy/api', () => ({
-  proposeEddyAction: vi.fn().mockResolvedValue({ action_uuid: 'u', approval_id: 1, status: 'approved', approved: true, tier: 'T1' }),
+  proposeEddyAction: vi.fn().mockResolvedValue({
+    action_uuid: 'u',
+    approval_id: 1,
+    approval_uuid: 'app-uuid-1',
+    action_type: 'flag_barrier',
+    tier: 'T1',
+    risk: 'low',
+    title: 'Imaging delay on 3W',
+    version: 1,
+    status: 'approved',
+    approved: true,
+  }),
+  editEddyDraft: vi.fn().mockResolvedValue({
+    action_uuid: 'u',
+    approval_id: 1,
+    approval_uuid: 'app-uuid-1',
+    action_type: 'flag_barrier',
+    tier: 'T1',
+    risk: 'low',
+    title: 'Edited title',
+    version: 2,
+    status: 'draft',
+    approved: false,
+  }),
+  approveEddyDraft: vi.fn().mockResolvedValue({
+    action_uuid: 'u',
+    approval_id: 1,
+    approval_uuid: 'app-uuid-1',
+    action_type: 'flag_barrier',
+    tier: 'T1',
+    risk: 'low',
+    title: 'Edited title',
+    version: 1,
+    status: 'approved',
+    approved: true,
+  }),
+  dismissEddyAction: vi.fn().mockResolvedValue(undefined),
 }));
-import { proposeEddyAction } from '@/features/eddy/api';
+import { approveEddyDraft, dismissEddyAction, proposeEddyAction } from '@/features/eddy/api';
 
 const message: EddyChatMessage = {
   id: 'a1',
@@ -51,10 +87,11 @@ describe('EddyApprovalCard', () => {
     await waitFor(() => expect(useEddyStore.getState().messages[0].proposalState).toBe('approved'));
   });
 
-  it('dismiss marks denied without calling the api (Eddy never executes)', () => {
+  it('dismiss marks denied, records rejection learning, and never calls proposeEddyAction', () => {
     const { getByText } = render(<EddyApprovalCard message={message} surface="rtdc" />);
     fireEvent.click(getByText('Dismiss'));
     expect(proposeEddyAction).not.toHaveBeenCalled();
+    expect(dismissEddyAction).toHaveBeenCalledWith('flag_barrier');
     expect(useEddyStore.getState().messages[0].proposalState).toBe('denied');
   });
 
@@ -62,5 +99,26 @@ describe('EddyApprovalCard', () => {
     const { container } = render(<EddyApprovalCard message={message} surface="rtdc" />);
     expect(container.innerHTML).not.toMatch(/\bbg-white\b/);
     expect(container.innerHTML).not.toMatch(/\bbg-gray-/);
+  });
+
+  it('supports inline edit before approval and approves saved drafts atomically by version', async () => {
+    const { getByText, getByLabelText, rerender } = render(<EddyApprovalCard message={message} surface="rtdc" />);
+    fireEvent.click(getByText('Edit'));
+    fireEvent.change(getByLabelText('Proposal title'), { target: { value: 'Updated 3W imaging hold' } });
+    fireEvent.click(getByText('Save revision'));
+
+    await waitFor(() =>
+      expect(proposeEddyAction).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Updated 3W imaging hold', approve: false }),
+      ),
+    );
+
+    const updated = useEddyStore.getState().messages[0];
+    expect(updated.proposalApprovalUuid).toBe('app-uuid-1');
+    rerender(<EddyApprovalCard message={updated} surface="rtdc" />);
+
+    fireEvent.click(getByText('Approve'));
+    await waitFor(() => expect(approveEddyDraft).toHaveBeenCalledWith('app-uuid-1', 1));
+    await waitFor(() => expect(useEddyStore.getState().messages[0].proposalState).toBe('approved'));
   });
 });

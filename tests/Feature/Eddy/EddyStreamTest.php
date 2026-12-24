@@ -62,8 +62,38 @@ class EddyStreamTest extends TestCase
         $this->assertSame(0, EddyCloudUsage::count());
 
         $cloud = $this->service()->prepareStream($user, ['message' => 'z', 'surface' => 'command_center']);
-        $this->service()->persistStreamResult($user, $cloud, ['clean_reply' => 'w', 'provider' => 'anthropic', 'model' => 'claude-sonnet-4-6']);
+        $assistant = $this->service()->persistStreamResult($user, $cloud, [
+            'clean_reply' => 'w',
+            'provider' => 'anthropic',
+            'model' => 'claude-sonnet-4-6',
+            'transport' => 'anthropic_messages',
+            'tokens_in' => 240,
+            'tokens_out' => 85,
+            'cost_usd' => 0.0021,
+            'route_reason' => 'cloud_first',
+            'sanitizer_redaction_count' => 0,
+            'request_hash' => 'abc123',
+        ]);
         $this->assertSame(1, EddyCloudUsage::count());
-        $this->assertSame('anthropic', EddyCloudUsage::firstOrFail()->provider);
+        $usage = EddyCloudUsage::firstOrFail();
+        $this->assertSame('anthropic', $usage->provider);
+        $this->assertSame(240, $usage->tokens_in);
+        $this->assertSame(85, $usage->tokens_out);
+        $this->assertSame('cloud_first', $usage->route_reason);
+        $this->assertSame(240, $assistant->metadata['tokens_in']);
+        $this->assertSame('cloud_first', $assistant->metadata['route_reason']);
+    }
+
+    public function test_status_endpoint_reports_provider_and_baa_phi_mode(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->getJson('/api/eddy/status?surface=rtdc')
+            ->assertOk()
+            ->assertJsonPath('data.surface', 'rtdc')
+            ->assertJsonPath('data.provider', 'ollama')
+            ->assertJsonPath('data.phi_mode', 'full')
+            ->assertJsonPath('data.capabilities.streaming', true);
     }
 }

@@ -144,6 +144,8 @@ class OllamaChatAdapter:
         num_predict = request.max_output_tokens or self.default_num_predict
         base_url = (self.profile.base_url or "").rstrip("/")
         full_content = ""
+        tokens_in = 0
+        tokens_out = 0
         try:
             async with self.client.stream(
                 "POST",
@@ -167,6 +169,8 @@ class OllamaChatAdapter:
                     except json.JSONDecodeError:
                         continue
                     if data.get("done"):
+                        tokens_in = int(data.get("prompt_eval_count", 0) or 0)
+                        tokens_out = int(data.get("eval_count", 0) or 0)
                         break
                     token = str(data.get("message", {}).get("content", ""))
                     if token:
@@ -183,7 +187,14 @@ class OllamaChatAdapter:
 
         yield ChatStreamEvent(
             kind="complete",
-            payload={"full_content": full_content, "model": self.profile.model, "latency_ms": round((time.perf_counter() - started) * 1000, 2)},
+            payload={
+                "full_content": full_content,
+                "model": self.profile.model,
+                "tokens_in": tokens_in,
+                "tokens_out": tokens_out,
+                "cost_usd": 0.0,
+                "latency_ms": round((time.perf_counter() - started) * 1000, 2),
+            },
         )
 
 
@@ -275,6 +286,159 @@ class AnthropicMessagesAdapter:
                 "tokens_in": tokens_in,
                 "tokens_out": tokens_out,
                 "cost_usd": estimate_cost(tokens_in=tokens_in, tokens_out=tokens_out, model=model),
+                "request_hash": request_hash,
+            },
+        )
+
+
+class GeminiGenerateContentAdapter:
+    """Google Gemini REST GenerateContent adapter (Fast Flash / Deep Pro + true SSE)."""
+
+    def __init__(
+        self,
+        *,
+        profile: ProviderProfile,
+        api_key: str,
+        client: httpx.AsyncClient,
+        base_url: str = "https://generativelanguage.googleapis.com",
+        max_output_tokens: int = 2400,
+        timeout_seconds: int = 60,
+    ) -> None:
+        if not api_key:
+            raise ValueError("Gemini API key must not be empty")
+        self.profile = profile
+        self.api_key = api_key
+        self.client = client
+        self.base_url = base_url.rstrip("/")
+        self.max_output_tokens = max_output_tokens
+        self.timeout_seconds = timeout_seconds
+
+    def _payload(self, request: ChatAdapterRequest) -> dict[str, Any]:
+        contents: list[dict[str, Any]] = []
+        for turn in request.history[-10:]:
+            role = turn.get("role")
+            content = turn.get("content")
+            if role in {"user", "assistant"} and content:
+                contents.append({
+                    "role": "model" if role == "assistant" else "user",
+                    "parts": [{"text": str(content)}],
+                })
+        contents.append({"role": "user", "parts": [{"text": request.message}]})
+        return {
+            "systemInstruction": {"parts": [{"text": request.system_prompt}]},
+            "contents": contents,
+            "generationConfig": {
+                "temperature": request.temperature,
+                "maxOutputTokens": request.max_output_tokens or self.max_output_tokens,
+            },
+        }
+
+    def _extract_candidate(self, data: dict[str, Any]) -> tuple[str, int, int]:
+        text_parts: list[str] = []
+        for cand in data.get("candidates") or []:
+            parts = ((cand or {}).get("content") or {}).get("parts") or []
+            for part in parts:
+                if isinstance(part, dict) and not part.get("thought") and isinstance(part.get("text"), str):
+                    text_parts.append(part["text"])
+        usage = data.get("usageMetadata") or {}
+        tokens_in = int(usage.get("promptTokenCount") or 0)
+        tokens_out = int(usage.get("candidatesTokenCount") or 0)
+        return "".join(text_parts), tokens_in, tokens_out
+
+    async def chat(self, request: ChatAdapterRequest) -> ChatAdapterResponse:
+        started = time.perf_counter()
+        request_hash = _compute_request_hash(request.system_prompt, request.history, request.message)
+        url = f"{self.base_url}/v1beta/models/{self.profile.model}:generateContent"
+        try:
+            response = await self.client.post(
+                url,
+                json=self._payload(request),
+                headers={"Content-Type": "application/json", "x-goog-api-key": self.api_key},
+                timeout=self.timeout_seconds,
+            )
+            response.raise_for_status()
+            data = response.json()
+        except httpx.TimeoutException as exc:
+            raise ChatAdapterError("Gemini timed out.", error_class="timeout", status_code=504, retryable=True) from exc
+        except httpx.HTTPStatusError as exc:
+            raise ChatAdapterError(
+                f"Gemini HTTP {exc.response.status_code}",
+                error_class=_classify_http_status(exc.response.status_code),
+                retryable=exc.response.status_code in {408, 429, 500, 502, 503, 504},
+            ) from exc
+        except Exception as exc:
+            raise ChatAdapterError(f"Gemini unavailable: {exc}", error_class="provider_unavailable", retryable=True) from exc
+
+        reply, tokens_in, tokens_out = self._extract_candidate(data)
+        return ChatAdapterResponse(
+            reply=reply,
+            provider="gemini",
+            transport="gemini_generate_content",
+            model=self.profile.model,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            cost_usd=estimate_cost(tokens_in=tokens_in, tokens_out=tokens_out, model=self.profile.model),
+            latency_ms=round((time.perf_counter() - started) * 1000, 2),
+            request_hash=request_hash,
+            raw=data,
+        )
+
+    async def stream(self, request: ChatAdapterRequest) -> AsyncGenerator[ChatStreamEvent, None]:
+        started = time.perf_counter()
+        request_hash = _compute_request_hash(request.system_prompt, request.history, request.message)
+        url = f"{self.base_url}/v1beta/models/{self.profile.model}:streamGenerateContent?alt=sse"
+        full_content = ""
+        tokens_in = 0
+        tokens_out = 0
+        try:
+            async with self.client.stream(
+                "POST",
+                url,
+                json=self._payload(request),
+                headers={"Content-Type": "application/json", "x-goog-api-key": self.api_key},
+                timeout=self.timeout_seconds,
+            ) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    raw = line[5:].strip()
+                    if not raw or raw == "[DONE]":
+                        continue
+                    try:
+                        chunk = json.loads(raw)
+                    except json.JSONDecodeError:
+                        continue
+                    text, ti, to = self._extract_candidate(chunk)
+                    if ti:
+                        tokens_in = ti
+                    if to:
+                        tokens_out = to
+                    if text:
+                        full_content += text
+                        yield ChatStreamEvent(kind="token", token=text)
+        except httpx.TimeoutException as exc:
+            yield ChatStreamEvent(kind="error", payload={"message": str(exc), "error_class": "timeout"})
+            return
+        except httpx.HTTPStatusError as exc:
+            yield ChatStreamEvent(
+                kind="error",
+                payload={"message": f"Gemini HTTP {exc.response.status_code}", "error_class": _classify_http_status(exc.response.status_code)},
+            )
+            return
+        except Exception as exc:
+            yield ChatStreamEvent(kind="error", payload={"message": str(exc), "error_class": "provider_unavailable"})
+            return
+
+        yield ChatStreamEvent(
+            kind="complete",
+            payload={
+                "full_content": full_content,
+                "model": self.profile.model,
+                "tokens_in": tokens_in,
+                "tokens_out": tokens_out,
+                "cost_usd": estimate_cost(tokens_in=tokens_in, tokens_out=tokens_out, model=self.profile.model),
+                "latency_ms": round((time.perf_counter() - started) * 1000, 2),
                 "request_hash": request_hash,
             },
         )

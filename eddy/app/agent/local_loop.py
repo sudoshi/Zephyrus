@@ -19,7 +19,13 @@ from typing import Any, Awaitable, Callable
 
 import httpx
 
-from app.agent.tools import AGENT_SYSTEM_PROMPT, ANTHROPIC_TOOLS, TOOL_NAMES
+from app.agent.tools import (
+    AGENT_SYSTEM_PROMPT,
+    ALL_ANTHROPIC_TOOLS,
+    ALL_TOOL_NAMES,
+    READ_TOOL_NAMES,
+    TOOL_NAMES,
+)
 
 # (action_type, tool_input) -> draft result dict (the Laravel proposal envelope).
 Dispatcher = Callable[[str, dict], Awaitable[dict]]
@@ -74,7 +80,7 @@ class LocalAgentLoop:
             "model": self.model,
             "max_tokens": self.max_tokens,
             "system": self.system_prompt,
-            "tools": ANTHROPIC_TOOLS,
+            "tools": ALL_ANTHROPIC_TOOLS,
             "messages": messages,
         }
         resp = await self.client.post(
@@ -116,11 +122,12 @@ class LocalAgentLoop:
                 tool_input = tu.get("input") or {}
                 result.tool_calls.append({"name": name, "input": tool_input})
 
-                if name not in TOOL_NAMES:
+                if name not in ALL_TOOL_NAMES:
                     outcome: dict = {"error": f"unknown tool '{name}'"}
                 else:
                     outcome = await self._safe_dispatch(name, tool_input)
-                    result.proposals.append({"action_type": name, "input": tool_input, "result": outcome})
+                    if name in TOOL_NAMES:
+                        result.proposals.append({"action_type": name, "input": tool_input, "result": outcome})
 
                 tool_results.append({
                     "type": "tool_result",
@@ -146,14 +153,25 @@ class LocalAgentLoop:
 def make_laravel_dispatcher(
     *, base_url: str, scoped_token: str, client: httpx.AsyncClient, subject: dict | None = None
 ) -> Dispatcher:
-    """Dispatcher that DRAFTS a proposal via the Laravel scoped-token callback.
-
-    Maps a tool call to `POST {base_url}/api/eddy/agent/actions/propose` carrying the
-    `ops:draft` bearer token. Never sends `ops:approve` — approval stays human.
+    """Dispatcher that routes read-only tools to `/api/eddy/agent/tools/query` and
+    write-draft proposals to `/api/eddy/agent/actions/propose` using the scoped
+    bearer token. Never sends `ops:approve` — approval stays human.
     """
-    endpoint = f"{base_url.rstrip('/')}/api/eddy/agent/actions/propose"
+    base = base_url.rstrip("/")
+    propose_endpoint = f"{base}/api/eddy/agent/actions/propose"
+    query_endpoint = f"{base}/api/eddy/agent/tools/query"
 
     async def _dispatch(action_type: str, tool_input: dict) -> dict:
+        if action_type in READ_TOOL_NAMES:
+            resp = await client.post(
+                query_endpoint,
+                json={"tool": action_type, "params": tool_input or {}},
+                headers={"Authorization": f"Bearer {scoped_token}", "Accept": "application/json"},
+                timeout=30.0,
+            )
+            resp.raise_for_status()
+            return resp.json()
+
         payload: dict[str, Any] = {
             "action_type": action_type,
             "scope_key": tool_input.get("scope_key"),
@@ -165,7 +183,7 @@ def make_laravel_dispatcher(
         if subject:
             payload.setdefault("scope_type", subject.get("subject_type"))
         resp = await client.post(
-            endpoint,
+            propose_endpoint,
             json={k: v for k, v in payload.items() if v is not None},
             headers={"Authorization": f"Bearer {scoped_token}", "Accept": "application/json"},
             timeout=30.0,

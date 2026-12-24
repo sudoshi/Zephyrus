@@ -68,6 +68,7 @@ class EddyProviderPolicyService
     public const TRANSPORTS = [
         'ollama_chat',
         'anthropic_messages',
+        'gemini_generate_content',
         'openai_responses',
         'openai_compatible_chat',
         'anthropic_compatible_proxy',

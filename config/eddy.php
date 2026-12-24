@@ -30,6 +30,15 @@ return [
         'block_on_detection' => filter_var(env('EDDY_PHI_BLOCK_ON_DETECTION', true), FILTER_VALIDATE_BOOL),
     ],
 
+    // Cloud BAA posture. In demo mode `enforce` defaults to false so Gemini Fast/Deep
+    // and HD neural voice work without blocking; flip EDDY_ENFORCE_BAA=true in
+    // production to strictly enforce signed BAAs before cloud voice or PHI egress.
+    'baa' => [
+        'enforce' => filter_var(env('EDDY_ENFORCE_BAA', false), FILTER_VALIDATE_BOOL),
+        'anthropic_signed' => filter_var(env('ANTHROPIC_BAA_SIGNED', false), FILTER_VALIDATE_BOOL),
+        'gemini_signed' => filter_var(env('GEMINI_BAA_SIGNED', false), FILTER_VALIDATE_BOOL),
+    ],
+
     // Cloud spend circuit breaker. When monthly spend crosses cutoff x budget,
     // the chat router force-locals (keeps Eddy answering on MedGemma).
     'budget' => [
@@ -47,6 +56,8 @@ return [
         'agent_cloud' => env('EDDY_AGENT_MODEL', 'claude-opus-4-8'),
         'agent_effort' => env('EDDY_AGENT_EFFORT', 'xhigh'),
         'chat_cloud' => env('EDDY_CLOUD_CHAT_MODEL', 'claude-sonnet-4-6'),
+        'gemini_fast' => env('EDDY_GEMINI_FAST_MODEL', 'gemini-3.5-flash-lite'),
+        'gemini_deep' => env('EDDY_GEMINI_DEEP_MODEL', 'gemini-3-flash-preview'),
         'chat_local' => env('EDDY_OLLAMA_MODEL', 'puyangwang/medgemma-27b-it:q4_0'),
         // Agent loop reaches Ollama only through an Anthropic-compatible proxy and
         // uses a tool-calling model (NOT MedGemma, which is not a reliable caller).
@@ -104,6 +115,18 @@ return [
     // Eddy's runner-up ordering shifts toward what this user actually sanctions.
     'learning' => [
         'enabled' => filter_var(env('EDDY_LEARNING_ENABLED', true), FILTER_VALIDATE_BOOL),
+    ],
+
+    // Phase 4 — calm, clear, professional neural voice (local Piper/Kokoro or Gemini HD TTS).
+    'voice' => [
+        'enabled' => filter_var(env('EDDY_VOICE_ENABLED', true), FILTER_VALIDATE_BOOL),
+        'default_voice' => env('EDDY_TTS_VOICE', 'Charon'),
+        'voices' => [
+            ['id' => 'Charon', 'label' => 'Charon · Calm & authoritative'],
+            ['id' => 'Orus', 'label' => 'Orus · Confident & executive'],
+            ['id' => 'Kore', 'label' => 'Kore · Crisp & clear'],
+            ['id' => 'Aoede', 'label' => 'Aoede · Warm & steady'],
+        ],
     ],
 
 ];
