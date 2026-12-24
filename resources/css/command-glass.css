@@ -58,6 +58,41 @@
   background: var(--z-selection);
   box-shadow: inset 0 1px var(--z-rim), 0 1px 4px var(--z-edge);
 }
+.z-view-switcher, .z-feed-actions {
+  --neu-bg: var(--z-solid);
+  --neu-text-primary: var(--z-ink);
+  --neu-shadow-raised-sm: 0 2px 5px var(--z-edge), inset 0 1px var(--z-rim);
+  --neu-shadow-raised: 2px 3px 6px var(--z-edge), -1px -1px 3px var(--z-rim);
+  --neu-shadow-raised-lg: 2px 4px 8px var(--z-edge), -1px -1px 3px var(--z-rim);
+  --neu-shadow-inset: inset 2px 2px 5px var(--z-edge), inset -1px -1px 2px var(--z-rim);
+  --command-transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+.z-view-switcher {
+  background: var(--z-solid);
+  border-color: var(--z-edge);
+  box-shadow: var(--neu-shadow-raised-sm);
+}
+.z-view-switcher [aria-selected=true] {
+  --neu-bg: var(--z-selection);
+  text-decoration: underline 2px;
+  text-underline-offset: 3px;
+}
+.z-command-button:hover:not(:disabled) { --neu-bg: var(--z-selection); }
+.z-command-button:focus-visible {
+  outline: 2px solid var(--z-ink) !important;
+  outline-offset: -2px;
+}
+.z-feed-actions .z-command-button { min-height: 2.5rem; }
+@media (prefers-reduced-motion: reduce) {
+  .z-command-button { --command-transition: none; }
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  .z-command-button { border: 1px solid currentColor !important; }
+}
+@media (max-width: 40rem) {
+  .z-overview .z-feed, .z-overview .z-feed > div { width: 100%; justify-content: space-between; }
+  .z-feed-actions .z-command-button { flex: 1 1 auto; min-height: 44px; }
+}
 .z-sheet {
   border-radius: 22px;
   box-shadow: inset 0 1px var(--z-rim), 0 14px 44px -10px rgb(4 17 40 / 38%);
@@ -82,10 +117,8 @@
 }
 .dark .z-desk .z-desk-actions select { color-scheme: dark; }
 .z-desk .z-desk-actions a { color: var(--z-ink); }
-.z-desk-actions a:hover, .z-overview .z-feed button:hover { background: var(--z-selection); }
+.z-desk-actions a:hover { background: var(--z-selection); }
 .z-overview .z-facility { border-radius: 24px; }
-.z-overview .z-feed { flex-wrap: wrap; flex-shrink: 1; }
-.z-overview .z-feed button { padding-inline: 12px; }
 .z-overview :is(.z-domain, .z-census, .z-outcome) {
   border-radius: 18px;
   border-color: var(--z-edge);

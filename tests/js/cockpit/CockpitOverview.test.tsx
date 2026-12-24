@@ -86,6 +86,24 @@ const renderOverview = (props: Partial<Parameters<typeof CockpitOverview>[0]> = 
   );
 
 describe('CockpitOverview', () => {
+  it('does not claim a live feed when the timestamp is missing', () => {
+    renderOverview({ updatedLabel: null });
+    expect(screen.getByText('Update time unknown')).toBeVisible();
+    expect(screen.queryByText('LIVE')).toBeNull();
+  });
+
+  it('keeps stale data visible and prevents duplicate refresh while fetching', () => {
+    const onRefresh = vi.fn();
+    renderOverview({ refreshing: true, stale: true, onRefresh, onOpenInbox: noop, inboxCount: 2 });
+    const refresh = screen.getByRole('button', { name: 'Refresh data' });
+    expect(refresh).toBeDisabled();
+    expect(refresh).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(refresh);
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(screen.getByText('STALE')).toBeVisible();
+    expect(screen.getByRole('button', { name: /Open action inbox.*2 pending approvals/ })).toBeEnabled();
+  });
+
   it('renders the full grammar: command bar, ticker, 8 census chips, 12 domain panels, 13 OKR cards, legend', () => {
     renderOverview();
 

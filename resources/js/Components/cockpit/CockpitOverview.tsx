@@ -23,7 +23,7 @@ import { OkrScorecard } from './OkrScorecard';
 interface CockpitOverviewProps {
   sections: CockpitSnapshotSections;
   role: CommandRole;
-  updatedLabel: string;
+  updatedLabel: string | null;
   refreshing: boolean;
   aging: boolean;
   stale: boolean;

@@ -5,6 +5,7 @@
 // urgency applies to the pill automatically — capacityStatus.status is the
 // logical state ('normal' renders grey; only a real surge earns amber/coral).
 import { useEffect, useState } from 'react';
+import { CommandButton } from '@/Components/CommandCenter/CommandButton';
 import type { CockpitSnapshotSections } from '@/types/cockpit';
 import { Surface } from '@/Components/ui/Surface';
 import { cockpitStatusStyle } from './statusStyle';
@@ -12,7 +13,7 @@ import { cockpitStatusStyle } from './statusStyle';
 interface CommandBarProps {
   facility: CockpitSnapshotSections['facility'];
   capacityStatus: CockpitSnapshotSections['capacityStatus'];
-  updatedLabel: string;
+  updatedLabel: string | null;
   refreshing: boolean;
   aging: boolean;
   stale: boolean;
@@ -88,71 +89,77 @@ export function CommandBar({
   return (
     <Surface className="z-facility flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" data-testid="cockpit-command-bar">
       <span className="flex min-w-0 flex-col leading-tight">
-        <span className="truncate text-base font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
+        <span className="break-words text-base font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
           {facility.name}
         </span>
         {facilitySub && (
-          <span className="truncate text-xs tabular-nums text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+          <span className="break-words text-xs tabular-nums text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
             {facilitySub}
           </span>
         )}
       </span>
 
       <span
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-healthcare-border dark:border-healthcare-border-dark px-2.5 py-1"
+        className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-healthcare-border dark:border-healthcare-border-dark px-2.5 py-1"
         data-testid="capacity-status-pill"
       >
         <span role="img" aria-label={pill.label} className="text-xs leading-none" style={{ color: pill.color }}>
           {pill.glyph}
         </span>
-        <span className="text-xs font-semibold uppercase tracking-wide text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
+        <span className="min-w-0 break-words text-xs font-semibold uppercase tracking-wide text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
           {capacityStatus.level}
         </span>
       </span>
 
-      <span className="z-feed ml-auto flex shrink-0 items-center gap-3">
-        {onOpenInbox && (
-          <button
-            type="button"
-            onClick={onOpenInbox}
-            data-testid="cockpit-inbox-button"
-            aria-label={`Open action inbox${inboxCount ? ` — ${inboxCount} pending approvals` : ''}`}
-            className="inline-flex items-center gap-1.5 rounded-md border border-healthcare-border dark:border-healthcare-border-dark
-                       bg-healthcare-surface dark:bg-healthcare-surface-dark
-                       px-2 py-1 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark
-                       shadow-sm transition-colors duration-300 hover:bg-healthcare-hover dark:hover:bg-healthcare-hover-dark"
-          >
-            Inbox
-            {typeof inboxCount === 'number' && inboxCount > 0 && (
-              <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-healthcare-warning dark:text-healthcare-warning-dark">
-                <span role="img" aria-label="Warning" className="leading-none">▲</span>
-                {inboxCount}
-              </span>
+      <div className="z-feed ml-auto flex max-w-full flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-col gap-0.5">
+            {updatedLabel === null ? (
+              <span className="text-xs font-semibold">Update time unknown</span>
+            ) : (
+              <>
+                <LiveBadge aging={aging} stale={stale} />
+                <span className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+                  Updated {updatedLabel}
+                </span>
+              </>
             )}
-          </button>
+          </div>
+          <Clock />
+        </div>
+        {(onOpenInbox || onRefresh) && (
+          <div className="z-feed-actions flex flex-wrap items-center gap-3">
+            {onOpenInbox && (
+              <CommandButton
+                onClick={onOpenInbox}
+                data-testid="cockpit-inbox-button"
+                aria-haspopup="dialog"
+                aria-label={`Open action inbox${inboxCount ? ` — ${inboxCount} pending approvals` : ''}`}
+              >
+                Inbox
+                {typeof inboxCount === 'number' && inboxCount > 0 && (
+                  <span className="inline-flex items-center gap-1 font-semibold tabular-nums">
+                    <span aria-hidden="true" className="leading-none text-healthcare-warning dark:text-healthcare-warning-dark">▲</span>
+                    {inboxCount}
+                  </span>
+                )}
+              </CommandButton>
+            )}
+            {onRefresh && (
+              <CommandButton
+                onClick={onRefresh}
+                disabled={refreshing}
+                aria-busy={refreshing}
+                aria-label="Refresh data"
+                variant={refreshing ? 'inset' : 'raised'}
+              >
+                <span className={refreshing ? 'motion-safe:animate-spin' : ''} aria-hidden="true">⟳</span>
+                {refreshing ? 'Refreshing…' : 'Refresh'}
+              </CommandButton>
+            )}
+          </div>
         )}
-        <LiveBadge aging={aging} stale={stale} />
-        <span className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-          Updated {updatedLabel}
-        </span>
-        {onRefresh && (
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={refreshing}
-            aria-label="Refresh data"
-            className="inline-flex items-center gap-1 rounded-md border border-healthcare-border dark:border-healthcare-border-dark
-                       bg-healthcare-surface dark:bg-healthcare-surface-dark
-                       px-2 py-1 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark
-                       shadow-sm transition-colors duration-300 hover:bg-healthcare-hover dark:hover:bg-healthcare-hover-dark
-                       disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <span className={refreshing ? 'inline-block motion-safe:animate-spin' : 'inline-block'} aria-hidden="true">{'⟳'}</span>
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
-        )}
-        <Clock />
-      </span>
+      </div>
     </Surface>
   );
 }

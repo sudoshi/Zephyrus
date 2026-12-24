@@ -230,10 +230,11 @@ export default function CommandCenter({
   const freshMs = scopedToken !== null
     ? (faceQuery.dataUpdatedAt > 0 ? faceQuery.dataUpdatedAt : NaN)
     : snapshotIso !== null ? Date.parse(snapshotIso) : NaN;
-  const ageMs = Number.isNaN(freshMs) ? 0 : nowMs - freshMs;
+  const hasTimestamp = Number.isFinite(freshMs);
+  const ageMs = hasTimestamp ? nowMs - freshMs : 0;
   const stale = ageMs > STALE_MS;
   const aging = !stale && ageMs > AGING_MS;
-  const updatedLabel = Number.isNaN(freshMs)
+  const updatedLabel = !hasTimestamp
     ? '—'
     : relativeTimeFrom(new Date(freshMs).toISOString(), nowMs);
   const refreshing = query.isFetching || (scopedToken !== null && faceQuery.isFetching);
@@ -245,9 +246,10 @@ export default function CommandCenter({
   const wasStale = useRef(stale);
   const [recoveryNote, setRecoveryNote] = useState('');
   useEffect(() => {
-    if (wasStale.current && !stale) setRecoveryNote('Live updates resumed. Data is current.');
+    if (!hasTimestamp || stale || aging) setRecoveryNote('');
+    else if (wasStale.current) setRecoveryNote('Live updates resumed. Data is current.');
     wasStale.current = stale;
-  }, [stale]);
+  }, [stale, aging, hasTimestamp]);
 
   return (
     <DashboardLayout wall={wall}>
@@ -304,7 +306,7 @@ export default function CommandCenter({
                 <CockpitOverview
                   sections={sections.data}
                   role={role}
-                  updatedLabel={updatedLabel}
+                  updatedLabel={hasTimestamp ? updatedLabel : null}
                   refreshing={refreshing}
                   aging={aging}
                   stale={stale}
