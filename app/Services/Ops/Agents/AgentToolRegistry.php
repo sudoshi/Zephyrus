@@ -7,6 +7,7 @@ use App\Services\Analytics\OperationsAnalyticsService;
 use App\Services\Cockpit\SnapshotBuilder;
 use App\Services\Ops\InterventionAttributionService;
 use App\Services\Rtdc\HouseCensusService;
+use App\Services\Transport\TransportOperationsService;
 use App\Support\Operations\DurationFormatter;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -120,7 +121,7 @@ class AgentToolRegistry
             ->whereNull('bed_assigned_at')
             ->where('is_deleted', false));
         $transportAtRisk = $this->countRows('prod.transport_requests', fn (Builder $query) => $query
-            ->whereIn('status', ['requested', 'assigned', 'in_progress', 'escalated'])
+            ->whereIn('status', TransportOperationsService::ACTIVE_STATUSES)
             ->where(function (Builder $inner): void {
                 $inner->where('priority', 'stat')
                     ->orWhere('needed_at', '<', now());

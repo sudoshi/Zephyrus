@@ -5,6 +5,8 @@ namespace Tests\Feature\Ops;
 use App\Models\User;
 use App\Services\CommandCenterDataService;
 use App\Services\Ops\Agents\AgentToolRegistry;
+use App\Services\Ops\OperationsRecommendationService;
+use App\Services\Transport\TransportOperationsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -82,6 +84,41 @@ final class ExecutiveBriefEvidenceTest extends TestCase
         $this->assertNull(app(AgentToolRegistry::class)->capacitySnapshot()['summary']['latestCensusAtIso']);
     }
 
+    public function test_a_recommendation_counts_every_boarder_the_command_center_counts(): void
+    {
+        $emergency = $this->unit('Emergency', 'ed');
+        DB::table('prod.ed_visits')->insert(array_map(fn (int $i): array => [
+            'patient_ref' => "many-boarders-{$i}", 'arrived_at' => now()->subHours(6), 'esi_level' => 2, 'disposition' => 'admitted',
+            'admit_decision_at' => now()->subHour(), 'bed_assigned_at' => null, 'unit_id' => $emergency,
+            'is_deleted' => false, 'created_at' => now(), 'updated_at' => now(),
+        ], range(1, 20)));
+
+        app(OperationsRecommendationService::class)->generate();
+        $recommendation = DB::table('ops.recommendations')->where('recommendation_type', 'ed_boarding')->first();
+
+        $this->assertSame(20, $this->cockpitCounts()['edBoarders']);
+        $this->assertSame('20 admitted ED patients awaiting bed assignment', $recommendation?->title);
+    }
+
+    public function test_transport_at_risk_matches_the_transport_board_until_the_trip_ends(): void
+    {
+        foreach (TransportOperationsService::ACTIVE_STATUSES as $status) {
+            $this->trip($status, 'stat', now()->addHour());
+        }
+        $this->trip('en_route', 'routine', now()->subMinutes(20)); // overdue
+        $this->trip('dispatched', 'routine', now()->addHour()); // on time
+        $this->trip('completed', 'stat', now()->subHour());
+        $this->trip('canceled', 'stat', now()->subHour());
+        $expected = count(TransportOperationsService::ACTIVE_STATUSES) + 1;
+
+        $this->assertSame($expected, app(TransportOperationsService::class)->overview()['metrics']['at_risk']);
+        $this->assertSame($expected, app(AgentToolRegistry::class)->capacitySnapshot()['summary']['transportAtRisk']);
+
+        app(OperationsRecommendationService::class)->generate();
+        $recommendation = DB::table('ops.recommendations')->where('recommendation_type', 'transport_sla_risk')->first();
+        $this->assertSame("{$expected} transport requests at SLA risk", $recommendation?->title);
+    }
+
     /** @return array{available: int, netBeds: int, edBoarders: int} */
     private function briefCounts(): array
     {
@@ -110,6 +147,15 @@ final class ExecutiveBriefEvidenceTest extends TestCase
         DB::table('prod.census_snapshots')->insert([
             'unit_id' => $unitId, 'captured_at' => $at, 'staffed_beds' => 30, 'occupied' => 30 - $available, 'available' => $available,
             'blocked' => 0, 'acuity_adjusted_capacity' => $available, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function trip(string $status, string $priority, mixed $neededAt): void
+    {
+        DB::table('prod.transport_requests')->insert([
+            'request_uuid' => (string) Str::uuid(), 'request_type' => 'inpatient', 'priority' => $priority, 'status' => $status,
+            'patient_ref' => 'parity-trip', 'origin' => '5 East', 'destination' => 'Imaging', 'requested_at' => now()->subHour(),
+            'needed_at' => $neededAt, 'created_at' => now(), 'updated_at' => now(),
         ]);
     }
 
