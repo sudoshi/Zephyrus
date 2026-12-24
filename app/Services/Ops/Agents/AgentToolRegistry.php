@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\Analytics\OperationsAnalyticsService;
 use App\Services\Cockpit\SnapshotBuilder;
 use App\Services\Ops\InterventionAttributionService;
+use App\Services\Rtdc\HouseCensusService;
 use App\Support\Operations\DurationFormatter;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -19,6 +20,7 @@ class AgentToolRegistry
     public function __construct(
         private readonly OperationsAnalyticsService $analytics,
         private readonly InterventionAttributionService $interventions,
+        private readonly HouseCensusService $census,
     ) {}
 
     /** @return array<string,array<string,mixed>> */
@@ -102,8 +104,11 @@ class AgentToolRegistry
         return $value;
     }
 
-    /** @return array<string,mixed> */
-    /** Public for the cockpit SnapshotBuilder, which embeds this document. */
+    /**
+     * Public for the cockpit SnapshotBuilder, which embeds this document.
+     *
+     * @return array<string,mixed>
+     */
     public function capacitySnapshot(): array
     {
         $capacity = $this->capacity();
@@ -159,35 +164,21 @@ class AgentToolRegistry
         ];
     }
 
-    /** @return array{staffed:int,occupied:int,available:int,blocked:int,latest_census_at:?string} */
+    /**
+     * Sums the same census rows as the command center, so both show one bed count.
+     *
+     * @return array{staffed:int,occupied:int,available:int,blocked:int,latest_census_at:?string}
+     */
     private function capacity(): array
     {
-        if (! Schema::hasTable('prod.census_snapshots')) {
-            return ['staffed' => 0, 'occupied' => 0, 'available' => 0, 'blocked' => 0, 'latest_census_at' => null];
-        }
-
-        $row = DB::selectOne(<<<'SQL'
-            WITH latest AS (
-                SELECT DISTINCT ON (unit_id)
-                    unit_id, staffed_beds, occupied, available, blocked, captured_at
-                FROM prod.census_snapshots
-                ORDER BY unit_id, captured_at DESC
-            )
-            SELECT
-                COALESCE(SUM(staffed_beds), 0) AS staffed,
-                COALESCE(SUM(occupied), 0) AS occupied,
-                COALESCE(SUM(available), 0) AS available,
-                COALESCE(SUM(blocked), 0) AS blocked,
-                MAX(captured_at) AS latest_census_at
-            FROM latest
-        SQL);
+        $rows = collect(Schema::hasTable('prod.census_snapshots') ? $this->census->latestPerUnit() : []);
 
         return [
-            'staffed' => (int) ($row->staffed ?? 0),
-            'occupied' => (int) ($row->occupied ?? 0),
-            'available' => (int) ($row->available ?? 0),
-            'blocked' => (int) ($row->blocked ?? 0),
-            'latest_census_at' => $row->latest_census_at ?? null,
+            'staffed' => (int) $rows->sum('staffed_beds'),
+            'occupied' => (int) $rows->sum('occupied'),
+            'available' => (int) $rows->sum('available'),
+            'blocked' => (int) $rows->sum('blocked'),
+            'latest_census_at' => $rows->max('captured_at'),
         ];
     }
 

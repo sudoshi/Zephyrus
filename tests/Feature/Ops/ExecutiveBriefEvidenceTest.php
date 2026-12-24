@@ -3,6 +3,7 @@
 namespace Tests\Feature\Ops;
 
 use App\Models\User;
+use App\Services\CommandCenterDataService;
 use App\Services\Ops\Agents\AgentToolRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +45,72 @@ final class ExecutiveBriefEvidenceTest extends TestCase
         $this->assertNotEmpty($lineage);
         $this->assertSame(['No records'], $lineage->where('domain', 'Capacity census')->pluck('detail')->all());
         $this->assertNotContains('', $lineage->pluck('detail')->all());
+    }
+
+    public function test_the_brief_and_the_command_center_count_the_same_beds_and_boarders(): void
+    {
+        $ward = $this->unit('5 East', 'med_surg');
+        $emergency = $this->unit('Emergency', 'ed');
+        $closed = $this->unit('Closed ward', 'med_surg', deleted: true);
+        $this->census($ward, available: 9, at: now()->subHours(3)); // superseded
+        $this->census($ward, available: 4, at: now()->subMinutes(5));
+        $this->census($emergency, available: 3, at: now()->subMinutes(5));
+        $this->census($closed, available: 20, at: now()->subMinutes(5));
+        DB::table('prod.bed_requests')->insert([
+            'patient_ref' => 'parity-request', 'source' => 'ed', 'acuity_tier' => 2, 'isolation_required' => 'none',
+            'required_unit_type' => 'any', 'status' => 'pending', 'is_deleted' => false, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('prod.ed_visits')->insert(array_map(fn (int $i): array => [
+            'patient_ref' => "parity-boarder-{$i}", 'arrived_at' => now()->subHours(6), 'esi_level' => 2, 'disposition' => 'admitted',
+            'admit_decision_at' => now()->subHours(3), 'bed_assigned_at' => null, 'unit_id' => $emergency,
+            'is_deleted' => false, 'created_at' => now(), 'updated_at' => now(),
+        ], [1, 2]));
+
+        $this->assertSame(['available' => 7, 'netBeds' => 6, 'edBoarders' => 2], $this->briefCounts());
+        $this->assertSame($this->cockpitCounts(), array_diff_key($this->briefCounts(), ['available' => true]));
+    }
+
+    public function test_the_brief_reads_the_bed_board_when_no_census_was_taken_as_the_command_center_does(): void
+    {
+        $ward = $this->unit('5 East', 'med_surg');
+        DB::table('prod.beds')->insert(array_map(fn (string $status, int $i): array => [
+            'unit_id' => $ward, 'label' => "5E-{$i}", 'status' => $status, 'is_deleted' => false, 'created_at' => now(), 'updated_at' => now(),
+        ], ['available', 'available', 'occupied'], [1, 2, 3]));
+
+        $this->assertSame(['available' => 2, 'netBeds' => 2, 'edBoarders' => 0], $this->briefCounts());
+        $this->assertSame($this->cockpitCounts(), array_diff_key($this->briefCounts(), ['available' => true]));
+        $this->assertNull(app(AgentToolRegistry::class)->capacitySnapshot()['summary']['latestCensusAtIso']);
+    }
+
+    /** @return array{available: int, netBeds: int, edBoarders: int} */
+    private function briefCounts(): array
+    {
+        $summary = app(AgentToolRegistry::class)->capacitySnapshot()['summary'];
+
+        return ['available' => $summary['availableBeds'], 'netBeds' => $summary['netBeds'], 'edBoarders' => $summary['edBoarders']];
+    }
+
+    /** @return array{netBeds: int, edBoarders: int} */
+    private function cockpitCounts(): array
+    {
+        $metrics = collect(app(CommandCenterDataService::class)->build()['heroMetrics'])->pluck('value', 'key');
+
+        return ['netBeds' => $metrics['net_beds'], 'edBoarders' => $metrics['ed_boarding']];
+    }
+
+    private function unit(string $name, string $type, bool $deleted = false): int
+    {
+        return (int) DB::table('prod.units')->insertGetId([
+            'name' => $name, 'type' => $type, 'staffed_bed_count' => 30, 'is_deleted' => $deleted, 'created_at' => now(), 'updated_at' => now(),
+        ], 'unit_id');
+    }
+
+    private function census(int $unitId, int $available, mixed $at): void
+    {
+        DB::table('prod.census_snapshots')->insert([
+            'unit_id' => $unitId, 'captured_at' => $at, 'staffed_beds' => 30, 'occupied' => 30 - $available, 'available' => $available,
+            'blocked' => 0, 'acuity_adjusted_capacity' => $available, 'created_at' => now(), 'updated_at' => now(),
+        ]);
     }
 
     private function brief(): array
