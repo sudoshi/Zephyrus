@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Models\PdsaCycle;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ProcessAnalysisTest extends TestCase
@@ -30,6 +31,24 @@ class ProcessAnalysisTest extends TestCase
 
         $response->assertOk()
             ->assertJsonStructure(['nodes', 'edges', 'metrics']);
+    }
+
+    public function test_process_data_requires_a_session(): void
+    {
+        config(['demo.auto_login_enabled' => false]);
+
+        $this->getJson('/improvement/api/nursing-operations')->assertUnauthorized();
+    }
+
+    public function test_the_page_offers_sample_maps_only_in_demo_mode(): void
+    {
+        foreach ([true, false] as $demo) {
+            config(['demo.enabled' => $demo]);
+
+            $this->actingAs($this->user)->get('/improvement/process')->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->component('Improvement/Process')
+                    ->where('sampleEvidence', $demo));
+        }
     }
 
     public function test_returns_admissions_data_by_default(): void

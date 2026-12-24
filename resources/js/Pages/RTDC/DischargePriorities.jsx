@@ -2,21 +2,24 @@ import React, { useState, useMemo } from 'react';
 import { router } from '@inertiajs/react';
 import { Icon } from '@iconify/react';
 import RTDCPageLayout from '@/Components/RTDC/RTDCPageLayout';
-import generateMockDischargeData from '@/utils/generateMockDischargeData';
+import { OperationalDataError } from '@/Components/Operations/OperationalDataState';
 import { formatDurationHours } from '@/lib/duration';
 import { ReadinessVector } from '@/Components/Ancillary';
 
-const DischargePriorities = (props) => {
-  const mockData = {
-    priority1: props?.priority1 ?? [],
-    priority2: props?.priority2 ?? [],
-    priority3: props?.priority3 ?? [],
-    priority4: props?.priority4 ?? [],
-    hospitals: props?.hospitals ?? [],
-    services: props?.services ?? [],
-    units: props?.units ?? [],
-    ...(props && Object.keys(props).length ? {} : generateMockDischargeData()),
-  };
+const PAGE_HEADING = {
+  title: 'Discharge Priorities',
+  subtitle: 'Ranking estimated from length of stay, open barriers and acuity. It is not a clinical assessment.',
+};
+
+// The server's Rapid / Steady / Slow compares length of stay with the expected
+// stay and counts open barriers; it does not observe the patient improving.
+const READINESS_LABEL = {
+  Rapid: 'Well past expected stay',
+  Steady: 'Past expected stay',
+  Slow: 'Not yet ready',
+};
+
+const DischargeBoard = (payload) => {
   const [selectedHospital, setSelectedHospital] = useState('all');
   const [selectedService, setSelectedService] = useState('all');
   const [selectedUnit, setSelectedUnit] = useState('all');
@@ -33,19 +36,20 @@ const DischargePriorities = (props) => {
     };
 
     return {
-      priority1: filterPatients(mockData.priority1),
-      priority2: filterPatients(mockData.priority2),
-      priority3: filterPatients(mockData.priority3),
-      priority4: filterPatients(mockData.priority4)
+      priority1: filterPatients(payload.priority1),
+      priority2: filterPatients(payload.priority2),
+      priority3: filterPatients(payload.priority3),
+      priority4: filterPatients(payload.priority4)
     };
-  }, [mockData, selectedHospital, selectedService, selectedUnit]);
+  }, [payload, selectedHospital, selectedService, selectedUnit]);
 
   const FilterSelect = ({ label, value, onChange, options }) => (
     <div className="flex items-center space-x-2">
-      <label className="text-sm font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-        {label}:
+      <label htmlFor={`discharge-${label}`} className="text-sm font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
+        {label}
       </label>
       <select
+        id={`discharge-${label}`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="rounded-md border-healthcare-border dark:border-healthcare-border-dark bg-healthcare-surface dark:bg-healthcare-surface-dark text-sm focus:ring-healthcare-primary focus:border-healthcare-primary"
@@ -72,7 +76,7 @@ const DischargePriorities = (props) => {
               Priority {priority}
             </h3>
             <span className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-              {patients.length} patients
+              {patients.length} of {payload.totals[priority]} patients
             </span>
           </div>
           <p className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark truncate">
@@ -82,6 +86,11 @@ const DischargePriorities = (props) => {
       </div>
       <div className="h-[calc(35vh-6rem)] overflow-y-auto">
         <div className="space-y-2">
+          {patients.length === 0 ? (
+            <p className="p-2 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+              {payload.totals[priority] > 0 ? 'No listed patient matches these filters.' : 'No patients in this tier.'}
+            </p>
+          ) : null}
           {patients.map((patient) => (
             <div
               key={patient.id}
@@ -90,10 +99,10 @@ const DischargePriorities = (props) => {
               <div className="flex justify-between items-start">
                 <div>
                   <h4 className="font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                    {patient.name}
+                    {patient.label}
                   </h4>
                   <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    {patient.age} years • {patient.hospital}
+                    {patient.hospital}
                   </p>
                   <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                     {patient.service} • {patient.unit}
@@ -104,7 +113,7 @@ const DischargePriorities = (props) => {
                     LOS: {formatDurationHours(patient.los == null ? null : Number(patient.los) * 24)} / {formatDurationHours(patient.expectedLos == null ? null : Number(patient.expectedLos) * 24)}
                   </p>
                   <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    Unit Capacity: {patient.unitCapacity}
+                    Unit capacity: {patient.unitCapacity ?? 'Not recorded'}
                   </p>
                 </div>
               </div>
@@ -116,7 +125,7 @@ const DischargePriorities = (props) => {
                     'Slow': 'bg-healthcare-warning/10 text-healthcare-warning dark:bg-healthcare-warning/20 dark:text-healthcare-warning-dark'
                   }[patient.improvement]
                 }`}>
-                  {patient.improvement} Improvement
+                  {READINESS_LABEL[patient.improvement] ?? 'Readiness not estimated'}
                 </span>
                 <span className={`px-2 py-1 rounded-full text-xs font-medium ${
                   {
@@ -125,7 +134,7 @@ const DischargePriorities = (props) => {
                     'High': 'bg-healthcare-critical/10 text-healthcare-critical dark:bg-healthcare-critical/20 dark:text-healthcare-critical-dark'
                   }[patient.risk]
                 }`}>
-                  {patient.risk} Risk
+                  {patient.risk} discharge risk
                 </span>
               </div>
               {(Array.isArray(patient.readiness) ? patient.readiness : [patient.imaging, patient.lab].filter(Boolean)).length > 0 ? (
@@ -141,34 +150,26 @@ const DischargePriorities = (props) => {
   );
 
   return (
-    <RTDCPageLayout>
-      <div className="flex justify-between items-center mb-3">
-        <div>
-          <h1 className="text-xl font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-            Discharge Priorities
-          </h1>
-          <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-            Prioritized list of patients for potential discharge based on unit capacity and patient progress
-          </p>
-        </div>
+    <RTDCPageLayout {...PAGE_HEADING}>
+      <div className="mb-3">
         <div className="flex flex-wrap gap-2">
           <FilterSelect
             label="Hospital"
             value={selectedHospital}
             onChange={setSelectedHospital}
-            options={mockData.hospitals}
+            options={payload.hospitals}
           />
           <FilterSelect
             label="Service"
             value={selectedService}
             onChange={setSelectedService}
-            options={mockData.services}
+            options={payload.services}
           />
           <FilterSelect
             label="Unit"
             value={selectedUnit}
             onChange={setSelectedUnit}
-            options={mockData.units}
+            options={payload.units}
           />
         </div>
       </div>
@@ -177,14 +178,14 @@ const DischargePriorities = (props) => {
         <PrioritySection
           priority={1}
           patients={filteredPriorityPatients.priority1}
-          description="Units with demand/capacity mismatch and patients showing readiness"
+          description="Units at 90% capacity or above with patients past expected stay"
           icon="heroicons:exclamation-circle"
           color="bg-healthcare-critical dark:bg-healthcare-critical-dark"
         />
         <PrioritySection
           priority={2}
           patients={filteredPriorityPatients.priority2}
-          description="Balanced units with patients showing rapid improvement"
+          description="Units below 90% capacity with patients well past expected stay"
           icon="heroicons:arrow-trending-up"
           color="bg-healthcare-success dark:bg-healthcare-success-dark"
         />
@@ -206,5 +207,11 @@ const DischargePriorities = (props) => {
     </RTDCPageLayout>
   );
 };
+
+const DischargePriorities = (props) => (Array.isArray(props.priority1) ? <DischargeBoard {...props} /> : (
+  <RTDCPageLayout {...PAGE_HEADING}>
+    <OperationalDataError title="Discharge priorities unavailable" onRetry={() => router.reload()} />
+  </RTDCPageLayout>
+));
 
 export default DischargePriorities;

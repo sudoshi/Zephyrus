@@ -6,6 +6,9 @@ use Carbon\CarbonInterface;
 
 final class SourceFreshness
 {
+    /** Ordinary drift between the source, database, and application clocks. */
+    private const SKEW_TOLERANCE_SECONDS = 300;
+
     /**
      * @return array{
      *   key:string,
@@ -29,13 +32,19 @@ final class SourceFreshness
         bool $synthetic = false,
         bool $degraded = false,
     ): array {
-        $ageMinutes = $lastObservedAt === null
+        $ageSeconds = $lastObservedAt === null
             ? null
-            : max(0, (int) floor((now()->getTimestamp() - $lastObservedAt->getTimestamp()) / 60));
+            : now()->getTimestamp() - $lastObservedAt->getTimestamp();
+        // A future observation says nothing about the present, so its age is
+        // withheld rather than clamped to zero and reported as current.
+        $skewed = $ageSeconds !== null && $ageSeconds < -self::SKEW_TOLERANCE_SECONDS;
+        $ageMinutes = $ageSeconds === null || $skewed
+            ? null
+            : max(0, (int) floor($ageSeconds / 60));
 
         $status = match (true) {
             $lastObservedAt === null => 'missing',
-            $degraded => 'degraded',
+            $degraded, $skewed => 'degraded',
             $ageMinutes <= $expectedCadenceMinutes => 'fresh',
             $ageMinutes <= $staleAfterMinutes => 'aging',
             default => 'stale',
@@ -51,7 +60,9 @@ final class SourceFreshness
             'expected_cadence_minutes' => $expectedCadenceMinutes,
             'stale_after_minutes' => $staleAfterMinutes,
             'synthetic' => $synthetic,
-            'message' => self::message($status, $label, $ageMinutes),
+            'message' => $skewed
+                ? "{$label} reports a time ahead of the server clock; its age cannot be confirmed."
+                : self::message($status, $label, $ageMinutes),
         ];
     }
 

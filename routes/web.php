@@ -55,7 +55,8 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 // Process Analysis API Routes
-Route::get('/improvement/api/nursing-operations', [ProcessAnalysisController::class, 'getNursingOperations']);
+Route::get('/improvement/api/nursing-operations', [ProcessAnalysisController::class, 'getNursingOperations'])
+    ->middleware('auth');
 
 // Rolling-demo health (FEEDBACK Wave 5) — public status for uptime monitors: last refresh,
 // source freshness, scheduler liveness. 200 healthy / 503 not. No PHI.

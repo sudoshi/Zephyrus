@@ -76,6 +76,7 @@ class RTDCDashboardController extends Controller
     {
         return Inertia::render('RTDC/AncillaryServices', [
             'unitServices' => $service->build(),
+            'simulated' => AncillaryServicesService::SIMULATED,
         ]);
     }
 

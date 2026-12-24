@@ -224,7 +224,7 @@ test.describe('Mobile Navigation', () => {
     const commandInput = page.locator('[placeholder*="Search"], [placeholder*="search"]');
     await expect(commandInput).toBeVisible({ timeout: 5000 });
     await commandInput.fill('rtdc');
-    await expect(page.getByRole('option', { name: /rtdc/i }).first()).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Search Zephyrus' }).getByRole('option', { name: /rtdc/i }).first()).toBeVisible();
   });
 });
 

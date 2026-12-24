@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * from the unit id + service so the demo is stable across refreshes and tied to
  * the real ward list (prod.units).
  *
- * Returned shape (matches generateDemoData() in resources/js/mock-data/rtdc.js):
+ * Returned shape:
  *   list<{ id:int, name:string, services: array<string, {value:int, trend: list<{time:string,value:int}>}|null> }>
  *
  * Ancillary wait-times have no upstream source system in this demo, so the
@@ -24,6 +24,9 @@ use Illuminate\Support\Facades\DB;
  */
 class AncillaryServicesService
 {
+    /** No wait-time source exists yet, so the page must label these values. */
+    public const SIMULATED = true;
+
     /** Service catalog mirrored from the frontend (id => category). */
     private const SERVICES = [
         'stress' => 'imaging',

@@ -71,6 +71,8 @@ vi.mock('@inertiajs/react', () => ({
     patch: vi.fn(),
     delete: vi.fn(),
     reload: vi.fn(),
+    // Subscribing returns an unsubscribe function, as Inertia does.
+    on: vi.fn(() => vi.fn()),
   },
   usePage: vi.fn(() => ({
     props: {

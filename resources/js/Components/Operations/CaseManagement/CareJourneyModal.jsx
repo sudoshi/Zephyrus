@@ -1,12 +1,13 @@
 import React from 'react';
 import Modal from '@/Components/Common/Modal';
 
-export default function CareJourneyModal({ children, onClose, open }) {
+export default function CareJourneyModal({ children, onClose, open, title }) {
   return (
     <Modal
       open={open}
       onClose={onClose}
-      maxWidth="5xl"
+      title={title}
+      maxWidth="3xl"
       showClose={true}
     >
       {children}

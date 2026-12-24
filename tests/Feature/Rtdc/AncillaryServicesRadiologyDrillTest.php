@@ -70,6 +70,7 @@ class AncillaryServicesRadiologyDrillTest extends TestCase
         $this->actingAs($user)->get('/rtdc/ancillary-services')->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('RTDC/AncillaryServices')
-                ->where('unitServices', $expected));
+                ->where('unitServices', $expected)
+                ->where('simulated', true));
     }
 }

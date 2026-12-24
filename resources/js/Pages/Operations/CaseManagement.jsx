@@ -1,66 +1,47 @@
 import React from 'react';
-import { Icon } from '@iconify/react';
-import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import { Head } from '@inertiajs/react';
+import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
 import CaseTracker from '@/Components/Operations/CaseManagement/CaseTracker';
+import { OperationalDataError, SourceFreshnessBanner } from '@/Components/Operations/OperationalDataState';
 import { Panel, EmptyState } from '@/Components/system';
-import {
-  mockProcedures as fallbackProcedures,
-  specialties as fallbackSpecialties,
-  locations as fallbackLocations,
-  stats as fallbackStats,
-} from '@/mock-data/case-management';
+import { formatOperatingDay } from '@/features/operations/operatingDay';
+import { useSnapshotRefresh } from '@/features/operations/useSnapshotRefresh';
 
-// Case Management rebuilt on the gold-standard design system: the delay banner
-// and the no-cases empty state use the shared Panel / EmptyState primitives.
-// The CaseTracker instrument (KPI cards, service/resource status, active
-// procedures table, care-journey modal) keeps all its interactive state and
-// live-data props (procedures, specialties, locations, stats).
+const PAYLOAD = ['procedures', 'specialties', 'locations', 'stats', 'operatingDay', 'source'];
 
-export default function CaseManagement({
-  procedures = fallbackProcedures,
-  specialties = fallbackSpecialties,
-  locations = fallbackLocations,
-  stats = fallbackStats,
-}) {
-  const procedureList = Array.isArray(procedures) ? procedures : [];
-  const hasProcedures = procedureList.length > 0;
-  const delayedCount = procedureList.filter(proc => proc.resourceStatus === "Delayed").length;
+// No default props: a missing payload is a fault to report, never a cue to
+// render sample cases beside real blood-bank and frozen-section gates.
+export default function CaseManagement({ procedures, specialties, locations, stats, operatingDay, source }) {
+  const { failed, refresh } = useSnapshotRefresh(PAYLOAD);
+  const available = Array.isArray(procedures) && Boolean(stats);
 
   return (
     <DashboardLayout>
-      <Head title="Case Management - ZephyrusOR" />
+      <Head title="Case Management" />
       <PageContentLayout
         title="Case Management"
-        subtitle="Monitor and manage surgical cases in real-time"
+        subtitle={operatingDay
+          ? `Simulation · Seeded operating day ${formatOperatingDay(operatingDay)}. Phases, delays and progress are simulated.`
+          : 'Simulation · Surgical cases for the latest seeded operating day'}
       >
         <div className="flex flex-col gap-5">
-          {delayedCount > 0 && (
-            <Panel className="p-3">
-              <div className="flex items-center space-x-2 text-healthcare-error dark:text-healthcare-error-dark">
-                <Icon icon="heroicons:exclamation-circle" className="h-4 w-4" />
-                <span>
-                  {delayedCount} procedures currently showing delays. Resource adjustment recommended.
-                </span>
-              </div>
-            </Panel>
-          )}
+          {available && source ? <SourceFreshnessBanner source={source} onRetry={refresh} /> : null}
+          {available && failed ? <p role="alert">Refresh failed. The previous snapshot may be outdated.</p> : null}
 
-          {hasProcedures ? (
+          {!available ? (
+            <OperationalDataError title="Case board unavailable" onRetry={refresh} />
+          ) : procedures.length === 0 ? (
+            <Panel className="p-4">
+              <EmptyState message="No surgical cases in this snapshot." icon="heroicons:calendar-days" />
+            </Panel>
+          ) : (
             <CaseTracker
-              procedures={procedureList}
-              specialties={specialties}
-              locations={locations}
+              procedures={procedures}
+              specialties={specialties ?? {}}
+              locations={locations ?? {}}
               stats={stats}
             />
-          ) : (
-            <Panel className="p-4">
-              <EmptyState
-                message="No surgical cases scheduled for the current operating day."
-                icon="heroicons:calendar-days"
-              />
-            </Panel>
           )}
         </div>
       </PageContentLayout>

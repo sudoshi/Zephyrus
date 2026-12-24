@@ -4,21 +4,21 @@ namespace App\Services\Operations;
 
 use App\Services\Lab\AnatomicPathologyService;
 use App\Services\Lab\BloodBankReadinessService;
-use App\Support\Hospital\HospitalManifest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Builds the Case Management ("live OR board") payload from the live `prod`
- * schema, matching the exact shape produced by App\Data\CaseManagementMockData
- * and consumed by resources/js/Pages/Operations/CaseManagement.jsx plus the
+ * Builds the Case Management (simulated OR board) payload from the `prod`
+ * schema, consumed by resources/js/Pages/Operations/CaseManagement.jsx plus the
  * CaseTracker / CareJourneyCard components.
  *
- * Returned keys (identical to the mock):
+ * Returned keys:
  *  - mockProcedures : list of procedure rows (the active OR board)
  *  - specialties    : map<displayName, {color,count,onTime,delayed}>
  *  - locations      : map<name, {total,inUse}>
  *  - stats          : {totalPatients,inProgress,delayed,completed,preOp}
+ *  - operatingDay   : the seeded day being projected, or null
+ *  - source         : freshness + synthetic flag (PerioperativeBoardSource)
  *
  * Sources: prod.or_cases, prod.or_logs, prod.services, prod.providers,
  * prod.rooms, prod.locations, prod.case_statuses, prod.case_types.
@@ -30,10 +30,9 @@ use Illuminate\Support\Facades\DB;
  *    would be empty. We therefore treat the most recent surgery_date as the
  *    active operating day and derive each case's live board attributes
  *    (phase / status / journey / resourceStatus) deterministically from stable
- *    row inputs (case_id, scheduled order). Every *visible* field — patient,
- *    procedure type, service, surgeon, room, location, start time, duration —
- *    is real data straight off the joined rows. The synthesis only animates the
- *    board state buckets that the seed does not record.
+ *    row inputs (case_id, scheduled order). Those four are SIMULATED, which is
+ *    why `source.synthetic` is always true here. Procedure type, service,
+ *    surgeon, room, location, start time and duration come off the joined rows.
  *  - All queries respect soft deletes (is_deleted = false).
  *  - The CaseTracker badge / service-line colors key on a small fixed palette
  *    (blue/green/pink/red/yellow) and on literal specialty strings; we reuse
@@ -67,9 +66,9 @@ class CaseManagementService
     private const PHASE_RECOVERY = 'Recovery';
 
     public function __construct(
-        private readonly HospitalManifest $manifest,
         private readonly BloodBankReadinessService $bloodBank,
         private readonly AnatomicPathologyService $pathology,
+        private readonly PerioperativeBoardSource $source,
     ) {}
 
     /** @return array<string,mixed> */
@@ -89,6 +88,8 @@ class CaseManagementService
                     'completed' => 0,
                     'preOp' => 0,
                 ],
+                'operatingDay' => null,
+                'source' => $this->source->forOperatingDay(null),
             ];
         }
 
@@ -110,6 +111,8 @@ class CaseManagementService
             'specialties' => $this->specialties($procedures),
             'locations' => $this->locations($anchor, $procedures),
             'stats' => $this->stats($procedures),
+            'operatingDay' => $anchor,
+            'source' => $this->source->forOperatingDay($anchor),
         ];
     }
 
@@ -183,7 +186,6 @@ class CaseManagementService
             $resourceStatus = $isDelayed ? 'Delayed' : 'On Time';
             $journey = $this->journeyFor($phase, $caseId);
 
-            $patient = $this->patientLabel((string) $r->patient_id, $caseId);
             $type = (string) ($r->primary_procedure !== null && $r->primary_procedure !== ''
                 ? $r->primary_procedure
                 : $r->case_type);
@@ -192,7 +194,9 @@ class CaseManagementService
 
             $procedures[] = [
                 'id' => $caseId,
-                'patient' => $patient,
+                // The case number identifies the row without exposing the source
+                // patient id or inventing a name a reader could mistake for one.
+                'patient' => "Case {$caseId}",
                 'type' => $type,
                 'specialty' => $service,
                 'status' => $status,
@@ -203,8 +207,9 @@ class CaseManagementService
                 'provider' => $surgeon,
                 'resourceStatus' => $resourceStatus,
                 'journey' => $journey,
-                'staff' => $this->staffFor($surgeon, $caseId),
-                'resources' => $this->resourcesFor($room, $isDelayed),
+                // prod.case_staff is not populated: name only the recorded surgeon.
+                'staff' => [['name' => $surgeon, 'role' => 'Surgeon']],
+                'resources' => [['name' => $room, 'status' => $isDelayed ? 'delayed' : 'onTime']],
             ];
 
             $index++;
@@ -266,66 +271,6 @@ class CaseManagementService
             self::PHASE_PROCEDURE => 45 + $jitter,          // 45..64
             default => 5 + ($caseId % 26),                  // 5..30
         };
-    }
-
-    /**
-     * Privacy-preserving patient label ("Last, F") derived deterministically
-     * from the synthetic patient id. The seed stores opaque ids (e.g. SIM4622),
-     * so we render a stable pseudonymized label rather than the raw id.
-     */
-    private function patientLabel(string $patientId, int $caseId): string
-    {
-        $surnames = [
-            'Johnson', 'Davis', 'Miller', 'Wilson', 'Moore', 'Taylor', 'Anderson',
-            'Thomas', 'Brown', 'Garcia', 'Martinez', 'Robinson', 'Clark', 'Rodriguez',
-            'Lee', 'Walker', 'Hall', 'Young', 'Allen', 'Scott', 'Green', 'Adams',
-            'Nelson', 'King', 'Wright', 'Lopez', 'Hill', 'Baker',
-        ];
-        $initials = ['A', 'B', 'C', 'D', 'E', 'J', 'K', 'L', 'M', 'P', 'R', 'S', 'T'];
-
-        $last = $surnames[$caseId % count($surnames)];
-        $first = $initials[$caseId % count($initials)];
-
-        return "{$last}, {$first}";
-    }
-
-    /**
-     * Build the care-team list. The seed does not populate prod.case_staff, so we
-     * compose a stable team anchored on the real primary surgeon.
-     *
-     * @return list<array{name:string,role:string}>
-     */
-    private function staffFor(string $surgeon, int $caseId): array
-    {
-        $anesthesiologists = $this->manifest->providerNames('perioperative');
-        $nurses = $this->manifest->nurseNames();
-
-        $anes = $anesthesiologists === []
-            ? $surgeon
-            : $anesthesiologists[$caseId % count($anesthesiologists)];
-        $scrub = $nurses === []
-            ? $surgeon
-            : $nurses[$caseId % count($nurses)];
-
-        return [
-            ['name' => $surgeon, 'role' => 'Surgeon'],
-            ['name' => $anes, 'role' => 'Anesthesiologist'],
-            ['name' => $scrub, 'role' => 'Scrub Nurse'],
-        ];
-    }
-
-    /**
-     * Resource roster for a case. The room is real; supporting equipment is a
-     * stable label set. Mirrors the mock's {name,status} shape.
-     *
-     * @return list<array{name:string,status:string}>
-     */
-    private function resourcesFor(string $room, bool $isDelayed): array
-    {
-        return [
-            ['name' => $room, 'status' => $isDelayed ? 'delayed' : 'onTime'],
-            ['name' => 'Anesthesia Machine', 'status' => 'onTime'],
-        ];
     }
 
     /**

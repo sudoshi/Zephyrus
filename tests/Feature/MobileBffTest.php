@@ -254,6 +254,8 @@ class MobileBffTest extends TestCase
         $orBoard = $this->getJson('/api/mobile/v1/or/board')
             ->assertOk()
             ->assertJsonStructure(['data' => ['rooms', 'metrics' => ['running', 'turnover', 'available', 'total', 'avg_turnover_min']]]);
+        $this->assertTrue($orBoard->json('data.source.synthetic'));
+        $this->assertSame($orBoard->json('data.source.status') !== 'fresh', $orBoard->json('meta.stale'));
         if ($orBoard->json('data.rooms') !== []) {
             $this->assertArrayHasKey('visual_status', $orBoard->json('data.rooms.0'));
         }

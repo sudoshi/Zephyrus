@@ -5,20 +5,18 @@ import { Section, MetricGrid, Panel, metric } from '@/Components/system';
 import {
     serviceCategories,
     services,
-    generateDemoData,
 } from '@/mock-data/rtdc';
-import { trendUtils } from '@/mock-data/rtdc-trends';
 import { Icon } from '@iconify/react';
 import TrendChart from '@/Components/Analytics/Common/TrendChart';
 import TrendsModal from '@/Components/RTDC/TrendsModal';
+import { OperationalDataError } from '@/Components/Operations/OperationalDataState';
 import { formatDurationMinutes } from '@/lib/duration';
 
 // Ancillary Services rebuilt on the gold-standard design system: the summary
 // KPIs are a single MetricGrid of KpiTiles (status dot + value + caption); the
 // service matrix/table and drill-down detail live in Panels under Section
-// headers. Per-unit ancillary data is server-computed and deterministic
-// (`unitServices` prop), falling back to the local generator only when absent —
-// no fabricated trends or sparklines are introduced.
+// headers. Every value and trend comes from the `unitServices` prop; `simulated`
+// says whether the server synthesised it. The page never fills a gap itself.
 
 const getStatusClasses = (value) => {
     if (value > 120) return 'bg-healthcare-critical/10 text-healthcare-critical dark:bg-healthcare-critical/20 dark:text-healthcare-critical-dark';
@@ -60,18 +58,12 @@ const drillOwnerLabel = (serviceInfo) => {
     return 'Radiology worklist';
 };
 
-const AncillaryServices = ({ unitServices = null }) => {
+const AncillaryServicesBoard = ({ unitServices, simulated }) => {
     const [viewMode, setViewMode] = useState('table'); // 'table' or 'matrix'
     const [selectedUnit, setSelectedUnit] = useState(null);
     const [expandedService, setExpandedService] = useState(null);
     const [showTrends, setShowTrends] = useState(false);
     const [trendsModalOpen, setTrendsModalOpen] = useState(false);
-    const [selectedTrendData, setSelectedTrendData] = useState(null);
-    // Server-computed, deterministic per-unit ancillary data (falls back to the
-    // local generator if the prop is ever absent).
-    const [demoData] = useState(() =>
-        unitServices && unitServices.length > 0 ? unitServices : generateDemoData()
-    );
 
     // Calculate summary metrics
     const calculateMetrics = () => {
@@ -80,19 +72,10 @@ const AncillaryServices = ({ unitServices = null }) => {
         let crossDepartmentImpact = 0;
         let totalWait = 0;
 
-        if (!demoData || !Array.isArray(demoData)) {
-            return {
-                totalRequests: 0,
-                criticalDelays: 0,
-                resourceUtilization: 0,
-                crossDepartmentImpact: 0,
-            };
-        }
-
         const unitsWithDelay = new Set();
 
         // Safely iterate through units and their services
-        demoData.forEach((unit) => {
+        unitServices.forEach((unit) => {
             if (!unit || !unit.services) return;
             Object.entries(unit.services || {}).forEach(([serviceId, service]) => {
                 if (service) {
@@ -127,8 +110,8 @@ const AncillaryServices = ({ unitServices = null }) => {
 
     const metrics = calculateMetrics();
 
-    // Gold-standard KPI wall: real, server-derived counts. Status follows the
-    // page's own thresholds; no sparklines (no honest per-metric series exists).
+    // Status follows the page's own thresholds; no sparklines (no per-metric
+    // series exists).
     const kpiMetrics = [
         metric({
             key: 'critical-delays',
@@ -141,22 +124,22 @@ const AncillaryServices = ({ unitServices = null }) => {
         }),
         metric({
             key: 'active-requests',
-            label: 'Active requests',
+            label: 'Services reporting',
             value: metrics.totalRequests,
             status: 'info',
-            caption: 'Current active ancillary service requests',
-            definition: 'Total in-progress ancillary service requests across all monitored units.',
+            caption: 'Unit and service pairs with a wait time',
+            definition: 'Number of unit and service pairs that carry a current wait time. It is not a count of open requests.',
         }),
         metric({
             key: 'resource-utilization',
-            label: 'Resource utilization',
+            label: 'Mean wait',
             value: metrics.resourceUtilization,
             unit: '%',
             status: metrics.resourceUtilization > 90 ? 'critical' : metrics.resourceUtilization > 75 ? 'warning' : 'success',
             target: 75,
             goodWhenDown: true,
-            caption: 'Mean wait as a share of the service window',
-            definition: `Average request wait time across services expressed against a ${formatMinutes(180)} service window.`,
+            caption: `Share of a ${formatMinutes(180)} service window`,
+            definition: `Mean wait across reporting services as a share of a ${formatMinutes(180)} window. It does not measure staff or equipment use.`,
         }),
         metric({
             key: 'cross-dept-impact',
@@ -164,7 +147,7 @@ const AncillaryServices = ({ unitServices = null }) => {
             value: metrics.crossDepartmentImpact,
             status: metrics.crossDepartmentImpact > 3 ? 'warning' : 'success',
             goodWhenDown: true,
-            caption: `Of ${demoData?.length ?? 0} units experiencing delays`,
+            caption: `Of ${unitServices.length} units experiencing delays`,
             definition: 'Number of distinct units with at least one service over its delay threshold.',
         }),
     ];
@@ -186,7 +169,7 @@ const AncillaryServices = ({ unitServices = null }) => {
     // Render Matrix View
     const renderMatrixView = () => (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {demoData.map((unit) => (
+            {unitServices.map((unit) => (
                 <Panel
                     key={unit.id}
                     className="group p-0 cursor-pointer"
@@ -343,7 +326,7 @@ const AncillaryServices = ({ unitServices = null }) => {
                     </tr>
                 </thead>
                 <tbody className="divide-y divide-healthcare-border dark:divide-healthcare-border-dark bg-healthcare-surface dark:bg-healthcare-surface-dark">
-                    {demoData.map((unit) => (
+                    {unitServices.map((unit) => (
 <tr
     key={unit.id}
     className="hover:bg-healthcare-background dark:hover:bg-healthcare-background-dark cursor-pointer transition-colors"
@@ -413,7 +396,7 @@ const AncillaryServices = ({ unitServices = null }) => {
                                                             {showTrends && (
                                                             <div className="mt-4">
                                                                 <TrendChart
-                                                                    data={trendUtils.generateServiceTrend(serviceInfo.category)}
+                                                                    data={service.trend}
                                                                     series={[{
                                                                         dataKey: 'value',
                                                                         name: 'Wait Time',
@@ -443,16 +426,19 @@ const AncillaryServices = ({ unitServices = null }) => {
     );
 
     return (
-        <RTDCPageLayout
-            title="Ancillary Services"
-            subtitle="Monitor and track hospital support services"
-        >
+        <RTDCPageLayout {...pageHeading}>
             <div className="flex flex-col gap-5">
+                {simulated ? (
+                    <p role="note" className="rounded-md border border-healthcare-info/30 bg-healthcare-info/5 px-3 py-2 text-sm text-healthcare-text-secondary dark:border-healthcare-info/30 dark:bg-healthcare-info/10 dark:text-healthcare-text-secondary-dark">
+                        <strong className="font-semibold">Simulated wait times.</strong> No ancillary wait-time source is connected.
+                        The Imaging, Laboratory and Pharmacy links open the recorded queues for that unit.
+                    </p>
+                ) : null}
                 {/* Summary Metrics */}
                 <Section
                     title="Service load"
                     icon="heroicons:squares-plus"
-                    summary={`${metrics.totalRequests} active requests across ${demoData?.length ?? 0} units`}
+                    summary={`${metrics.totalRequests} services reporting across ${unitServices.length} units`}
                 >
                     <MetricGrid metrics={kpiMetrics} />
                 </Section>
@@ -488,34 +474,7 @@ const AncillaryServices = ({ unitServices = null }) => {
                             </button>
                             <button
                                 className="ml-2 inline-flex items-center px-3 py-1.5 healthcare-button healthcare-button-primary text-sm font-medium rounded-md"
-                                onClick={() => {
-                                    // Generate trend data for all services
-                                    const allTrends = [];
-                                    demoData.forEach(unit => {
-                                        Object.entries(unit.services).forEach(([serviceId, service]) => {
-                                            if (service) {
-                                                const serviceInfo = services.find(s => s.id === serviceId);
-                                                if (serviceInfo) {
-                                                    const trend = trendUtils.generateServiceTrend(serviceInfo.category);
-                                                    allTrends.push({
-                                                        unitName: unit.name,
-                                                        serviceName: serviceInfo.name,
-                                                        trend
-                                                    });
-                                                }
-                                            }
-                                        });
-                                    });
-
-                                    if (allTrends.length > 0) {
-                                        setSelectedTrendData({
-                                            trend: allTrends[0].trend,
-                                            title: 'Service Wait Times',
-                                            allTrends
-                                        });
-                                    }
-                                    setTrendsModalOpen(true);
-                                }}
+                                onClick={() => setTrendsModalOpen(true)}
                             >
                                 <Icon icon="heroicons:chart-bar" className="w-4 h-4 mr-1.5" />
                                 Show Trends
@@ -623,11 +582,38 @@ const AncillaryServices = ({ unitServices = null }) => {
             <TrendsModal
                 isOpen={trendsModalOpen}
                 onClose={() => setTrendsModalOpen(false)}
-                data={selectedTrendData}
-                units={demoData}
+                units={unitServices}
+                simulated={simulated}
             />
         </RTDCPageLayout>
     );
+};
+
+const pageHeading = {
+    title: 'Ancillary Services',
+    subtitle: 'Monitor and track hospital support services',
+};
+
+const AncillaryServices = ({ unitServices, simulated = false }) => {
+    if (!Array.isArray(unitServices)) {
+        return (
+            <RTDCPageLayout {...pageHeading}>
+                <OperationalDataError title="Ancillary services unavailable" onRetry={() => router.reload()} />
+            </RTDCPageLayout>
+        );
+    }
+
+    if (unitServices.length === 0) {
+        return (
+            <RTDCPageLayout {...pageHeading}>
+                <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+                    No inpatient units are configured.
+                </p>
+            </RTDCPageLayout>
+        );
+    }
+
+    return <AncillaryServicesBoard unitServices={unitServices} simulated={simulated} />;
 };
 
 export default AncillaryServices;

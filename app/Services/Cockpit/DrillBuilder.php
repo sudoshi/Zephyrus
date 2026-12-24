@@ -353,7 +353,8 @@ class DrillBuilder
         }
 
         return [
-            'caption' => 'OR room board',
+            // Room states replay the recorded schedule against a simulated clock.
+            'caption' => 'OR room board (simulated from the recorded schedule)',
             'columns' => [
                 ['key' => 'room', 'header' => 'Room', 'align' => 'left'],
                 ['key' => 'state', 'header' => 'State', 'align' => 'left'],

@@ -54,11 +54,11 @@ describe('ancillary readiness surfaces', () => {
   it('renders imaging and Lab together in the RTDC vector and visits each bounded drill', () => {
     render(<DischargePriorities
       priority1={[{
-        id: 42, name: 'Demo Patient', age: 58, hospital: 'Summit Regional', unit: '5 East', service: 'Internal Medicine',
+        id: 42, label: 'Encounter 42', hospital: 'Summit Regional', unit: '5 East', service: 'Internal Medicine',
         los: 5, expectedLos: 4, unitCapacity: '92%', improvement: 'Rapid', risk: 'Low', priority: 1,
         imaging, lab, readiness: [imaging, lab],
       }]}
-      priority2={[]} priority3={[]} priority4={[]}
+      priority2={[]} priority3={[]} priority4={[]} totals={{ 1: 1, 2: 0, 3: 0, 4: 0 }}
       hospitals={['Summit Regional']} services={['Internal Medicine']} units={['5 East']}
     />);
 

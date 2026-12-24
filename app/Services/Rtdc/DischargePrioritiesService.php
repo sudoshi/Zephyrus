@@ -10,13 +10,13 @@ use Illuminate\Support\Facades\DB;
  * Builds the Discharge Priorities payload (resources/js/Pages/RTDC/DischargePriorities.jsx)
  * from the live `prod` schema (DB_SCHEMA=prod).
  *
- * The returned array reproduces — exactly — the shape that
- * resources/js/utils/generateMockDischargeData.js exported:
+ * Shape:
  *
  *   priority1, priority2, priority3, priority4 : list of patient objects with
- *     { id, name, age, hospital, unit, service, los, expectedLos,
- *       unitCapacity (string "NN%"), improvement (Rapid|Steady|Slow),
- *       risk (Low|Medium|High), priority (1..4) }
+ *     { id, label, hospital, unit, service, los, expectedLos,
+ *       unitCapacity (string "NN%", null without a census snapshot),
+ *       improvement (Rapid|Steady|Slow), risk (Low|Medium|High), priority (1..4) }
+ *   totals : patients per tier before the display cap
  *   hospitals, units, services : string[] (filter option lists)
  *
  * Tiering rationale (mirrors the four PrioritySection descriptions on the page):
@@ -27,9 +27,9 @@ use Illuminate\Support\Facades\DB;
  *   P4 — everyone else; reevaluate after 2 PM.
  *
  * Computation is deterministic and safe on empty tables: every accessor
- * returns empty collections rather than throwing. Names are derived
- * deterministically from patient_ref so the surface looks identical to the
- * mock while reflecting the live roster.
+ * returns empty collections rather than throwing. The roster carries no patient
+ * name or age, so rows are identified by encounter; inventing either would put a
+ * false identity on a list that staff act on.
  */
 class DischargePrioritiesService
 {
@@ -40,22 +40,6 @@ class DischargePrioritiesService
 
     /** GMLOS fallback (days) when a unit type has no reference row. */
     private const GMLOS_FALLBACK = 4.0;
-
-    /** Surname pool (matches generateMockDischargeData.js). */
-    private const LAST_NAMES = [
-        'Smith', 'Johnson', 'Williams', 'Brown', 'Jones',
-        'Garcia', 'Miller', 'Davis', 'Rodriguez', 'Martinez',
-        'Hernandez', 'Lopez', 'Gonzalez', 'Wilson', 'Anderson',
-        'Thomas', 'Taylor', 'Moore', 'Jackson', 'Martin',
-    ];
-
-    /** Given-name pool (matches generateMockDischargeData.js). */
-    private const FIRST_NAMES = [
-        'James', 'John', 'Robert', 'Michael', 'William',
-        'David', 'Richard', 'Joseph', 'Thomas', 'Charles',
-        'Mary', 'Patricia', 'Jennifer', 'Linda', 'Elizabeth',
-        'Barbara', 'Susan', 'Jessica', 'Sarah', 'Karen',
-    ];
 
     /** Clinical service inferred from unit type (drives the Service filter). */
     private const TYPE_SERVICE = [
@@ -72,6 +56,7 @@ class DischargePrioritiesService
      *     priority2: list<array<string,mixed>>,
      *     priority3: list<array<string,mixed>>,
      *     priority4: list<array<string,mixed>>,
+     *     totals: array<int,int>,
      *     hospitals: list<string>,
      *     units: list<string>,
      *     services: list<string>
@@ -112,14 +97,14 @@ class DischargePrioritiesService
 
             $los = $this->lengthOfStayDays($row->admitted_at);
             $gmlos = (float) ($gmlosByType[$unitType] ?? self::GMLOS_FALLBACK);
-            $occupancy = (int) ($occupancyByUnit[(int) $row->unit_id] ?? 0);
+            $occupancy = $occupancyByUnit[(int) $row->unit_id] ?? null;
             $barriers = (int) ($barriersByEncounter[(int) $row->encounter_id] ?? 0);
             $acuity = (int) ($row->acuity_tier ?? 2);
 
             $ratio = $gmlos > 0 ? $los / $gmlos : 1.0;
             $improvement = $this->improvement($ratio, $barriers);
             $risk = $this->risk($improvement, $barriers, $acuity);
-            $tier = $this->assignTier($occupancy, $improvement);
+            $tier = $this->assignTier($occupancy ?? 0, $improvement);
             $imaging = $imagingByEncounter->get((int) $row->encounter_id);
             $lab = $labByEncounter->get((int) $row->encounter_id);
             $medication = $medByEncounter->get((int) $row->encounter_id);
@@ -127,14 +112,13 @@ class DischargePrioritiesService
             $tiers[$tier][] = [
                 'patient' => [
                     'id' => (int) $row->encounter_id,
-                    'name' => $this->displayName((string) $row->patient_ref),
-                    'age' => $this->displayAge((string) $row->patient_ref),
+                    'label' => 'Encounter '.(int) $row->encounter_id,
                     'hospital' => $hospital,
                     'unit' => $unitName,
                     'service' => $service,
                     'los' => (int) round($los),
                     'expectedLos' => $this->expectedLos($row->expected_discharge_date, $row->admitted_at, $gmlos),
-                    'unitCapacity' => $occupancy.'%',
+                    'unitCapacity' => $occupancy === null ? null : $occupancy.'%',
                     'improvement' => $improvement,
                     'risk' => $risk,
                     'priority' => $tier,
@@ -152,6 +136,7 @@ class DischargePrioritiesService
             'priority2' => $this->finalizeTier($tiers[2], 2),
             'priority3' => $this->finalizeTier($tiers[3], 3),
             'priority4' => $this->finalizeTier($tiers[4], 4),
+            'totals' => array_map(count(...), $tiers),
             'hospitals' => [$hospital],
             'units' => array_values(array_map('strval', array_keys($unitOptions))),
             'services' => array_values(array_map('strval', array_keys($serviceOptions))),
@@ -203,9 +188,9 @@ class DischargePrioritiesService
         foreach ($rows as $row) {
             $staffed = (int) $row->staffed_beds;
             $occupied = (int) $row->occupied;
-            $out[(int) $row->unit_id] = $staffed > 0
-                ? (int) round($occupied / $staffed * 100)
-                : 0;
+            if ($staffed > 0) {
+                $out[(int) $row->unit_id] = (int) round($occupied / $staffed * 100);
+            }
         }
 
         return $out;
@@ -365,21 +350,5 @@ class DischargePrioritiesService
         }
 
         return self::TYPE_SERVICE[$unitType] ?? 'Internal Medicine';
-    }
-
-    /** Deterministic display name from a patient_ref. */
-    private function displayName(string $patientRef): string
-    {
-        $hash = crc32($patientRef);
-        $first = self::FIRST_NAMES[$hash % count(self::FIRST_NAMES)];
-        $last = self::LAST_NAMES[(int) ($hash / 7) % count(self::LAST_NAMES)];
-
-        return $first.' '.$last;
-    }
-
-    /** Deterministic plausible adult age from a patient_ref (25..85). */
-    private function displayAge(string $patientRef): int
-    {
-        return 25 + (crc32($patientRef.'-age') % 61);
     }
 }

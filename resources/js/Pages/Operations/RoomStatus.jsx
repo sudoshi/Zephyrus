@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { Icon } from '@iconify/react';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
@@ -7,25 +7,23 @@ import { StudyLink } from '@/Components/Common/StudyLink';
 import { Section, MetricGrid, Panel, metric } from '@/Components/system';
 import RoomStatusCard from '@/Components/RoomStatus/RoomStatusCard';
 import RoomDetailsModal from '@/Components/RoomStatus/RoomDetailsModal';
+import { SourceFreshnessBanner } from '@/Components/Operations/OperationalDataState';
+import { formatOperatingDay } from '@/features/operations/operatingDay';
+import { useSnapshotRefresh } from '@/features/operations/useSnapshotRefresh';
+
+const SNAPSHOT = ['roomStatus'];
 
 const RoomStatus = ({ roomStatus = null }) => {
     const [status, setStatus] = useState('all');
     const [selectedNumber, setSelectedNumber] = useState(null);
-    const [refreshing, setRefreshing] = useState(false);
-    const [failed, setFailed] = useState(false);
+    const { refreshing, failed, refresh: reload } = useSnapshotRefresh(SNAPSHOT);
     const hasSnapshot = Array.isArray(roomStatus?.rooms);
     const rooms = hasSnapshot ? roomStatus.rooms : [];
     const visible = status === 'all' ? rooms : rooms.filter(room => room.status === status);
     const selectedRoom = visible.find(room => room.number === selectedNumber);
     const refresh = () => {
-        setRefreshing(true);
-        setFailed(false);
         setSelectedNumber(null);
-        router.reload({
-            only: ['roomStatus'],
-            onError: () => setFailed(true),
-            onFinish: () => setRefreshing(false),
-        });
+        reload();
     };
 
     const stats = {
@@ -67,7 +65,9 @@ const RoomStatus = ({ roomStatus = null }) => {
             <Head title="Room Status" />
             <PageContentLayout
                 title="Room Status"
-                subtitle="Simulation · Seeded operating day with simulated timing and case details"
+                subtitle={roomStatus?.operatingDay
+                    ? `Simulation · Seeded operating day ${formatOperatingDay(roomStatus.operatingDay)} with simulated timing and case details`
+                    : 'Simulation · Seeded operating day with simulated timing and case details'}
                 headerContent={<StudyLink href="/analytics/or-utilization" label="Surgical deep dives" />}
             >
                 <div className="flex flex-col gap-5">
@@ -94,6 +94,7 @@ const RoomStatus = ({ roomStatus = null }) => {
                             </button>
                         </div>
                     </Panel>
+                    {hasSnapshot && roomStatus.source ? <SourceFreshnessBanner source={roomStatus.source} /> : null}
                     {failed && <p role="alert">Refresh failed. The previous snapshot may be outdated.</p>}
                     {!rooms.length ? (
                         <p role="status">{hasSnapshot ? 'No rooms in this snapshot.' : 'Room status unavailable.'}</p>
