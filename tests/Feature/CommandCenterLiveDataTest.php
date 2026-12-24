@@ -482,6 +482,24 @@ class CommandCenterLiveDataTest extends TestCase
     // 9. forecastDetail.predictedDischarges24h = sum(definite + probable).
     // -----------------------------------------------------------------------
 
+    public function test_diversion_hours_count_only_the_last_day_and_open_events(): void
+    {
+        $row = fn (Carbon $start, ?Carbon $end): array => [
+            'scope' => 'ed', 'started_at' => $start, 'ended_at' => $end, 'is_deleted' => false, 'created_at' => now(), 'updated_at' => now(),
+        ];
+        DB::table('prod.diversion_events')->insert([
+            $row(now()->subHours(30), now()->subHours(22)), // 2 h inside the window
+            $row(now()->subHours(10), now()->subHours(7)),
+            $row(now()->subHour(), null),
+            $row(now()->subHours(40), now()->subHours(30)), // outside
+        ]);
+
+        $metric = collect(app(CommandCenterDataService::class)->build()['outcomes']['metrics'])->firstWhere('key', 'diversion');
+
+        $this->assertSame(6, $metric['value']);
+        $this->assertSame('warning', $metric['status']);
+    }
+
     public function test_forecast_detail_predicted_discharges_24h(): void
     {
         $u1 = $this->insertUnit('FD Unit 1', 'med_surg');

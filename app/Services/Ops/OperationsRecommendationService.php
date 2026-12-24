@@ -91,7 +91,7 @@ class OperationsRecommendationService
             ->filter()
             ->sort()
             ->first();
-        $maxWaitMinutes = $oldestDecision ? now()->diffInMinutes($oldestDecision) : null;
+        $maxWaitMinutes = $this->minutesSince($oldestDecision);
         $risk = $visits->count() >= 6 || ($maxWaitMinutes !== null && $maxWaitMinutes >= 240) ? 'critical' : 'high';
 
         return [
@@ -326,7 +326,7 @@ class OperationsRecommendationService
         }
 
         $oldestHold = $pacuHolds->pluck('pacu_in_time')->filter()->sort()->first();
-        $maxHoldMinutes = $oldestHold ? now()->diffInMinutes($oldestHold) : null;
+        $maxHoldMinutes = $this->minutesSince($oldestHold);
         $risk = $pacuHolds->count() >= 2 || $upcomingCases->count() >= 6 || ($maxHoldMinutes !== null && $maxHoldMinutes >= 180)
             ? 'high'
             : 'medium';
@@ -784,6 +784,11 @@ class OperationsRecommendationService
             'createdAtIso' => $recommendation->created_at?->toIso8601String(),
             'updatedAtIso' => $recommendation->updated_at?->toIso8601String(),
         ];
+    }
+
+    private function minutesSince(mixed $time): ?int
+    {
+        return $time === null ? null : max(0, (int) round(Carbon::parse($time)->diffInMinutes(now())));
     }
 
     private function score(string $riskLevel, ?float $confidence): int

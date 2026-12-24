@@ -972,7 +972,7 @@ class CommandCenterDataService
         foreach ($diversionRows as $div) {
             $start = max(Carbon::parse($div->started_at), $window);
             $end = $div->ended_at ? Carbon::parse($div->ended_at) : Carbon::now();
-            $diversionHours += max(0, $end->diffInMinutes($start)) / 60;
+            $diversionHours += max(0, $start->diffInMinutes($end)) / 60;
         }
         $diversion = (int) round($diversionHours);
 

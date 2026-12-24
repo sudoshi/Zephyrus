@@ -699,7 +699,7 @@ class EdDashboardService
             $location = sprintf('%s %d', $area, ($id % 6) + 1);
             $provider = $providers[$id % count($providers)];
 
-            $waitMinutes = (int) round($now->diffInMinutes(Carbon::parse($row->arrived_at)));
+            $waitMinutes = max(0, (int) round(Carbon::parse($row->arrived_at)->diffInMinutes($now)));
 
             if ($row->disposition === 'admitted' && $row->bed_assigned_at === null) {
                 $nextAction = 'Awaiting Bed';
