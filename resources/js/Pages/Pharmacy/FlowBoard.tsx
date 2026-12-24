@@ -5,7 +5,7 @@ import PageContentLayout from '@/Components/Common/PageContentLayout';
 import { SourceFreshnessBadge } from '@/Components/Ancillary';
 import { usePharmacyFlowBoard } from '@/features/pharmacy/hooks';
 import { pharmacyFlowBoardSchema, type PharmacyFlowBoard, type PharmacySepsisTimer } from '@/features/pharmacy/schemas';
-import BarrierAnnotationDrawer from './BarrierAnnotationDrawer';
+import BarrierAnnotationDrawer from '@/Components/Ancillary/BarrierAnnotationDrawer';
 import { QueueForecastPanel } from './ForecastPanels';
 
 const STATE_STYLE = {
@@ -202,7 +202,7 @@ export default function FlowBoard({ flowBoard }: { flowBoard: PharmacyFlowBoard 
               <div className="text-right">
                 <p className="font-semibold tabular-nums">{item.ageMinutes} min</p>
                 <p className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{item.orderStatus}</p>
-                {board.canAnnotateBarriers && item.encounterLinked ? <BarrierAnnotationDrawer item={item} reasons={board.barrierReasons} onSaved={() => query.refetch()} /> : null}
+                {board.canAnnotateBarriers && item.encounterLinked ? <BarrierAnnotationDrawer endpoint="/api/pharmacy/barriers" domainLabel="Pharmacy" defaultOwner="Pharmacy operations" item={item} reasons={board.barrierReasons} onSaved={() => query.refetch()} /> : null}
               </div>
             </div>
           </article>;

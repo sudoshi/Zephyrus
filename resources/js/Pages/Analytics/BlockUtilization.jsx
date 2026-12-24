@@ -10,7 +10,6 @@ export default function BlockUtilization({ auth, blockUtilization }) {
   const viewParam = params.get('view') || 'service';
   
   const [activeTab, setActiveTab] = useState(viewParam);
-  const [showDevHeader, setShowDevHeader] = useState(false);
 
   // Update the activeTab when URL changes
   useEffect(() => {
@@ -62,20 +61,6 @@ export default function BlockUtilization({ auth, blockUtilization }) {
     >
       <Head title="Block Utilization" />
       <div className="space-y-6">
-        {/* Hidden dev header - double click to show */}
-        <div 
-          className="h-4 cursor-default"
-          onDoubleClick={() => setShowDevHeader(!showDevHeader)}
-        >
-          {showDevHeader && (
-            <div className="flex items-center py-4 mb-2 border-b border-healthcare-border dark:border-healthcare-border-dark">
-              <h2 className="text-xl font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                Block Utilization (Dev Mode)
-              </h2>
-            </div>
-          )}
-        </div>
-        
         {/* Top Navigation Tabs */}
         <TabNavigation 
           menuGroups={menuGroups}

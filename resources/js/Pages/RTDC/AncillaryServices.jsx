@@ -5,7 +5,7 @@ import { Section, MetricGrid, Panel, metric } from '@/Components/system';
 import {
     serviceCategories,
     services,
-} from '@/mock-data/rtdc';
+} from '@/constants/ancillaryServices';
 import { Icon } from '@iconify/react';
 import TrendChart from '@/Components/Analytics/Common/TrendChart';
 import TrendsModal from '@/Components/RTDC/TrendsModal';
