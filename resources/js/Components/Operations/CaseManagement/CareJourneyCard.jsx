@@ -45,12 +45,15 @@ function CareJourneyCard({ procedure }) {
         </dl>
       </Group>
 
-      {procedure.bloodBankGate || procedure.frozenSectionTimer ? (
-        <Group title="Laboratory readiness">
-          <div className="flex flex-wrap items-center gap-3">
-            <BloodBankGate gate={procedure.bloodBankGate} />
-            {procedure.frozenSectionTimer ? <FrozenSectionTimer timer={procedure.frozenSectionTimer} /> : null}
-          </div>
+      <Group title="Blood Bank readiness" note="Case requirement and compatibility gate">
+        {procedure.bloodBankGate
+          ? <BloodBankGate gate={procedure.bloodBankGate} />
+          : <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Not recorded</p>}
+      </Group>
+
+      {procedure.frozenSectionTimer ? (
+        <Group title="Frozen section" note="Active intraoperative interpretation timer">
+          <FrozenSectionTimer timer={procedure.frozenSectionTimer} />
         </Group>
       ) : null}
     </div>
