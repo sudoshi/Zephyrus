@@ -51,6 +51,7 @@ export interface LayerControl {
 }
 
 interface NavigatorToolbarProps {
+  onExplore?: () => void;
   summary: PatientFlowSummary | null;
   ambient: PatientFlowAmbient | null;
   lensTitle: string | null;
@@ -116,6 +117,7 @@ interface NavigatorToolbarProps {
 }
 
 export default function NavigatorToolbar({
+  onExplore,
   summary,
   ambient,
   lensTitle,
@@ -177,6 +179,8 @@ export default function NavigatorToolbar({
           {lensTitle ? ` · ${lensTitle}` : ''}
         </span>
       </div>
+
+      {onExplore && <button type="button" className="hospital-entry" onClick={onExplore}>Explore virtual hospital</button>}
 
       {/* E6 task mode — the one control that reshapes the rest (WN-6). */}
       <div className="patient-flow-task-mode" role="radiogroup" aria-label="Task mode">

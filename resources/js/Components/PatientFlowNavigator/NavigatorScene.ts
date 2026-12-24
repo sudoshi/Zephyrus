@@ -1,3 +1,5 @@
+import { HospitalWorld } from './HospitalWorld';
+import type { Space, Visit } from './hospitalDirectory';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -415,6 +417,7 @@ export class NavigatorScene {
   }
 
   private readonly onPointerDown = (event: PointerEvent): void => {
+    if (this.hospital) return;
     if (event.target !== this.renderer.domElement) return;
     const mesh = this.raycastHit(event);
     if (!mesh) return;
@@ -430,6 +433,7 @@ export class NavigatorScene {
    * clone (the focused-round pattern), and a redacted HTML chip at the cursor.
    */
   private readonly onPointerMove = (event: PointerEvent): void => {
+    if (this.hospital) return;
     if (!this.hoverEnabled) return;
     if (event.target !== this.renderer.domElement) {
       this.clearHover();
@@ -711,16 +715,38 @@ export class NavigatorScene {
     if (mesh) this.applySelection(mesh);
   }
 
-  loadModel(url: string, onLoaded: () => void, onError: () => void): void {
+  private hospital?: HospitalWorld;
+
+  setVisit(spaces: Space[], visit: Visit | null, navigate: (v: Visit) => void): void {
+    this.hospital?.dispose();
+    this.hospital = undefined;
+    this.orbit.enabled = !visit;
+    if (visit) {
+      this.clearHover();
+      this.hospital = new HospitalWorld(this.renderer.domElement, spaces, visit, navigate);
+    }
+  }
+
+  loadModel(url: string, onLoaded: (spaces: Space[]) => void, onError: () => void): void {
     new GLTFLoader().load(
       url,
       (gltf) => {
         if (this.disposed) return;
+        const spaces: Space[] = [];
         this.scene.add(gltf.scene);
         gltf.scene.traverse((object) => {
           const mesh = object as THREE.Mesh;
           if (!mesh.isMesh) return;
           this.baseObjects.push(mesh);
+          const data = mesh.userData;
+          if (data.code && data.category && Number.isFinite(data.floor)) {
+            spaces.push({
+              code: data.code, name: data.name || data.code, category: data.category,
+              floor: data.floor, unit_code: data.unit_code, ed_group: data.ed_group,
+              platform_type: data.platform_type, bed_code: data.bed_code,
+              x: mesh.position.x, z: mesh.position.z, width: mesh.scale.x, depth: mesh.scale.z,
+            });
+          }
 
           // E-2: glTF extras carry category — beds/corridors/rooms/ED render
           // as distinct materials (sceneVocabulary §5.2). `floor` and unknown
@@ -744,7 +770,7 @@ export class NavigatorScene {
             mesh.material.opacity = mesh.userData?.category === 'floor' ? 0.56 : 0.72;
           }
         });
-        onLoaded();
+        onLoaded(spaces);
       },
       undefined,
       (loadError) => {
@@ -1925,6 +1951,7 @@ export class NavigatorScene {
 
   dispose(): void {
     this.disposed = true;
+    this.hospital?.dispose();
     cancelAnimationFrame(this.animationId);
     window.removeEventListener('resize', this.onResize);
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
@@ -2018,7 +2045,8 @@ export class NavigatorScene {
     this.updateUnitLabels();
     const labelsEnd = performance.now();
     this.emitCameraText();
-    this.renderer.render(this.scene, this.camera);
+    if (this.hospital) this.hospital.render(this.renderer);
+    else this.renderer.render(this.scene, this.camera);
     const renderEnd = performance.now();
     this.sampleFrame('controls', controlsEnd - frameStart);
     this.sampleFrame('labels', labelsEnd - controlsEnd);
