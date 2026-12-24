@@ -58,7 +58,10 @@ export function EddySlideOver() {
       await streamEddyChat(
         { message, surface: ctx.surface, page_context: ctx.pageContext, conversation_id: conversationId },
         {
-          onConversationId: (id) => setConversationId(id),
+          onConversationId: (id) => {
+            // The dock may have been reset (account change) while this was in flight.
+            if (useEddyStore.getState().messages.some((m) => m.id === assistantId)) setConversationId(id);
+          },
           onToken: (token) => appendAssistant(assistantId, token),
           onComplete: ({ cleanReply, proposedAction, provider }) =>
             finalizeAssistant(assistantId, { content: cleanReply, provider, proposedAction }),

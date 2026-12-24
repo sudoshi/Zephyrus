@@ -94,6 +94,8 @@ export interface NavigationFeatures {
 
 export interface NavigationAccess {
   readonly effectiveRoles?: readonly string[];
+  /** The one duty a multi-role account chose to work as. Relevance only. */
+  readonly duty?: string | null;
   readonly can?: NavigationCapabilities;
   readonly features?: NavigationFeatures;
 }
@@ -108,7 +110,11 @@ export function navigationAccess(props: Partial<PageProps>): NavigationAccess {
 }
 
 export interface NavLeaf {
-  /** Relevance only. Grants and feature gates always apply first. */
+  /**
+   * Relevance only. Grants and feature gates always apply first. Names account
+   * roles and workforce role codes; an alias in config/authorization.php would
+   * grant the account role's capabilities, so spellings are listed here instead.
+   */
   readonly priorityFor?: readonly string[];
   readonly label: string;
   readonly href: string;
@@ -247,7 +253,7 @@ const EMERGENCY: NavDomain = {
     {
       title: 'Operations',
       items: [
-        { label: 'Triage', priorityFor: ['ed_nurse'], href: '/ed/operations/triage', icon: ListChecks },
+        { label: 'Triage', priorityFor: ['ed_nurse', 'emergency_nurse'], href: '/ed/operations/triage', icon: ListChecks },
         { label: 'Treatment', href: '/ed/operations/treatment', icon: HeartPulse },
         { label: 'Resource Management', href: '/ed/operations/resources', icon: Boxes },
         { label: 'Patient Flow', href: '/ed/analytics/flow', icon: Workflow },
@@ -275,7 +281,7 @@ const PERIOPERATIVE: NavDomain = {
     {
       title: 'Operations',
       items: [
-        { label: 'Room Status', priorityFor: ['periop_manager', 'or_nurse'], href: '/operations/room-status', icon: DoorOpen },
+        { label: 'Room Status', priorityFor: ['periop_manager', 'or_nurse', 'perioperative_nurse'], href: '/operations/room-status', icon: DoorOpen },
         { label: 'Block Schedule', href: '/operations/block-schedule', icon: CalendarClock },
         { label: 'Case Management', href: '/operations/cases', icon: ClipboardList },
       ],
@@ -305,7 +311,7 @@ const RADIOLOGY: NavDomain = {
     {
       title: 'Operations',
       items: [
-        { label: 'Imaging Flow Board', href: '/radiology', icon: Activity },
+        { label: 'Imaging Flow Board', priorityFor: ['radiologist', 'radiologic_technologist', 'ct_technologist', 'mri_technologist', 'sonographer'], href: '/radiology', icon: Activity },
         { label: 'Order Worklist', href: '/radiology/worklist', icon: ClipboardList },
         { label: 'Modality Utilization', href: '/radiology/modality', icon: ScanLine },
         { label: 'Reads & Results', href: '/radiology/reads', icon: FileText },
@@ -325,7 +331,7 @@ const LAB: NavDomain = {
     {
       title: 'Operations',
       items: [
-        { label: 'Laboratory Flow Board', href: '/lab', icon: Activity },
+        { label: 'Laboratory Flow Board', priorityFor: ['medical_laboratory_scientist'], href: '/lab', icon: Activity },
         { label: 'Specimen Tracker', href: '/lab/specimens', icon: FlaskConical },
         { label: 'Decision-Pending Results', href: '/lab/pending-decisions', icon: GitBranch },
         { label: 'Blood Bank Readiness', href: '/lab/blood-bank', icon: Droplets },
@@ -346,7 +352,7 @@ const PHARMACY: NavDomain = {
     {
       title: 'Operations',
       items: [
-        { label: 'Medication Flow Board', href: '/pharmacy', icon: Activity },
+        { label: 'Medication Flow Board', priorityFor: ['pharmacist', 'pharmacy_technician'], href: '/pharmacy', icon: Activity },
         { label: 'Discharge Med Readiness', href: '/pharmacy/discharge-meds', icon: ArrowRightCircle },
         { label: 'IV Room & Batches', href: '/pharmacy/iv-room', icon: Syringe },
         { label: 'Dispense & Delivery', href: '/pharmacy/dispense', icon: Truck },
@@ -700,7 +706,30 @@ export function visibleDomains(access: NavigationAccess): readonly NavDomain[] {
 }
 
 function relevant(item: NavLeaf, access: NavigationAccess): boolean {
-  return item.priorityFor?.some((role) => access.effectiveRoles?.includes(role)) ?? false;
+  const roles = access.effectiveRoles ?? [];
+  // A duty the account no longer holds is ignored, not honored.
+  const ranked = access.duty && roles.includes(access.duty) ? [access.duty] : roles;
+  return item.priorityFor?.some((role) => ranked.includes(role)) ?? false;
+}
+
+export interface DutyOption {
+  readonly role: string;
+  readonly label: string;
+}
+
+const dutyLabel = (role: string): string => {
+  const words = role.replaceAll('_', ' ').replace(/\b(ed|or|pi|ct|mri)\b/g, (word) => word.toUpperCase());
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** Duties worth switching between: none unless the choice would change the first task. */
+export function dutyOptions(access: NavigationAccess): readonly DutyOption[] {
+  const options = (access.effectiveRoles ?? [])
+    .map((role) => ({ role, tasks: priorityTasks({ ...access, duty: role }).map((item) => item.href).join() }))
+    .filter(({ tasks }) => tasks !== '');
+  return new Set(options.map(({ tasks }) => tasks)).size > 1
+    ? options.map(({ role }) => ({ role, label: dutyLabel(role) }))
+    : [];
 }
 
 export function projectDomains(domains: readonly NavDomain[], access: NavigationAccess): NavDomain[] {

@@ -1,16 +1,15 @@
 import React, { useEffect } from 'react';
 import { Dialog, DialogPanel } from '@headlessui/react';
 import { Command } from 'cmdk';
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { useUIStore } from '@/stores/uiStore';
-import { flattenNavigation, navigationAccess } from '@/config/navigationConfig';
-import type { PageProps } from '@/types';
+import { flattenNavigation } from '@/config/navigationConfig';
+import { useNavigationAccess } from '@/hooks/useNavigationAccess';
 
 export function CommandPalette() {
   const open = useUIStore((s) => s.commandPaletteOpen);
   const setOpen = useUIStore((s) => s.setCommandPaletteOpen);
-  const page = usePage<PageProps>();
-  const access = navigationAccess(page.props);
+  const access = useNavigationAccess();
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

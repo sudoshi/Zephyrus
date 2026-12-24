@@ -23,4 +23,13 @@ describe('navigation destinations fixture', () => {
     await expect(`${JSON.stringify(destinations, null, 2)}\n`)
       .toMatchFileSnapshot('../../Fixtures/json/navigation-destinations.json');
   });
+
+  it('lists the role names that ranking relies on', async () => {
+    const roles = [...new Set(NAVIGATION.flatMap((domain) => domain.groups.flatMap((group) => (
+      group.items.flatMap((item) => item.priorityFor ?? [])
+    ))))].sort();
+
+    await expect(`${JSON.stringify(roles, null, 2)}\n`)
+      .toMatchFileSnapshot('../../Fixtures/json/navigation-priority-roles.json');
+  });
 });

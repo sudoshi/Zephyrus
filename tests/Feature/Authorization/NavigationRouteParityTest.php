@@ -46,6 +46,15 @@ final class NavigationRouteParityTest extends TestCase
         $this->assertMenuMatchesServer('super_admin', $this->destinations());
     }
 
+    public function test_every_role_that_orders_the_menu_is_an_account_or_workforce_role(): void
+    {
+        $named = json_decode((string) file_get_contents(base_path('tests/Fixtures/json/navigation-priority-roles.json')), true, flags: JSON_THROW_ON_ERROR);
+        $workforce = array_keys((require config_path('hospital/staff-roles.php'))['staff_roles']);
+
+        $this->assertNotEmpty($workforce);
+        $this->assertSame([], array_values(array_diff($named, array_keys(config('authorization.role_capabilities')), $workforce)));
+    }
+
     #[DataProvider('roles')]
     public function test_gated_destinations_match_the_menu(string $role): void
     {

@@ -4,7 +4,8 @@ import { Search } from 'lucide-react';
 import DarkModeToggle from '@/Components/Common/DarkModeToggle';
 import { CommandPalette } from '@/components/ui/CommandPalette';
 import { useUIStore } from '@/stores/uiStore';
-import { isSectionActive, navigationAccess, visibleSections } from '@/config/navigationConfig';
+import { isSectionActive, visibleSections } from '@/config/navigationConfig';
+import { useNavigationAccess } from '@/hooks/useNavigationAccess';
 import type { PageProps } from '@/types';
 import { CockpitMenu } from './CockpitMenu';
 import { MobileNavDrawer } from './MobileNavDrawer';
@@ -19,7 +20,7 @@ interface TopNavbarProps {
 export function TopNavbar({ isDarkMode, setIsDarkMode }: TopNavbarProps) {
   const page = usePage<PageProps>();
   const url = page.url ?? '';
-  const access = navigationAccess(page.props);
+  const access = useNavigationAccess();
   const sections = visibleSections(access);
   const centeredSections = sections.filter((section) => ['cockpit', 'workspaces', 'study'].includes(section.key));
   const utilitySections = sections.filter((section) => !['cockpit', 'workspaces', 'study'].includes(section.key));

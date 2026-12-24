@@ -1,10 +1,12 @@
 import { Fragment } from 'react';
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { Menu, Transition } from '@headlessui/react';
-import { ChevronDown, LogOut, User } from 'lucide-react';
+import { Check, ChevronDown, LogOut, User } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import UserAvatar from '@/Components/UserAvatar';
-import { domainLocalNavigation, type NavigationAccess } from '@/config/navigationConfig';
+import { domainLocalNavigation, dutyOptions, type NavigationAccess } from '@/config/navigationConfig';
+import { useDutyStore } from '@/stores/dutyStore';
+import type { PageProps } from '@/types';
 
 export interface UserMenuItem {
   readonly label: string;
@@ -24,12 +26,22 @@ export function getUserMenuItems(access: NavigationAccess): UserMenuItem[] {
   ];
 }
 
+const itemClass = (active: boolean) => `flex w-full items-center px-4 py-2 text-sm transition-colors ${
+  active
+    ? 'bg-healthcare-hover text-healthcare-text-primary dark:bg-healthcare-hover-dark dark:text-healthcare-text-primary-dark'
+    : 'text-healthcare-text-secondary hover:bg-healthcare-hover/50 dark:text-healthcare-text-secondary-dark dark:hover:bg-healthcare-hover-dark/50'
+}`;
+
 interface UserMenuProps {
   access: NavigationAccess;
 }
 
 export function UserMenu({ access }: UserMenuProps) {
   const items = getUserMenuItems(access);
+  const userId = usePage<PageProps>().props.auth?.user?.id;
+  const setDuty = useDutyStore((state) => state.setDuty);
+  const duties = dutyOptions(access);
+  const currentDuty = duties.find(({ role }) => role === access.duty)?.role ?? null;
   let renderedAdministrationHeading = false;
 
   return (
@@ -51,6 +63,24 @@ export function UserMenu({ access }: UserMenuProps) {
         leaveTo="transform opacity-0 scale-95"
       >
         <Menu.Items className="z-glass z-sheet max-h-[75vh] overflow-y-auto absolute right-0 z-[70] mt-2 w-56 rounded-md border border-healthcare-border bg-healthcare-surface py-1 shadow-lg dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
+          {userId !== undefined && duties.length > 0 && (
+            <div role="group" aria-label="Working as" className="mb-1 border-b border-healthcare-border pb-1 dark:border-healthcare-border-dark">
+              <div aria-hidden="true" className="px-4 pb-1 pt-2 text-xs font-medium uppercase text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+                Working as
+              </div>
+              {[{ role: null, label: 'All my duties' }, ...duties].map(({ role, label }) => (
+                <Menu.Item key={label}>
+                  {({ active }) => (
+                    <button type="button" onClick={() => setDuty(userId, role)} className={itemClass(active)}>
+                      <Check className={`mr-2 h-4 w-4 ${role === currentDuty ? '' : 'invisible'}`} aria-hidden="true" />
+                      {label}
+                      {role === currentDuty ? <span className="sr-only"> (current)</span> : null}
+                    </button>
+                  )}
+                </Menu.Item>
+              ))}
+            </div>
+          )}
           {items.map((item) => {
             const showAdministrationHeading =
               item.section === 'administration' && !renderedAdministrationHeading;
@@ -66,11 +96,7 @@ export function UserMenu({ access }: UserMenuProps) {
                 <Menu.Item>
                   {({ active }) => {
                     const Icon = item.icon;
-                    const className = `flex w-full items-center px-4 py-2 text-sm transition-colors ${
-                      active
-                        ? 'bg-healthcare-hover text-healthcare-text-primary dark:bg-healthcare-hover-dark dark:text-healthcare-text-primary-dark'
-                        : 'text-healthcare-text-secondary hover:bg-healthcare-hover/50 dark:text-healthcare-text-secondary-dark dark:hover:bg-healthcare-hover-dark/50'
-                    }`;
+                    const className = itemClass(active);
                     if (item.action === 'logout') {
                       return (
                         <button type="button" onClick={() => router.post('/logout')} className={className}>
