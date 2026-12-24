@@ -200,6 +200,19 @@ export const cockpitSourceHealthSchema = z.object({
 });
 export type CockpitSourceHealth = z.infer<typeof cockpitSourceHealthSchema>;
 
+export const cockpitClinicalSafetySchema = z.object({
+  status: cockpitStateSchema,
+  news2RedCount: z.number(),
+  sep1AtRiskCount: z.number(),
+  overdueHarmBundlesCount: z.number(),
+  elevatedMissedCareUnitsCount: z.number(),
+  openConditionHelpCount: z.number(),
+  statConditionHelpCount: z.number(),
+  goodCatches7dCount: z.number(),
+  asOf: z.string(),
+});
+export type CockpitClinicalSafety = z.infer<typeof cockpitClinicalSafetySchema>;
+
 export const cockpitSnapshotSectionsSchema = z.object({
   asOf: z.string(),
   facility: z.object({
@@ -215,6 +228,7 @@ export const cockpitSnapshotSectionsSchema = z.object({
   // Optional + nullable: a snapshot built before this field, or one whose
   // digest failed, still parses cleanly.
   sourceHealth: cockpitSourceHealthSchema.nullish(),
+  clinicalSafety: cockpitClinicalSafetySchema.nullish(),
 });
 export type CockpitSnapshotSections = z.infer<typeof cockpitSnapshotSectionsSchema>;
 

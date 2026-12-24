@@ -69,6 +69,7 @@ export interface NavigationCapabilities {
   readonly view_administration?: boolean;
   readonly view_identity?: boolean;
   readonly view_cockpit_policy?: boolean;
+  readonly view_ai_governance?: boolean;
   readonly view_controlled_substances?: boolean;
   readonly view_user_audit?: boolean;
   readonly view_access_reviews?: boolean;
@@ -168,7 +169,7 @@ const RTDC: NavDomain = {
   icon: BedDouble,
   dashboardHref: '/rtdc/bed-tracking',
   dashboardLabel: 'Bed Tracking Board',
-  matchPrefixes: ['/rtdc'],
+  matchPrefixes: ['/rtdc', '/evs'],
   // P5: /rtdc/analytics/* re-homed to the Study altitude (Analytics domain).
   excludePrefixes: ['/rtdc/analytics'],
   groups: [
@@ -184,6 +185,7 @@ const RTDC: NavDomain = {
           requiredFeature: 'virtual_rounds',
         },
         { label: 'Bed Placement', href: '/rtdc/bed-placement', icon: ClipboardList },
+        { label: 'EVS Bed Turnover', priorityFor: ['evs'], href: '/evs', icon: RefreshCcw },
         { label: 'Ancillary Services', href: '/rtdc/ancillary-services', icon: Boxes },
         { label: 'Global Huddle', href: '/rtdc/global-huddle', icon: Users },
         { label: 'Unit Huddle', href: '/rtdc/unit-huddle', icon: Users },
@@ -399,6 +401,33 @@ const TRANSPORT: NavDomain = {
   ],
 };
 
+const PATIENT_SAFETY: NavDomain = {
+  key: 'patient-safety',
+  label: 'Patient Safety',
+  icon: ShieldCheck,
+  dashboardHref: '/safety/harm-prevention',
+  dashboardLabel: 'Harm Prevention Board',
+  matchPrefixes: ['/safety'],
+  groups: [
+    {
+      title: 'Inpatient Safety',
+      items: [
+        { label: 'Harm Prevention', priorityFor: ['bedside_nurse'], href: '/safety/harm-prevention', icon: ShieldCheck },
+        { label: 'I-PASS & HRO Huddles', href: '/safety/handoffs-huddles', icon: ClipboardCheck },
+        { label: 'NEWS2 & Sepsis (SEP-1)', href: '/safety/deterioration', icon: HeartPulse },
+      ],
+    },
+    {
+      title: 'HRO, Equity & Family Bridge',
+      items: [
+        { label: 'HRO Ledger & PSSM', href: '/safety/hro-pssm', icon: ListChecks },
+        { label: 'Health Equity & SDOH', href: '/safety/health-equity', icon: BarChart3 },
+        { label: 'Discharge & Family Bridge', href: '/safety/discharge-family', icon: DoorOpen },
+      ],
+    },
+  ],
+};
+
 const STAFFING: NavDomain = {
   key: 'staffing',
   label: 'Staffing',
@@ -407,6 +436,12 @@ const STAFFING: NavDomain = {
   dashboardLabel: 'Staffing Office',
   matchPrefixes: ['/staffing'],
   groups: [
+    {
+      title: 'Operations',
+      items: [
+        { label: 'Staffing Office', href: '/staffing', icon: Users },
+      ],
+    },
     {
       title: 'Administration',
       items: [
@@ -599,6 +634,8 @@ const ADMIN: NavDomain = {
         { label: 'User Management', href: '/users', icon: Users, requiredCapability: 'view_identity' },
         // P8 WS-6b — the cockpit threshold editor (band-edge tuning, audited).
         { label: 'Cockpit Thresholds', href: '/admin/cockpit/thresholds', icon: Settings, requiredCapability: 'view_cockpit_policy' },
+        { label: 'AI Providers', href: '/admin/ai-providers', icon: Bot, requiredCapability: 'view_ai_governance' },
+        { label: 'Data Protection', href: '/admin/data-protection', icon: Shield, requiredCapability: 'view_integrations' },
         {
           label: 'Enterprise Setup',
           href: '/admin/enterprise-setup',
@@ -667,7 +704,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     key: 'workspaces',
     title: 'Workspaces',
     icon: LayoutGrid,
-    domains: [RTDC, CARE_PATHWAYS, EMERGENCY, PERIOPERATIVE, RADIOLOGY, LAB, PHARMACY, TRANSPORT, STAFFING, PATIENT_COMMUNICATIONS, HOME],
+    domains: [RTDC, PATIENT_SAFETY, CARE_PATHWAYS, EMERGENCY, PERIOPERATIVE, RADIOLOGY, LAB, PHARMACY, TRANSPORT, STAFFING, PATIENT_COMMUNICATIONS, HOME],
   },
   { key: 'study', title: 'Study', icon: BookOpen, domains: [ANALYTICS, IMPROVEMENT] },
   {

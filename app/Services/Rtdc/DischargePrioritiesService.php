@@ -95,6 +95,8 @@ class DischargePrioritiesService
 
         $transportByEncounter = $this->openDischargeTransport();
 
+        $smoothingCounts = ['green' => 0, 'yellow' => 0, 'red' => 0, 'before11am' => 0, 'vdnAssigned' => 0, 'teachBackDone' => 0];
+
         foreach ($encounters as $row) {
             $unitType = (string) $row->unit_type;
             $unitName = (string) $row->unit_name;
@@ -117,6 +119,24 @@ class DischargePrioritiesService
             $lab = $labByEncounter->get((int) $row->encounter_id);
             $medication = $medByEncounter->get((int) $row->encounter_id);
 
+            $eddStatus = in_array($row->edd_status ?? 'yellow', ['green', 'yellow', 'red'], true)
+                ? (string) $row->edd_status
+                : 'yellow';
+            $smoothingCounts[$eddStatus]++;
+            if (! empty($row->target_discharge_before_11am)) {
+                $smoothingCounts['before11am']++;
+            }
+            if (! empty($row->virtual_discharge_nurse_assigned)) {
+                $smoothingCounts['vdnAssigned']++;
+            }
+            if (! empty($row->teach_back_completed_at)) {
+                $smoothingCounts['teachBackDone']++;
+            }
+
+            $orderToDischargeMin = ! empty($row->discharge_order_at)
+                ? max(0, (int) Carbon::parse($row->discharge_order_at)->diffInMinutes(now()))
+                : null;
+
             $tiers[$tier][] = [
                 'patient' => [
                     'id' => (int) $row->encounter_id,
@@ -130,6 +150,13 @@ class DischargePrioritiesService
                     'improvement' => $improvement,
                     'risk' => $risk,
                     'priority' => $tier,
+                    'eddStatus' => $eddStatus,
+                    'targetBefore11am' => (bool) ($row->target_discharge_before_11am ?? false),
+                    'virtualDischargeNurseAssigned' => (bool) ($row->virtual_discharge_nurse_assigned ?? false),
+                    'dischargeOrderAt' => ! empty($row->discharge_order_at) ? Carbon::parse($row->discharge_order_at)->toIso8601String() : null,
+                    'orderToDischargeMinutes' => $orderToDischargeMin,
+                    'externalBedAssignedAt' => ! empty($row->external_bed_assigned_at) ? Carbon::parse($row->external_bed_assigned_at)->toIso8601String() : null,
+                    'teachBackCompleted' => ! empty($row->teach_back_completed_at),
                     'imaging' => $imaging,
                     'lab' => $lab,
                     'medication' => $medication,
@@ -147,6 +174,7 @@ class DischargePrioritiesService
             'priority3' => $this->finalizeTier($tiers[3], 3),
             'priority4' => $this->finalizeTier($tiers[4], 4),
             'totals' => array_map(count(...), $tiers),
+            'dischargeSmoothing' => $smoothingCounts,
             'encounterId' => $encounterId,
             'hospitals' => [$hospital],
             'units' => array_values(array_map('strval', array_keys($unitOptions))),
@@ -191,6 +219,9 @@ class DischargePrioritiesService
         return DB::select(
             "SELECT e.encounter_id, e.patient_ref, e.unit_id, e.admitted_at,
                     e.expected_discharge_date, e.acuity_tier,
+                    e.discharge_order_at, e.external_bed_assigned_at,
+                    e.edd_status, e.target_discharge_before_11am,
+                    e.virtual_discharge_nurse_assigned, e.teach_back_completed_at,
                     u.name AS unit_name, u.type AS unit_type
              FROM prod.encounters e
              JOIN prod.units u ON u.unit_id = e.unit_id

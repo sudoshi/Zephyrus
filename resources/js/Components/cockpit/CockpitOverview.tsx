@@ -10,10 +10,16 @@
 // reads operations-first. Same information either way — arrangement, not
 // content, changes (PRODUCT.md: density with clarity).
 import type { ReactNode } from 'react';
-import type { CockpitAlert, CockpitDrillDomain, CockpitSnapshotSections } from '@/types/cockpit';
+import { Link } from '@inertiajs/react';
+import type {
+  CockpitAlert,
+  CockpitClinicalSafety,
+  CockpitDrillDomain,
+  CockpitSnapshotSections,
+} from '@/types/cockpit';
 import type { CommandRole } from '@/stores/commandCenterStore';
 import { statusLevels } from '@/types/commandCenter';
-import { statusStyle } from './statusStyle';
+import { cockpitStatusStyle, statusStyle } from './statusStyle';
 import { CommandBar } from './CommandBar';
 import { AlertTicker } from './AlertTicker';
 import { CensusStrip } from './CensusStrip';
@@ -40,6 +46,88 @@ interface CockpitOverviewProps {
   inboxCount?: number;
   /** P6 WS-5: executive-role brief panel, slotted below the OKR scorecard. */
   briefPanel?: ReactNode;
+}
+
+function ClinicalSafetyStrip({ safety, wall }: { safety: CockpitClinicalSafety; wall: boolean }) {
+  const s = cockpitStatusStyle(safety.status);
+  const items = [
+    {
+      label: 'NEWS2 Red',
+      value: safety.news2RedCount,
+      href: '/safety/deterioration',
+      urgent: safety.news2RedCount > 0,
+    },
+    {
+      label: 'SEP-1 At Risk',
+      value: safety.sep1AtRiskCount,
+      href: '/safety/deterioration',
+      urgent: safety.sep1AtRiskCount > 0,
+    },
+    {
+      label: 'Harm Bundles Overdue',
+      value: safety.overdueHarmBundlesCount,
+      href: '/safety/harm-prevention',
+      urgent: safety.overdueHarmBundlesCount > 0,
+    },
+    {
+      label: 'Missed-Care Units',
+      value: safety.elevatedMissedCareUnitsCount,
+      href: '/safety/harm-prevention',
+      urgent: safety.elevatedMissedCareUnitsCount > 0,
+    },
+    {
+      label: 'Condition Help',
+      value: safety.openConditionHelpCount,
+      href: '/safety/discharge-family',
+      urgent: safety.statConditionHelpCount > 0 || safety.openConditionHelpCount > 0,
+    },
+    {
+      label: 'Good Catches (7d)',
+      value: safety.goodCatches7dCount,
+      href: '/safety/hro-pssm',
+      urgent: false,
+    },
+  ];
+
+  return (
+    <div
+      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-healthcare-border bg-healthcare-surface px-3 py-2 text-xs dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark"
+      data-testid="cockpit-clinical-safety-strip"
+    >
+      <span className="inline-flex items-center gap-1.5 font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
+        <span aria-hidden="true" style={{ color: s.color }}>{s.glyph}</span>
+        Inpatient Safety
+      </span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {items.map((item) => {
+          const content = (
+            <>
+              <span className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+                {item.label}:
+              </span>{' '}
+              <span
+                className={`font-semibold tabular-nums ${
+                  item.urgent
+                    ? 'text-healthcare-critical'
+                    : 'text-healthcare-text-primary dark:text-healthcare-text-primary-dark'
+                }`}
+              >
+                {item.value}
+              </span>
+            </>
+          );
+
+          return wall ? (
+            <span key={item.label}>{content}</span>
+          ) : (
+            <Link key={item.label} href={item.href} className="hover:underline">
+              {content}
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function Legend({ asOf }: { asOf: string }) {
@@ -111,6 +199,7 @@ export function CockpitOverview({
 
       <AlertTicker alerts={sections.alerts} onEngage={wall ? undefined : onAlertEngage} />
       <CensusStrip census={sections.census} />
+      {sections.clinicalSafety && <ClinicalSafetyStrip safety={sections.clinicalSafety} wall={wall} />}
 
       {okrsFirst ? scorecard : grid}
       {/* P6 WS-5: the executive persona reads the narrative brief right after

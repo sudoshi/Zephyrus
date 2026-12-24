@@ -12,11 +12,14 @@ class BedRequest extends Model
 
     protected $fillable = [
         'patient_ref', 'source', 'sex', 'service', 'acuity_tier',
-        'isolation_required', 'required_unit_type', 'status', 'created_by', 'modified_by', 'is_deleted',
+        'isolation_required', 'isolation_class', 'required_unit_type',
+        'required_capabilities', 'preferred_sex_cohort',
+        'status', 'created_by', 'modified_by', 'is_deleted',
     ];
 
     protected $casts = [
         'acuity_tier' => 'integer',
+        'required_capabilities' => 'array',
         'is_deleted' => 'boolean',
     ];
 

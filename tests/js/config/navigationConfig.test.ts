@@ -52,6 +52,7 @@ describe('navigationConfig', () => {
   it('exposes the dropdown domains in section order', () => {
     expect(NAVIGATION.map((d) => d.key)).toEqual([
       'rtdc',
+      'patient-safety',
       'care-pathways',
       'emergency',
       'perioperative',
@@ -82,11 +83,12 @@ describe('navigationConfig', () => {
     }
   });
 
-  it('registers exactly eleven workspace domains in the workspaces section', () => {
+  it('registers exactly twelve workspace domains in the workspaces section', () => {
     const workspaces = NAV_SECTIONS.find((s) => s.key === 'workspaces')!;
-    expect(workspaces.domains).toHaveLength(11);
+    expect(workspaces.domains).toHaveLength(12);
     expect(workspaces.domains.map((d) => d.key)).toEqual([
       'rtdc',
+      'patient-safety',
       'care-pathways',
       'emergency',
       'perioperative',
@@ -105,6 +107,7 @@ describe('navigationConfig', () => {
     const hrefs = Object.fromEntries(workspaces.domains.map((d) => [d.key, d.dashboardHref]));
     expect(hrefs).toEqual({
       rtdc: '/rtdc/bed-tracking',
+      'patient-safety': '/safety/harm-prevention',
       'care-pathways': '/care-pathways/demo',
       emergency: '/ed/operations/triage',
       perioperative: '/operations/room-status',

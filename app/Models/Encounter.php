@@ -13,14 +13,22 @@ class Encounter extends Model
 
     protected $fillable = [
         'patient_ref', 'unit_id', 'bed_id', 'admitted_at', 'expected_discharge_date',
-        'acuity_tier', 'status', 'discharged_at', 'created_by', 'modified_by', 'is_deleted',
+        'acuity_tier', 'status', 'discharged_at', 'discharge_order_at',
+        'external_bed_assigned_at', 'edd_status', 'target_discharge_before_11am',
+        'virtual_discharge_nurse_assigned', 'teach_back_completed_at',
+        'created_by', 'modified_by', 'is_deleted',
     ];
 
     protected $casts = [
         'admitted_at' => 'datetime',
         'discharged_at' => 'datetime',
+        'discharge_order_at' => 'datetime',
+        'external_bed_assigned_at' => 'datetime',
+        'teach_back_completed_at' => 'datetime',
         'expected_discharge_date' => 'date',
         'acuity_tier' => 'integer',
+        'target_discharge_before_11am' => 'boolean',
+        'virtual_discharge_nurse_assigned' => 'boolean',
         'is_deleted' => 'boolean',
     ];
 

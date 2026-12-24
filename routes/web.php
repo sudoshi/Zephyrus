@@ -27,6 +27,7 @@ use App\Http\Controllers\DemoHealthController;
 use App\Http\Controllers\Deployment\DeploymentConsoleController;
 use App\Http\Controllers\DesignController;
 use App\Http\Controllers\EDDashboardController;
+use App\Http\Controllers\Evs\EvsDashboardController;
 use App\Http\Controllers\HomeDashboardController;
 use App\Http\Controllers\Integrations\IntegrationConsoleController;
 use App\Http\Controllers\LabController;
@@ -40,6 +41,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RadiologyController;
 use App\Http\Controllers\RTDCController;
 use App\Http\Controllers\RTDCDashboardController;
+use App\Http\Controllers\Safety\SafetyWorkspaceController;
 use App\Http\Controllers\Staffing\StaffingDashboardController;
 use App\Http\Controllers\Transport\TransportDashboardController;
 use App\Http\Controllers\UserController;
@@ -80,28 +82,23 @@ Route::middleware([SessionAuthMiddleware::class])
     ->group(function () {
         // RTDC Routes
         Route::prefix('rtdc')->group(function () {
-            Route::post('/update-red-stretch-plan', [RTDCController::class, 'updateRedStretchPlan'])->name('rtdc.update-red-stretch-plan');
+            Route::post('/update-red-stretch-plan', [RTDCController::class, 'updateRedStretchPlan'])
+                ->middleware('can:manageRtdcOperations')
+                ->name('rtdc.update-red-stretch-plan');
         });
 
         // Dashboard Routes — Zephyrus 2.0 P4a (D4, permanent): the five legacy
-        // overviews redirect into the cockpit drill layer so every old bookmark
-        // opens the matching DrillModal over /dashboard. Route names survive
-        // because /improvement/overview and setPreference() resolve them. The
-        // config flag is the rollback lever: COCKPIT_OVERVIEW_REDIRECTS=false
-        // re-serves the original overview pages without a code revert.
-        $legacyOverviews = [
-            'dashboard.rtdc' => ['/dashboard/rtdc', 'rtdc', [RTDCDashboardController::class, 'index']],
-            'dashboard.perioperative' => ['/dashboard/perioperative', 'periop', [DashboardController::class, 'index']],
-            'dashboard.emergency' => ['/dashboard/emergency', 'ed', [EDDashboardController::class, 'index']],
-            'dashboard.improvement' => ['/dashboard/improvement', 'quality', [DashboardController::class, 'improvement']],
-            'dashboard.transport' => ['/dashboard/transport', 'flow', [TransportDashboardController::class, 'dashboard']],
-        ];
-        foreach ($legacyOverviews as $name => [$uri, $drillDomain, $legacyAction]) {
-            if (config('cockpit.overview_redirects_enabled')) {
-                Route::get($uri, fn () => redirect("/dashboard?drill={$drillDomain}"))->name($name);
-            } else {
-                Route::get($uri, $legacyAction)->name($name);
-            }
+        // overviews permanently redirect into the cockpit drill layer so old
+        // bookmarks open the matching DrillModal over /dashboard while route
+        // names survive for /improvement/overview and setPreference().
+        foreach ([
+            'dashboard.rtdc' => ['/dashboard/rtdc', 'rtdc'],
+            'dashboard.perioperative' => ['/dashboard/perioperative', 'periop'],
+            'dashboard.emergency' => ['/dashboard/emergency', 'ed'],
+            'dashboard.improvement' => ['/dashboard/improvement', 'quality'],
+            'dashboard.transport' => ['/dashboard/transport', 'flow'],
+        ] as $name => [$uri, $drillDomain]) {
+            Route::get($uri, fn () => redirect("/dashboard?drill={$drillDomain}"))->name($name);
         }
         Route::get('/dashboard', [CommandCenterController::class, 'index'])->name('dashboard');
 
@@ -163,7 +160,9 @@ Route::middleware([SessionAuthMiddleware::class])
             // PDSA Routes
             Route::prefix('pdsa')->name('pdsa.')->group(function () {
                 Route::get('/', [DashboardController::class, 'pdsaIndex'])->name('index');
-                Route::post('/', [DashboardController::class, 'pdsaStore'])->name('store');
+                Route::post('/', [DashboardController::class, 'pdsaStore'])
+                    ->middleware('can:managePdsaCycles')
+                    ->name('store');
                 // /create must precede /{id} so it isn't captured as a show param.
                 Route::get('/create', [DashboardController::class, 'pdsaCreate'])->name('create');
                 Route::get('/{id}', [DashboardController::class, 'pdsaShow'])->name('show');
@@ -259,6 +258,19 @@ Route::middleware([SessionAuthMiddleware::class])
 
         // Staffing Office
         Route::get('/staffing', [StaffingDashboardController::class, 'index'])->name('staffing');
+
+        // EVS & Infection-Control Bed Turnover workspace (Phase 3c)
+        Route::get('/evs', [EvsDashboardController::class, 'index'])->name('evs.flow-board');
+
+        // Inpatient Patient Safety & Nursing Operations workspaces (Phases 3 & 4)
+        Route::prefix('safety')->name('safety.')->group(function () {
+            Route::get('/harm-prevention', [SafetyWorkspaceController::class, 'harmPrevention'])->name('harm-prevention');
+            Route::get('/handoffs-huddles', [SafetyWorkspaceController::class, 'handoffsAndHuddles'])->name('handoffs-huddles');
+            Route::get('/deterioration', [SafetyWorkspaceController::class, 'deterioration'])->name('deterioration');
+            Route::get('/hro-pssm', [SafetyWorkspaceController::class, 'hroAndPssm'])->name('hro-pssm');
+            Route::get('/health-equity', [SafetyWorkspaceController::class, 'healthEquity'])->name('health-equity');
+            Route::get('/discharge-family', [SafetyWorkspaceController::class, 'dischargeAndFamilyBridge'])->name('discharge-family');
+        });
 
         // Patient Communications — the accountable care-team workspace for
         // patient-originated messages. The service re-checks live responsibility-
@@ -365,23 +377,31 @@ Route::middleware([SessionAuthMiddleware::class])
                 Route::get('/logistics', [HomeDashboardController::class, 'logistics'])->name('logistics');
             });
 
-        // Design Routes
-        Route::prefix('design')->name('design.')->group(function () {
-            Route::get('/components', [DesignController::class, 'components'])->name('components');
-            Route::get('/cards', [DesignController::class, 'cards'])->name('cards');
-            Route::get('/ui-components', function () {
-                return Inertia::render('Examples/ComponentsDemo');
-            })->name('ui-components');
+        // Design Routes — developer galleries only in local/testing environments.
+        if (app()->environment(['local', 'testing'])) {
+            Route::prefix('design')->name('design.')->group(function () {
+                Route::get('/components', [DesignController::class, 'components'])->name('components');
+                Route::get('/cards', [DesignController::class, 'cards'])->name('cards');
+                Route::get('/ui-components', function () {
+                    return Inertia::render('Examples/ComponentsDemo');
+                })->name('ui-components');
 
-            Route::get('/simple-test', function () {
-                return Inertia::render('Examples/SimpleTest');
-            })->name('simple-test');
-        });
+                Route::get('/simple-test', function () {
+                    return Inertia::render('Examples/SimpleTest');
+                })->name('simple-test');
+            });
+        }
 
         // Profile Routes
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
         Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+        // Data Protection governance ledger — gated by viewIntegrations so
+        // integration admins, data stewards, and admins all match navigationConfig.
+        Route::get('/admin/data-protection', DataProtectionController::class)
+            ->middleware('can:viewIntegrations')
+            ->name('admin.data-protection.index');
 
         // Zephyrus-native administration. Integration and operational ledgers
         // remain on their existing, separately gated surfaces.
@@ -396,9 +416,6 @@ Route::middleware([SessionAuthMiddleware::class])
             Route::get('/admin/system-health', [SystemHealthController::class, 'index'])
                 ->middleware('can:viewSystemHealth')
                 ->name('admin.system-health.index');
-            Route::get('/admin/data-protection', DataProtectionController::class)
-                ->middleware('can:viewIntegrations')
-                ->name('admin.data-protection.index');
             Route::post('/admin/system-health/diagnostics', [SystemHealthController::class, 'diagnostics'])
                 ->middleware(['can:runDiagnostics', 'throttle:6,1'])
                 ->name('admin.system-health.diagnostics');
@@ -552,7 +569,7 @@ Route::middleware([SessionAuthMiddleware::class])
             ->name('admin.enterprise.sources.required-topology');
 
         // User Preferences Route - Using GET with URL parameters
-        Route::get('/set-preference/{workflow}', [DashboardController::class, 'setPreference'])
+        Route::match(['put', 'patch', 'get'], '/set-preference/{workflow}', [DashboardController::class, 'setPreference'])
             ->name('user.set-preference')
             ->where('workflow', 'superuser|rtdc|perioperative|emergency|improvement|transport');
     });

@@ -79,6 +79,8 @@ class HandleInertiaRequests extends Middleware
                     'respond_patient_communications' => $allows(Capability::RespondPatientCommunications),
                     'view_care_pathway_catalog' => $allows(Capability::ViewCarePathwayCatalog),
                     'view_cockpit_policy' => $allows(Capability::ViewCockpitPolicy),
+                    'view_ai_governance' => $allows(Capability::ViewAiGovernance),
+                    'manage_clinical_safety' => $allows(Capability::ManageClinicalSafety),
                     'view_controlled_substances' => $user?->can('viewControlledSubstanceOperations') ?? false,
                 ],
             ],

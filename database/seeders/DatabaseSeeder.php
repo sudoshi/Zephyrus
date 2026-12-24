@@ -62,6 +62,10 @@ class DatabaseSeeder extends Seeder
             // DemoTuningSeeder so tuning sees final unit/bed state. The
             // virtual_home unit is exempt from RtdcSeeder's manifest soft-trim.
             HomeHospitalDemoSeeder::class,
+            // Inpatient Clinical Safety (Phases 3 & 4): Harm Prevention, NEWS2/SEP-1,
+            // I-PASS/HRO Huddles, Good Catch Ledger + CMS PSSM, Health Equity & SDOH,
+            // Discharge-Clock Precision, and Nightingale Condition-Help escalations.
+            InpatientSafetyDemoSeeder::class,
             // DemoTuningSeeder runs LAST: it tunes whatever the base seeders produced into the
             // compelling live demo state (85% occupancy, today's staffing gaps, near-now SLAs,
             // clean ED bed inventory, varied OR surgeons). Idempotent; Postgres-only.

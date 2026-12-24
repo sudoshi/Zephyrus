@@ -98,6 +98,12 @@ use App\Http\Controllers\Api\Rtdc\CensusController;
 use App\Http\Controllers\Api\Rtdc\HuddleController;
 use App\Http\Controllers\Api\Rtdc\PredictionController;
 use App\Http\Controllers\Api\Rtdc\ReconciliationController;
+use App\Http\Controllers\Api\Safety\DeteriorationController;
+use App\Http\Controllers\Api\Safety\DischargeAndFamilyBridgeController;
+use App\Http\Controllers\Api\Safety\HandoffAndHuddleController;
+use App\Http\Controllers\Api\Safety\HarmPreventionController;
+use App\Http\Controllers\Api\Safety\HealthEquityController;
+use App\Http\Controllers\Api\Safety\HroAndPssmController;
 use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\Staffing\StaffingController;
 use App\Http\Controllers\Api\Staffing\StaffingFulfillmentController;
@@ -220,10 +226,12 @@ Route::middleware(['web', 'auth', 'throttle:30,1', EnsureArenaEnabled::class])
         // are on. Draft endpoints only ever land pending on the Eddy plane.
         Route::middleware(EnsureArenaAiEnabled::class)->prefix('copilot')->group(function () {
             Route::get('/narrative', [ArenaCopilotController::class, 'narrative']);
-            Route::post('/query', [ArenaCopilotController::class, 'query']);
-            Route::post('/author-map', [ArenaCopilotController::class, 'authorMap']);
-            Route::post('/draft-pdsa', [ArenaCopilotController::class, 'draftPdsa']);
-            Route::post('/draft-correction', [ArenaCopilotController::class, 'draftCorrection']);
+            Route::middleware('can:useArenaCopilot')->group(function () {
+                Route::post('/query', [ArenaCopilotController::class, 'query']);
+                Route::post('/author-map', [ArenaCopilotController::class, 'authorMap']);
+                Route::post('/draft-pdsa', [ArenaCopilotController::class, 'draftPdsa']);
+                Route::post('/draft-correction', [ArenaCopilotController::class, 'draftCorrection']);
+            });
         });
     });
 
@@ -245,9 +253,6 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('patient-flow')->gro
     // with the other aggregate reads (un-blinds the navigator's 48h spine).
     Route::get('/barriers', [PatientFlowController::class, 'barriers']);
     Route::get('/demo-scenarios', [PatientFlowController::class, 'demoScenarios']);
-    // Open operational barriers overlay — aggregate + patient-free, so it rides
-    // with the other aggregate reads (un-blinds the navigator's 48h spine).
-    Route::get('/barriers', [PatientFlowController::class, 'barriers']);
 
     // Patient-level reads — persona-lensed (FLOW-WINDOW-PLAN §6.4, closes G7):
     // requires a flow lens whose patient_dots policy is not `none`.
@@ -328,30 +333,30 @@ Route::middleware(['web', 'auth', 'throttle:60,1', EnsureHomeHospitalEnabled::cl
     ->prefix('home')->group(function () {
         Route::get('/census', [HomeCensusController::class, 'index']);
         Route::get('/command', [HomeCommandController::class, 'index']);
-        // Patient-alert acknowledgement workflow — human actions, recorded.
         Route::get('/alerts', [RpmAlertController::class, 'index']);
-        Route::post('/alerts/{alertUuid}/acknowledge', [RpmAlertController::class, 'acknowledge']);
-        Route::post('/alerts/{alertUuid}/resolve', [RpmAlertController::class, 'resolve']);
-        // Escalation workflow — full response timing chain vs the 30-min floor.
         Route::get('/escalations', [HomeEscalationController::class, 'index']);
-        Route::post('/escalations', [HomeEscalationController::class, 'store']);
-        Route::post('/escalations/{escalationUuid}/dispatch', [HomeEscalationController::class, 'dispatchResponse']);
-        Route::post('/escalations/{escalationUuid}/arrive', [HomeEscalationController::class, 'arrive']);
-        Route::post('/escalations/{escalationUuid}/resolve', [HomeEscalationController::class, 'resolve']);
-        // Referral funnel + eligibility worklists (declines always coded).
         Route::get('/referrals', [HomeReferralController::class, 'index']);
-        Route::post('/referrals', [HomeReferralController::class, 'store']);
-        Route::post('/referrals/{referralUuid}/advance', [HomeReferralController::class, 'advance']);
-        Route::post('/referrals/{referralUuid}/decline', [HomeReferralController::class, 'decline']);
-        // Transitions: inbound checklists, outbound governed handoffs, discharge.
         Route::get('/transitions', [HomeTransitionController::class, 'index']);
-        Route::post('/transitions/{transitionUuid}/checklist', [HomeTransitionController::class, 'completeChecklistItem']);
-        Route::post('/episodes/{episodeUuid}/handoff', [HomeTransitionController::class, 'startOutbound']);
-        Route::post('/episodes/{episodeUuid}/discharge', [HomeTransitionController::class, 'discharge']);
         // Logistics — the ONE address-permitted surface.
         Route::get('/logistics', [HomeLogisticsController::class, 'index']);
         // The decant line: home-eligible counts + free-slot forecast (huddle).
         Route::get('/decant', [HomeDecantController::class, 'index']);
+
+        // Clinical mutations gated by manageHomeHospitalClinical (DEF-03).
+        Route::middleware('can:manageHomeHospitalClinical')->group(function () {
+            Route::post('/alerts/{alertUuid}/acknowledge', [RpmAlertController::class, 'acknowledge']);
+            Route::post('/alerts/{alertUuid}/resolve', [RpmAlertController::class, 'resolve']);
+            Route::post('/escalations', [HomeEscalationController::class, 'store']);
+            Route::post('/escalations/{escalationUuid}/dispatch', [HomeEscalationController::class, 'dispatchResponse']);
+            Route::post('/escalations/{escalationUuid}/arrive', [HomeEscalationController::class, 'arrive']);
+            Route::post('/escalations/{escalationUuid}/resolve', [HomeEscalationController::class, 'resolve']);
+            Route::post('/referrals', [HomeReferralController::class, 'store']);
+            Route::post('/referrals/{referralUuid}/advance', [HomeReferralController::class, 'advance']);
+            Route::post('/referrals/{referralUuid}/decline', [HomeReferralController::class, 'decline']);
+            Route::post('/transitions/{transitionUuid}/checklist', [HomeTransitionController::class, 'completeChecklistItem']);
+            Route::post('/episodes/{episodeUuid}/handoff', [HomeTransitionController::class, 'startOutbound']);
+            Route::post('/episodes/{episodeUuid}/discharge', [HomeTransitionController::class, 'discharge']);
+        });
     });
 
 // Machine-to-machine ingress only. This route intentionally lives outside the
@@ -371,26 +376,24 @@ Route::post('/integrations/v1/patient-flow/hl7v2', [PatientFlowIngestController:
 // in the browser axios sends the X-XSRF-TOKEN header (bootstrap.js withXSRFToken=true).
 Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('rtdc')->group(function () {
     Route::get('/units', [CensusController::class, 'units']);
-
     Route::get('/units/{unitId}/prediction', [PredictionController::class, 'show']);
-    Route::post('/units/{unitId}/capacity', [PredictionController::class, 'capacity']);
-    Route::post('/units/{unitId}/demand', [PredictionController::class, 'demand']);
-    Route::post('/units/{unitId}/plan', [PredictionController::class, 'plan']);
-
-    Route::post('/huddles', [HuddleController::class, 'open']);
-    Route::post('/huddles/{huddleId}/close', [HuddleController::class, 'close']);
     Route::get('/bed-meeting', [HuddleController::class, 'bedMeeting']);
-
     Route::get('/barriers', [BarrierController::class, 'index']);
-    Route::post('/barriers', [BarrierController::class, 'store']);
-    Route::post('/barriers/{barrierId}/resolve', [BarrierController::class, 'resolve']);
-
     Route::get('/units/{unitId}/reliability', [ReconciliationController::class, 'latest']);
-
     Route::get('/bed-requests', [BedRequestController::class, 'index']);
-    Route::post('/bed-requests', [BedRequestController::class, 'store']);
     Route::get('/bed-requests/{bedRequestId}/recommendations', [BedRequestController::class, 'recommendations']);
-    Route::post('/bed-requests/{bedRequestId}/decision', [BedRequestController::class, 'decision']);
+
+    Route::middleware('can:manageRtdcOperations')->group(function () {
+        Route::post('/units/{unitId}/capacity', [PredictionController::class, 'capacity']);
+        Route::post('/units/{unitId}/demand', [PredictionController::class, 'demand']);
+        Route::post('/units/{unitId}/plan', [PredictionController::class, 'plan']);
+        Route::post('/huddles', [HuddleController::class, 'open']);
+        Route::post('/huddles/{huddleId}/close', [HuddleController::class, 'close']);
+        Route::post('/barriers', [BarrierController::class, 'store']);
+        Route::post('/barriers/{barrierId}/resolve', [BarrierController::class, 'resolve']);
+        Route::post('/bed-requests', [BedRequestController::class, 'store']);
+        Route::post('/bed-requests/{bedRequestId}/decision', [BedRequestController::class, 'decision']);
+    });
 });
 
 Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('radiology')->name('api.radiology.')->group(function () {
@@ -445,12 +448,65 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('transport')->group(
 Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('evs')->group(function () {
     Route::get('/overview', [EvsRequestController::class, 'overview']);
     Route::get('/requests', [EvsRequestController::class, 'index']);
-    Route::post('/requests', [EvsRequestController::class, 'store']);
     Route::get('/requests/{evsRequestId}', [EvsRequestController::class, 'show']);
-    Route::post('/requests/{evsRequestId}/assign', [EvsRequestController::class, 'assign']);
-    Route::post('/requests/{evsRequestId}/status', [EvsRequestController::class, 'status']);
-    Route::post('/requests/{evsRequestId}/cancel', [EvsRequestController::class, 'cancel']);
     Route::get('/resources', [EvsRequestController::class, 'resources']);
+
+    Route::middleware('can:manageEvsOperations')->group(function () {
+        Route::post('/requests', [EvsRequestController::class, 'store']);
+        Route::post('/requests/{evsRequestId}/assign', [EvsRequestController::class, 'assign']);
+        Route::post('/requests/{evsRequestId}/status', [EvsRequestController::class, 'status']);
+        Route::post('/requests/{evsRequestId}/cancel', [EvsRequestController::class, 'cancel']);
+    });
+});
+
+// Inpatient Clinical Safety & Nursing Operations (Phases 3 & 4)
+Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('safety')->group(function () {
+    Route::get('/harm-prevention', [HarmPreventionController::class, 'index']);
+    Route::get('/handoffs-huddles', [HandoffAndHuddleController::class, 'index']);
+    Route::get('/deterioration', [DeteriorationController::class, 'index']);
+    Route::get('/hro-pssm', [HroAndPssmController::class, 'index']);
+    Route::get('/health-equity', [HealthEquityController::class, 'index']);
+    Route::get('/discharge-bridge', [DischargeAndFamilyBridgeController::class, 'index']);
+
+    Route::middleware('can:manageClinicalSafety')->group(function () {
+        Route::post('/harm-prevention', [HarmPreventionController::class, 'upsert']);
+        Route::post('/harm-prevention/{profileUuid}/action', [HarmPreventionController::class, 'action'])
+            ->whereUuid('profileUuid');
+
+        Route::post('/handoffs', [HandoffAndHuddleController::class, 'storeHandoff']);
+        Route::post('/handoffs/{handoffUuid}/acknowledge', [HandoffAndHuddleController::class, 'acknowledgeHandoff'])
+            ->whereUuid('handoffUuid');
+        Route::post('/hro-huddles', [HandoffAndHuddleController::class, 'storeHuddle']);
+        Route::post('/hro-huddles/{huddleUuid}/complete', [HandoffAndHuddleController::class, 'completeHuddle'])
+            ->whereUuid('huddleUuid');
+        Route::post('/hro-escalations', [HandoffAndHuddleController::class, 'storeEscalation']);
+        Route::post('/hro-escalations/{escalationUuid}/resolve', [HandoffAndHuddleController::class, 'resolveEscalation'])
+            ->whereUuid('escalationUuid');
+        Route::post('/hro-escalations/{escalationUuid}/verify-feedback', [HandoffAndHuddleController::class, 'verifyFeedback'])
+            ->whereUuid('escalationUuid');
+
+        Route::post('/deterioration/observations', [DeteriorationController::class, 'storeObservation']);
+        Route::post('/telemetry/fhir-observations', [DeteriorationController::class, 'ingestFhirObservations']);
+
+        // Phase 4a: HRO Good Catch / Safety Event Ledger & CMS PSSM Attestations
+        Route::post('/hro-events', [HroAndPssmController::class, 'storeEvent']);
+        Route::patch('/hro-events/{event}', [HroAndPssmController::class, 'updateEvent']);
+        Route::post('/hro-events/{event}/promote-pdsa', [HroAndPssmController::class, 'promoteToPdsa']);
+        Route::patch('/pssm-domains/{domain}', [HroAndPssmController::class, 'updatePssmDomain']);
+
+        // Phase 4b: Health Equity PDSA Launch
+        Route::post('/health-equity/pdsa', [HealthEquityController::class, 'createPdsa']);
+
+        // Phase 4c: Discharge-Clock Precision & Nightingale Family Safety Bridge
+        Route::patch('/discharge-bridge/encounters/{encounter}', [DischargeAndFamilyBridgeController::class, 'updateDischargeClock']);
+        Route::post('/family-escalations', [DischargeAndFamilyBridgeController::class, 'storeFamilyEscalation']);
+        Route::patch('/family-escalations/{escalation}', [DischargeAndFamilyBridgeController::class, 'transitionFamilyEscalation']);
+        Route::post('/deterioration/{deteriorationUuid}/rrt', [DeteriorationController::class, 'transitionRrt'])
+            ->whereUuid('deteriorationUuid');
+        Route::post('/sepsis-bundles', [DeteriorationController::class, 'storeSepsisBundle']);
+        Route::post('/sepsis-bundles/{bundleUuid}/milestones', [DeteriorationController::class, 'recordSepsisMilestone'])
+            ->whereUuid('bundleUuid');
+    });
 });
 
 // Staffing operations / staffing office (web session auth)
@@ -485,13 +541,16 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('ops')->group(functi
     Route::post('/agents/data-quality/run', [AgentController::class, 'runDataQuality']);
     Route::post('/agents/executive-briefing/run', [AgentController::class, 'runExecutiveBriefing']);
     Route::get('/agents/runs/{run}', [AgentController::class, 'show']);
-    Route::post('/approvals/{approval}/decision', [OperationalActionController::class, 'decideApproval']);
-    Route::post('/actions/{action}/assign', [OperationalActionController::class, 'assign']);
-    Route::post('/actions/{action}/start', [OperationalActionController::class, 'start']);
-    Route::post('/actions/{action}/complete', [OperationalActionController::class, 'complete']);
-    Route::post('/actions/{action}/override', [OperationalActionController::class, 'override']);
-    Route::post('/actions/{action}/expire', [OperationalActionController::class, 'expire']);
-    Route::post('/simulation-scenarios/{scenario}/promote', [SimulationController::class, 'promote']);
+
+    Route::middleware('can:approveOperationalActions')->group(function () {
+        Route::post('/approvals/{approval}/decision', [OperationalActionController::class, 'decideApproval']);
+        Route::post('/actions/{action}/assign', [OperationalActionController::class, 'assign']);
+        Route::post('/actions/{action}/start', [OperationalActionController::class, 'start']);
+        Route::post('/actions/{action}/complete', [OperationalActionController::class, 'complete']);
+        Route::post('/actions/{action}/override', [OperationalActionController::class, 'override']);
+        Route::post('/actions/{action}/expire', [OperationalActionController::class, 'expire']);
+        Route::post('/simulation-scenarios/{scenario}/promote', [SimulationController::class, 'promote']);
+    });
 });
 
 // Deployment taxonomy — IDN geography, capability matrix, transfer graph, readiness.
@@ -790,90 +849,6 @@ Route::middleware(['web', 'auth', 'throttle:web-api'])->group(function () {
     Route::get('/services', [ServiceController::class, 'index']);
     Route::get('/rooms', [RoomController::class, 'index']);
     Route::get('/providers', [ProviderController::class, 'index']);
-});
-
-// Improvement Process Maps
-Route::prefix('improvement')->middleware(['web', 'auth', 'throttle:web-api'])->group(function () {
-    Route::get('/api/nursing-operations', function () {
-        $workflow = request('workflow', 'Bed Placement');
-
-        // Map each process workflow to its OCEL process-map file. Honor the
-        // requested workflow instead of always returning Bed Placement.
-        $workflowFiles = [
-            'Bed Placement' => 'bed_placement_process_map.json',
-            'Admissions' => 'admissions_process_map.json',
-            'Discharges' => 'discharges_process_map.json',
-            'ED to Inpatient' => 'ed_to_inpatient_process_map.json',
-        ];
-
-        $file = $workflowFiles[$workflow] ?? $workflowFiles['Bed Placement'];
-        $jsonPath = base_path('sample-pages/OCEL/'.$file);
-
-        if (is_file($jsonPath)) {
-            $data = json_decode((string) file_get_contents($jsonPath), true);
-
-            if (json_last_error() === JSON_ERROR_NONE && isset($data['nodes'], $data['edges'])) {
-                return response()->json($data);
-            }
-        }
-
-        // Fallback structure when the requested workflow's file is missing/invalid.
-        $fallbackData = [
-            'nodes' => [
-                [
-                    'id' => 'node_0',
-                    'label' => 'Emergency Department (ED)',
-                    'type' => 'start',
-                    'count' => 26,
-                    'avgDuration' => 0.2,
-                    'description' => 'Patient coming from emergency department',
-                ],
-                [
-                    'id' => 'node_1',
-                    'label' => 'Bed request initiated',
-                    'type' => 'activity',
-                    'count' => 50,
-                    'avgDuration' => 11.0,
-                    'description' => 'Request for inpatient bed is initiated in the system',
-                ],
-                [
-                    'id' => 'node_2',
-                    'label' => 'Patient arrived at bed',
-                    'type' => 'end',
-                    'count' => 50,
-                    'avgDuration' => 10.7,
-                    'description' => 'Patient has arrived at the assigned bed',
-                ],
-            ],
-            'edges' => [
-                [
-                    'id' => 'edge_0',
-                    'source' => 'node_0',
-                    'target' => 'node_1',
-                    'count' => 26,
-                    'label' => '26 cases',
-                ],
-                [
-                    'id' => 'edge_1',
-                    'source' => 'node_1',
-                    'target' => 'node_2',
-                    'count' => 50,
-                    'label' => '50 cases',
-                ],
-            ],
-            'metrics' => [
-                'totalCases' => 50,
-                'avgDuration' => '21.9m',
-                'bottleneckCount' => 1,
-                'reworkPercentage' => '0%',
-                'throughput' => '7/day',
-                'complianceRate' => '100%',
-                'variantCount' => 1,
-            ],
-        ];
-
-        return response()->json($fallbackData);
-    });
 });
 
 /*

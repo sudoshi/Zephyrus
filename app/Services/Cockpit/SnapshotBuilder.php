@@ -25,6 +25,7 @@ use App\Services\CommandCenterDataService;
 use App\Services\Eddy\EddyActionService;
 use App\Services\Lab\LabAggregateSnapshotFactory;
 use App\Services\Ops\Agents\AgentToolRegistry;
+use App\Services\Safety\ClinicalSafetyRollupService;
 use App\Support\Cockpit\MetricValue;
 use App\Support\Hospital\HospitalManifest;
 use Illuminate\Support\Collection;
@@ -273,8 +274,23 @@ class SnapshotBuilder
         // INT-OBS 6: contributing integration source health rides on every
         // snapshot so a stale/degraded upstream visibly degrades the cockpit.
         $payload['sourceHealth'] = $this->safeSourceHealth();
+        // Phase 4d: PHI-free live inpatient safety telemetry rollup (NEWS2 red,
+        // SEP-1 at-risk, overdue harm bundles, missed-care units, Condition Help).
+        $payload['clinicalSafety'] = $this->safeClinicalSafety();
 
         return ['payload' => $payload, 'context' => $ctx];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function safeClinicalSafety(): ?array
+    {
+        try {
+            return app(ClinicalSafetyRollupService::class)->summary();
+        } catch (\Throwable $e) {
+            Log::warning('cockpit.snapshot.clinical_safety_failed', ['error' => $e->getMessage()]);
+
+            return null;
+        }
     }
 
     /**

@@ -1,5 +1,6 @@
 [
   "bed_manager",
+  "bedside_nurse",
   "capacity_lead",
   "care_pathway_author",
   "care_pathway_clinical_approver",
@@ -11,6 +12,7 @@
   "discharge_coordinator",
   "ed_nurse",
   "emergency_nurse",
+  "evs",
   "executive",
   "house_supervisor",
   "medical_laboratory_scientist",

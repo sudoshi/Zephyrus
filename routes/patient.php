@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Patient\AuthController;
+use App\Http\Controllers\Api\Patient\ConditionHelpController;
 use App\Http\Controllers\Api\Patient\EducationClarificationController;
 use App\Http\Controllers\Api\Patient\EncounterController;
 use App\Http\Controllers\Api\Patient\EncounterProjectionController;
@@ -122,6 +123,11 @@ Route::middleware(['patient.response', 'patient.enabled'])->group(function () {
         ->whereUuid(['encounterUuid', 'educationItemUuid'])
         ->middleware(array_merge(['patient.feature:teach_back'], $patientAccessMiddleware))
         ->name('encounters.education.clarifications.store');
+
+    Route::post('/encounters/{encounterUuid}/condition-help', [ConditionHelpController::class, 'store'])
+        ->whereUuid('encounterUuid')
+        ->middleware(array_merge(['patient.feature:messaging'], $patientAccessMiddleware))
+        ->name('encounters.condition-help.store');
 
     Route::middleware('patient.feature:messaging')->group(function () use ($patientAccessMiddleware) {
         Route::get('/encounters/{encounterUuid}/message-topics', [MessagingController::class, 'topics'])

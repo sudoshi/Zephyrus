@@ -32,6 +32,12 @@
     "capabilities": []
   },
   {
+    "href": "/evs",
+    "domain": "rtdc",
+    "features": [],
+    "capabilities": []
+  },
+  {
     "href": "/rtdc/ancillary-services",
     "domain": "rtdc",
     "features": [],
@@ -76,6 +82,42 @@
   {
     "href": "/rtdc/predictions/risk",
     "domain": "rtdc",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/safety/harm-prevention",
+    "domain": "patient-safety",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/safety/handoffs-huddles",
+    "domain": "patient-safety",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/safety/deterioration",
+    "domain": "patient-safety",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/safety/hro-pssm",
+    "domain": "patient-safety",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/safety/health-equity",
+    "domain": "patient-safety",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/safety/discharge-family",
+    "domain": "patient-safety",
     "features": [],
     "capabilities": []
   },
@@ -306,6 +348,12 @@
   {
     "href": "/transport/resources",
     "domain": "transport",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/staffing",
+    "domain": "staffing",
     "features": [],
     "capabilities": []
   },
@@ -621,6 +669,22 @@
     "features": [],
     "capabilities": [
       "view_cockpit_policy"
+    ]
+  },
+  {
+    "href": "/admin/ai-providers",
+    "domain": "admin",
+    "features": [],
+    "capabilities": [
+      "view_ai_governance"
+    ]
+  },
+  {
+    "href": "/admin/data-protection",
+    "domain": "admin",
+    "features": [],
+    "capabilities": [
+      "view_integrations"
     ]
   },
   {
