@@ -83,6 +83,26 @@ test.describe('Command center resilience', () => {
     await expect(alert).toHaveCount(0);
   });
 
+  test('the full brief is the one composed on the command center', async ({ page }) => {
+    await loginAsTestUser(page);
+    await openCommand(page);
+    await page.getByRole('button', { name: 'Cockpit' }).click();
+    await page.getByRole('tab', { name: 'Executive' }).click();
+    await page.keyboard.press('Escape');
+    const panel = page.getByTestId('cockpit-executive-brief');
+    await panel.getByRole('button', { name: 'Compose brief' }).click();
+    const link = panel.getByRole('link', { name: /full brief/i });
+    await expect(link).toHaveAttribute('href', /\?run=\d+$/);
+    const headline = await panel.locator('p').first().innerText();
+
+    const composed: string[] = [];
+    page.on('request', (request) => { if (request.url().endsWith('/executive-briefing/run')) composed.push(request.url()); });
+    await link.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Executive Operations Brief' })).toBeVisible();
+    await expect(page.getByText(headline, { exact: true })).toBeVisible();
+    expect(composed).toEqual([]);
+  });
+
   test('a drill link survives scrolling and Back closes it', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 700 });
     await loginAsTestUser(page);

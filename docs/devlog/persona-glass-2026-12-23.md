@@ -24,3 +24,56 @@ The user chose desktop command center first and relevance without restricting ac
 ## Visual evidence
 
 [Command at 1440 px](../evidence/persona-glass-2026-12-23/command.png) · [Executive at 1366 px](../evidence/persona-glass-2026-12-23/executive.png) · [ED workspaces at 1024 px](../evidence/persona-glass-2026-12-23/workspaces.png)
+
+# Integrated rollout · 23–24 December 2026
+
+Branch `feature/persona-glass`, based on `b19b9ef1`. Nothing is pushed or deployed. Every test used a throwaway database.
+
+## What changed
+
+**Invented figures are gone from staff pages.** Room Status, case management, ED, huddles, RTDC, OR analytics, improvement, the analytics hub and the brief now show recorded values, a dash or "Not recorded". With `DEMO_MODE` on, a page may fill gaps only if it names each simulated field.
+
+**The menu matches the server.** Six roles were offered links that the server refused: identity admin, privilege admin, auditor, facility admin, cockpit policy steward and AI governance steward. A test now compares the menu with the server for every role, and with each of six feature flags on alone and off alone.
+
+**Shared devices are safer.** Signing out clears the account's scope, selections and page history. A person with several roles can choose a duty, which changes suggestions and never access. Patient links no longer open on the shared wall.
+
+**Work connects.** A discharge links to its pharmacy, transport and staffing queues with the encounter or unit kept. A root cause opens a prefilled PDSA draft that is saved only on submit.
+
+**Large pages were split.** Integrations and patient communications are now separate panels, with tests written around their behavior.
+
+## Faults found and fixed
+
+| Fault | Effect |
+|---|---|
+| Waits calculated backwards | Diversion hours always read 0. Long ED and PACU waits never raised a recommendation to critical |
+| Unit list rejected the `periop` type | The Unit Huddle page could not load |
+| Transport status list included "in progress", which does not exist | A stat trip left the brief and recommendations once accepted |
+| Recommendations counted at most 8 or 12 records | A card could say 8 boarders when there were 20 |
+| Brief counted removed units | Its bed count differed from the command center |
+| "Full brief" composed a second brief | The two screens could differ |
+| Polled radiology, lab and pharmacy pages hid failed refreshes | Old figures were marked "Fresh" |
+| Stale-data banner was white on amber | Contrast of 2.1 to 3.2, where 4.5 is needed |
+| Hidden labels escaped the thresholds tables | The page scrolled sideways at 640 and 1024 px |
+
+## Verification
+
+| Check | Result |
+|---|---|
+| JavaScript | 981 tests in 188 files, all passed |
+| PHP | 2,216 tests, 1 skipped, 27 failed |
+| Browser (Chromium) | 109 passed, 9 skipped |
+| Type check, production build, PHP style, UI rules | Passed. The raw-color count fell from 76 to 65, and the limit with it |
+| Layout | All 99 menu pages at 640, 1024 and 1920 px. One overflowed and is fixed. The care pathway catalog answered 404 in the browser test, so its layout was not checked |
+
+The 27 PHP failures all read iOS or Android source files that are not in this repository, because the native apps moved to their own. The operations services were edited while the full PHP run was in progress, so the 181 tests that use them were run again afterwards and passed. Nine browser tests are skipped because they need optional features or special test data.
+
+Local PHP runs need `HOME_HOSPITAL_ENABLED`, `ARENA_ENABLED` and `VIRTUAL_ROUNDS_ENABLED` set to false, as in CI. The navigator browser tests need a browser with WebGL.
+
+Not tested: screen readers, Safari and iOS, performance, and use on a real shift.
+
+## Before a release
+
+1. **`DEMO_MODE`.** If production should keep its sample process maps, root causes and simulated ED and huddle fields, set `DEMO_MODE=true` there. Otherwise those areas will read "Not recorded" or "not connected".
+2. **Tell users that some numbers will rise.** Diversion hours, transport at risk, and critical boarding recommendations were too low before.
+3. **Write access.** Decide which roles may make changes in each area. That review is tracked outside this public repository.
+4. **Rollback.** Return to `b19b9ef1`. There are no database migrations. To restore only the former dashboards, set `COCKPIT_OVERVIEW_REDIRECTS=false`.

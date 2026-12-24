@@ -280,6 +280,18 @@ drop shadow contest.
   Keep measurement panels, charts, status text and wall surfaces opaque.
   Preserve solid fallbacks for reduced transparency and increased contrast.
   See the [desktop rollout](docs/plans/persona-glass-2026-12-23.md).
+  These stay solid on purpose:
+
+  | Surface | Why |
+  |---|---|
+  | Page headers, filters and tabs inside a page, Study included | They sit in the page, with nothing passing behind them |
+  | Detail sheets and dialogs that show records | They carry clinical and operational text |
+  | Shared wall | Read from a distance, with no controls to float |
+  | Sign-in and password pages | They keep their own approved look (`auth.css`) |
+  | Patient Flow 4D Navigator | Dark-only instrument with its own overlay palette |
+  | Reduced transparency, increased contrast, forced colors | The reader asked for it |
+- **Do** put dark text (`text-healthcare-background-dark`) on solid amber. White on
+  amber is 3.2:1 in the light theme and 2.1:1 in the dark one; text needs 4.5:1.
 - **Do** keep the blue/slate operational palette as the working surface and use
   **one** interactive blue for clickable primary actions (`#2563EB` / `#3B82F6`).
 - **Do** ration status color — teal/amber/coral/sky — and always pair it with an
