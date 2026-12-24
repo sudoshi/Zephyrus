@@ -13,13 +13,15 @@ export function schemaSample<T extends z.ZodType>(schema: T, overrides: Record<s
     if (node.anyOf) return sample(node.anyOf.find((option) => option.type !== 'null') as JsonSchema, key);
     if (node.const !== undefined) return node.const;
     if (node.enum) return node.enum[0];
-    if (node.type === 'array') return node.items ? [sample(node.items as JsonSchema, '')] : [];
-    if (node.type === 'object') {
+    // Zod also emits nullable primitives as a JSON Schema type array.
+    const type = Array.isArray(node.type) ? node.type.find((value) => value !== 'null') : node.type;
+    if (type === 'array') return node.items ? [sample(node.items as JsonSchema, '')] : [];
+    if (type === 'object') {
       return Object.fromEntries(Object.entries(node.properties ?? {}).map(([name, child]) => [name, sample(child as JsonSchema, name)]));
     }
-    if (node.type === 'number' || node.type === 'integer') return 1;
-    if (node.type === 'boolean') return true;
-    if (node.type === 'string') return /Iso$/.test(key) ? '2026-07-15T12:00:00Z' : key || 'text';
+    if (type === 'number' || type === 'integer') return 1;
+    if (type === 'boolean') return true;
+    if (type === 'string') return /Iso$/.test(key) ? '2026-07-15T12:00:00Z' : key || 'text';
     return null;
   };
 
