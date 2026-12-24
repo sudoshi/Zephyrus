@@ -32,31 +32,57 @@ trait ProxiesEddyChatStream
 
             $buffer = '';
             $complete = null;
+            $emittedUpstream = false;
             try {
                 $response = Http::withOptions(['stream' => true])->timeout(180)->acceptJson()->post($eddyUrl, $prep['envelope']);
+                if ($response->failed()) {
+                    throw new \RuntimeException('Eddy upstream HTTP '.$response->status());
+                }
                 $body = $response->toPsrResponse()->getBody();
                 while (! $body->eof()) {
                     $chunk = $body->read(2048);
                     if ($chunk === '') {
                         continue;
                     }
+                    $emittedUpstream = true;
                     echo $chunk;            // passthrough Eddy's SSE frames to the caller
                     $this->sseFlush();
                     $buffer .= $chunk;
                     $complete = $this->extractCompleteFrame($buffer) ?? $complete;
                 }
             } catch (\Throwable $e) {
-                $this->sseFrame(['error' => 'Eddy stream is unavailable.']);
+                if (! $emittedUpstream) {
+                    // Deterministic Offline Ops Core fallback — operators still get live telemetry.
+                    $complete = $chat->offlineFallbackForStream($user, $prep, 'eddy_unavailable');
+                    $this->sseFrame(['token' => $complete['clean_reply']]);
+                    $this->sseFrame([
+                        'complete' => true,
+                        'clean_reply' => $complete['clean_reply'],
+                        'proposed_action' => null,
+                        'provider' => $complete['provider'],
+                        'model' => $complete['model'],
+                        'route_reason' => $complete['route_reason'],
+                        'fallback_reason' => $complete['fallback_reason'],
+                        'drafts' => $complete['drafts'],
+                        'follow_ups' => $complete['follow_ups'],
+                        'sources' => $complete['sources'],
+                    ]);
+                } else {
+                    $this->sseFrame(['error' => 'Eddy stream was interrupted.']);
+                }
             }
 
             if ($complete !== null) {
                 $assistant = $chat->persistStreamResult($user, $prep, $complete);
-                // The sanitized (tier/risk/label-enriched) proposal — clients render
-                // the approval card from THIS, not the raw model block in `complete`.
+                // The sanitized (tier/risk/label-enriched) proposal + rich metadata —
+                // clients render cards and source pills from THIS authoritative frame.
                 $this->sseFrame([
                     'persisted' => true,
                     'message_id' => $assistant->eddy_message_id,
                     'proposed_action' => $assistant->metadata['proposed_action'] ?? null,
+                    'drafts' => $assistant->metadata['drafts'] ?? [],
+                    'follow_ups' => $assistant->metadata['follow_ups'] ?? [],
+                    'sources' => $assistant->metadata['sources'] ?? [],
                 ]);
             }
             $this->sseFrame('[DONE]');

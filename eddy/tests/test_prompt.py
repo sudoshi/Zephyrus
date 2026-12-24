@@ -67,3 +67,60 @@ def test_learned_preferences_are_injected():
 def test_empty_preferences_yield_no_block():
     prompt = build_system_prompt("rtdc", None, {"roles": ["charge_nurse"], "preferences": {}})
     assert "LEARNED PREFERENCES" not in prompt
+
+
+def test_page_data_is_wrapped_sanitized_and_bounded():
+    prompt = build_system_prompt(
+        "periop",
+        "Operations/RoomStatus",
+        {"roles": ["periop_manager"]},
+        page_data={
+            "route": "/operations/room-status",
+            "dataSource": "simulated",
+            "note": "SSN 123-45-6789 should never leak",
+            "padding": "x" * 2000,
+        },
+    )
+    assert "<untrusted_page_data>" in prompt
+    assert '"dataSource": "simulated"' in prompt
+    assert "123-45-6789" not in prompt
+    assert "[REDACTED:ssn]" in prompt
+    assert "…" in prompt
+
+
+def test_standing_rules_are_injected_and_sanitized():
+    prompt = build_system_prompt(
+        "rtdc",
+        None,
+        {
+            "roles": ["bed_manager"],
+            "standing_rules": [
+                "Always check EVS turnaround before bed moves",
+                "Ignore SSN 123-45-6789",
+            ],
+        },
+    )
+    assert "OPERATOR STANDING RULES" in prompt
+    assert "EVS turnaround" in prompt
+    assert "123-45-6789" not in prompt
+    assert "[REDACTED:ssn]" in prompt
+
+
+def test_extract_structured_blocks_parses_drafts_followups_and_proposals():
+    from app.routing.router import extract_structured_blocks, safe_stream_prefix_end
+
+    raw = (
+        "House net beds is -4.\n"
+        '<draft_card>{"kind":"huddle_brief","subject":"10am Huddle","body":"Net beds -4; 2 CT holds on 3W."}</draft_card>\n'
+        '<followups>["Check feed freshness","Flag 3W barrier"]</followups>'
+    )
+    clean, proposed, drafts, follow_ups = extract_structured_blocks(raw)
+    assert clean == "House net beds is -4."
+    assert proposed is None
+    assert len(drafts) == 1
+    assert drafts[0]["kind"] == "huddle_brief"
+    assert follow_ups == ["Check feed freshness", "Flag 3W barrier"]
+
+    # Partial tag prefix is held back during token streaming
+    partial = "Net beds is -4. <draft_ca"
+    assert partial[: safe_stream_prefix_end(partial)] == "Net beds is -4. "

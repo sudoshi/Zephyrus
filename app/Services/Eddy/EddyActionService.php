@@ -2,6 +2,7 @@
 
 namespace App\Services\Eddy;
 
+use App\Exceptions\EddyProposalConflictException;
 use App\Models\Ops\Approval;
 use App\Models\Ops\OperationalAction;
 use App\Models\Ops\Recommendation;
@@ -227,6 +228,7 @@ class EddyActionService
                     'runner_up' => $proposal['runner_up'] ?? null,
                     'tier' => $spec['tier'],
                     'proposed_by' => 'eddy',
+                    'revision' => 1,
                     // P6: which cockpit alert spawned this proposal (null when
                     // the operator opened Eddy without an alert hand-off).
                     'alert_key' => $proposal['alert_key'] ?? null,
@@ -281,9 +283,191 @@ class EddyActionService
             'tier' => $spec['tier'],
             'risk' => $spec['risk'],
             'title' => $title,
+            'version' => 1,
             'status' => $action->status,        // 'approved' if auto-approved, else 'draft'
             'approved' => $approved,
         ];
+    }
+
+    /**
+     * Edit a pending Eddy draft proposal with optimistic version locking (Glance pattern).
+     * Increments Recommendation.evidence.revision so stale tabs cannot approve outdated edits.
+     *
+     * @param  array<string, mixed>  $patch
+     * @return array<string, mixed>
+     */
+    public function editDraft(User $actor, string $approvalUuid, int $expectedVersion, array $patch): array
+    {
+        return DB::transaction(function () use ($actor, $approvalUuid, $expectedVersion, $patch): array {
+            $approval = Approval::query()
+                ->where('approval_uuid', $approvalUuid)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $action = OperationalAction::query()
+                ->where('action_id', $approval->action_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $recommendation = Recommendation::query()
+                ->where('recommendation_id', $action->recommendation_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $this->authorizeDraftMutation($actor, $approval, $action, $recommendation);
+
+            $evidence = is_array($recommendation->evidence) ? $recommendation->evidence : [];
+            $currentVersion = max(1, (int) ($evidence['revision'] ?? 1));
+
+            if ($approval->status !== 'pending') {
+                throw new EddyProposalConflictException(
+                    'ALREADY_DECIDED',
+                    "Proposal cannot be edited because it is already {$approval->status}.",
+                    $currentVersion,
+                    (string) $approval->status,
+                );
+            }
+
+            if ($currentVersion !== $expectedVersion) {
+                throw new EddyProposalConflictException(
+                    'VERSION_MISMATCH',
+                    'Proposal was modified in another session — refresh before editing.',
+                    $currentVersion,
+                    (string) $approval->status,
+                );
+            }
+
+            $nextVersion = $currentVersion + 1;
+            $evidence['revision'] = $nextVersion;
+            if (array_key_exists('runner_up', $patch)) {
+                $evidence['runner_up'] = $patch['runner_up'];
+            }
+
+            if (isset($patch['title']) && trim((string) $patch['title']) !== '') {
+                $recommendation->title = trim((string) $patch['title']);
+            }
+            if (array_key_exists('rationale', $patch)) {
+                $recommendation->rationale = $patch['rationale'];
+            }
+            if (array_key_exists('scope_key', $patch)) {
+                $recommendation->scope_key = $patch['scope_key'];
+            }
+            $recommendation->evidence = $evidence;
+            $recommendation->save();
+
+            if (array_key_exists('params', $patch) && is_array($patch['params'])) {
+                $action->payload = $patch['params'];
+                $action->save();
+            }
+
+            $spec = self::CATALOG[$action->action_type] ?? ['tier' => 'T1', 'risk' => 'low'];
+
+            return [
+                'action_uuid' => $action->action_uuid,
+                'approval_id' => $approval->approval_id,
+                'approval_uuid' => $approval->approval_uuid,
+                'action_type' => $action->action_type,
+                'tier' => $spec['tier'],
+                'risk' => $spec['risk'],
+                'title' => $recommendation->title,
+                'rationale' => $recommendation->rationale,
+                'runner_up' => $evidence['runner_up'] ?? null,
+                'params' => $action->payload ?? [],
+                'version' => $nextVersion,
+                'status' => $action->status,
+                'approved' => false,
+            ];
+        });
+    }
+
+    /**
+     * Atomically claim and approve a pending Eddy draft proposal at an exact version.
+     * Prevents two-tab or Web+Mobile double-approvals via row lock + version check.
+     *
+     * @return array<string, mixed>
+     */
+    public function approveDraft(User $actor, string $approvalUuid, int $expectedVersion): array
+    {
+        return DB::transaction(function () use ($actor, $approvalUuid, $expectedVersion): array {
+            $approval = Approval::query()
+                ->where('approval_uuid', $approvalUuid)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $action = OperationalAction::query()
+                ->where('action_id', $approval->action_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $recommendation = Recommendation::query()
+                ->where('recommendation_id', $action->recommendation_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $this->authorizeDraftMutation($actor, $approval, $action, $recommendation);
+
+            $evidence = is_array($recommendation->evidence) ? $recommendation->evidence : [];
+            $currentVersion = max(1, (int) ($evidence['revision'] ?? 1));
+
+            if ($approval->status !== 'pending') {
+                throw new EddyProposalConflictException(
+                    'ALREADY_DECIDED',
+                    "This proposal was already {$approval->status}.",
+                    $currentVersion,
+                    (string) $approval->status,
+                );
+            }
+
+            if ($currentVersion !== $expectedVersion) {
+                throw new EddyProposalConflictException(
+                    'VERSION_MISMATCH',
+                    'Proposal changed since you opened it — review the latest revision before approving.',
+                    $currentVersion,
+                    (string) $approval->status,
+                );
+            }
+
+            $this->lifecycle->decideApproval($approval, 'approved', 'Approved via Eddy dock.', $actor->id);
+            $this->learning->recordDecision($actor, $action->action_type, 'approved');
+            $action->refresh();
+
+            $spec = self::CATALOG[$action->action_type] ?? ['tier' => 'T1', 'risk' => 'low'];
+
+            return [
+                'action_uuid' => $action->action_uuid,
+                'approval_id' => $approval->approval_id,
+                'approval_uuid' => $approval->approval_uuid,
+                'action_type' => $action->action_type,
+                'tier' => $spec['tier'],
+                'risk' => $spec['risk'],
+                'title' => $recommendation->title,
+                'version' => $currentVersion,
+                'status' => $action->status,
+                'approved' => true,
+            ];
+        });
+    }
+
+    private function authorizeDraftMutation(
+        User $actor,
+        Approval $approval,
+        OperationalAction $action,
+        Recommendation $recommendation,
+    ): void {
+        if ($recommendation->created_by_source !== 'eddy') {
+            throw new AuthorizationException('Only Eddy-sourced proposals can be modified via this endpoint.');
+        }
+
+        $isOwner = (int) $approval->requested_by_user_id === (int) $actor->id;
+        $isAdmin = $actor->hasRole(['super-admin', 'admin']);
+        if (! $isOwner && ! $isAdmin) {
+            throw new AuthorizationException('You are not authorized to modify this proposal.');
+        }
+
+        if (! $this->userMeetsMinimumRole($actor, $action->action_type)) {
+            $minimum = $this->minimumRoleForAction($action->action_type);
+            throw new AuthorizationException("The {$minimum} role is required for {$action->action_type}.");
+        }
     }
 
     /**
