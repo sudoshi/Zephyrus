@@ -23,6 +23,9 @@ class EddyChatRequest extends FormRequest
             'page_context' => ['nullable', 'string', 'max:120'],
             'page_component' => ['nullable', 'string', 'max:160'],
             'page_data' => ['nullable', 'array'],
+            'standing_rules' => ['nullable', 'array', 'max:8'],
+            'standing_rules.*' => ['string', 'max:160'],
+            'mode' => ['nullable', 'string', 'in:fast,deep'],
             'conversation_id' => ['nullable', 'uuid'],
         ];
     }

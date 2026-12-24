@@ -50,9 +50,20 @@ class Settings(BaseSettings):
     eddy_agent_max_budget_usd: float = 5.0
     eddy_agent_approval_timeout_seconds: int = 600
 
+    # --- frontier provider (Google Gemini Fast/Deep + HD Neural Voice) ---
+    gemini_api_key: str = ""
+    gemini_base_url: str = "https://generativelanguage.googleapis.com"
+    eddy_gemini_fast_model: str = "gemini-3.5-flash-lite"
+    eddy_gemini_deep_model: str = "gemini-3-flash-preview"
+    eddy_gemini_tts_model: str = "gemini-3.1-flash-tts-preview"
+    eddy_tts_voice: str = "Charon"
+
+    # --- optional local neural TTS (Piper / Kokoro HTTP endpoint) ---
+    eddy_piper_tts_url: str = ""
+
     # --- agent local proxy (Ollama behind an Anthropic-compatible proxy) ---
     eddy_agent_local_base_url: str = "http://claude-router:8787"
-    eddy_agent_local_model: str = "qwen2.5-coder:32b"
+    eddy_agent_local_model: str = "qwen3:8b"
     eddy_agent_local_actions_enabled: bool = False
 
     @property

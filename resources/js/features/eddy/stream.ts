@@ -1,10 +1,27 @@
 import type { SendChatInput } from './api';
-import { eddyProposedActionSchema, type EddyProposedAction } from './schemas';
+import {
+  eddyDraftCardSchema,
+  eddyProposedActionSchema,
+  eddySourceBadgeSchema,
+  type EddyDraftCard,
+  type EddyProposedAction,
+  type EddySourceBadge,
+} from './schemas';
+import { z } from 'zod';
 
 export interface EddyStreamHandlers {
   onConversationId?: (id: string) => void;
   onToken?: (token: string) => void;
-  onComplete?: (data: { cleanReply: string; proposedAction: EddyProposedAction | null; provider?: string | null }) => void;
+  onComplete?: (data: {
+    cleanReply: string;
+    proposedAction: EddyProposedAction | null;
+    provider?: string | null;
+    routeReason?: string | null;
+    fallbackReason?: string | null;
+    drafts?: EddyDraftCard[];
+    followUps?: string[];
+    sources?: EddySourceBadge[];
+  }) => void;
   onError?: (message: string) => void;
 }
 
@@ -65,6 +82,11 @@ export async function streamEddyChat(input: SendChatInput, handlers: EddyStreamH
     let cleanReply = '';
     let proposedAction: EddyProposedAction | null = null;
     let provider: string | null = null;
+    let routeReason: string | null = null;
+    let fallbackReason: string | null = null;
+    let drafts: EddyDraftCard[] = [];
+    let followUps: string[] = [];
+    let sources: EddySourceBadge[] = [];
     let errorMessage: string | null = null;
 
     try {
@@ -96,15 +118,33 @@ export async function streamEddyChat(input: SendChatInput, handlers: EddyStreamH
           } else if (obj.complete === true) {
             cleanReply = typeof obj.clean_reply === 'string' ? obj.clean_reply : cleanReply;
             provider = typeof obj.provider === 'string' ? obj.provider : provider;
+            routeReason = typeof obj.route_reason === 'string' ? obj.route_reason : routeReason;
+            fallbackReason = typeof obj.fallback_reason === 'string' ? obj.fallback_reason : fallbackReason;
+            const parsedDrafts = z.array(eddyDraftCardSchema).safeParse(obj.drafts);
+            if (parsedDrafts.success) drafts = parsedDrafts.data;
+            const parsedFollowUps = z.array(z.string()).safeParse(obj.follow_ups);
+            if (parsedFollowUps.success) followUps = parsedFollowUps.data;
+            const parsedSources = z.array(eddySourceBadgeSchema).safeParse(obj.sources);
+            if (parsedSources.success) sources = parsedSources.data;
           } else if (obj.persisted === true) {
             const parsed = eddyProposedActionSchema.safeParse(obj.proposed_action);
             proposedAction = parsed.success ? parsed.data : null;
+            const parsedDrafts = z.array(eddyDraftCardSchema).safeParse(obj.drafts);
+            if (parsedDrafts.success && parsedDrafts.data.length > 0) drafts = parsedDrafts.data;
+            const parsedFollowUps = z.array(z.string()).safeParse(obj.follow_ups);
+            if (parsedFollowUps.success && parsedFollowUps.data.length > 0) followUps = parsedFollowUps.data;
+            const parsedSources = z.array(eddySourceBadgeSchema).safeParse(obj.sources);
+            if (parsedSources.success && parsedSources.data.length > 0) sources = parsedSources.data;
           } else if (typeof obj.error === 'string') {
             errorMessage = obj.error;
           }
         }
       }
     } catch {
+      if (signal?.aborted) {
+        handlers.onComplete?.({ cleanReply, proposedAction, provider, routeReason, fallbackReason, drafts, followUps, sources });
+        return;
+      }
       const timedOut = controller.signal.aborted && !(signal?.aborted ?? false);
       handlers.onError?.(
         timedOut
@@ -117,7 +157,7 @@ export async function streamEddyChat(input: SendChatInput, handlers: EddyStreamH
     if (errorMessage !== null) {
       handlers.onError?.(errorMessage);
     } else {
-      handlers.onComplete?.({ cleanReply, proposedAction, provider });
+      handlers.onComplete?.({ cleanReply, proposedAction, provider, routeReason, fallbackReason, drafts, followUps, sources });
     }
   } finally {
     clearTimeout(inactivityTimer);

@@ -209,4 +209,57 @@ class EddyActionTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.tier', 'T3');
     }
+
+    public function test_pending_draft_supports_versioned_edit_conflict_detection_and_atomic_approval(): void
+    {
+        $user = $this->operator('capacity_lead');
+
+        $draft = $this->actingAs($user)
+            ->postJson('/api/eddy/actions/propose', $this->barrierProposal(['approve' => false]))
+            ->assertCreated()
+            ->assertJsonPath('data.version', 1)
+            ->json('data');
+
+        $approvalUuid = $draft['approval_uuid'];
+
+        // Edit at current version (1 → 2) succeeds.
+        $this->actingAs($user)
+            ->patchJson("/api/eddy/actions/{$approvalUuid}", [
+                'version' => 1,
+                'title' => 'Updated imaging barrier on 3W',
+                'rationale' => 'Three discharges held on pending CT reads.',
+                'params' => ['unit' => '3W', 'barrier' => 'ct_reads'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.version', 2)
+            ->assertJsonPath('data.title', 'Updated imaging barrier on 3W');
+
+        // Stale edit (version 1) is rejected with 409 VERSION_MISMATCH.
+        $this->actingAs($user)
+            ->patchJson("/api/eddy/actions/{$approvalUuid}", [
+                'version' => 1,
+                'title' => 'Stale overwrite',
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'VERSION_MISMATCH');
+
+        // Stale approval (version 1) is rejected with 409 VERSION_MISMATCH.
+        $this->actingAs($user)
+            ->postJson("/api/eddy/actions/{$approvalUuid}/approve", ['version' => 1])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'VERSION_MISMATCH');
+
+        // Approval at exact version 2 succeeds atomically.
+        $this->actingAs($user)
+            ->postJson("/api/eddy/actions/{$approvalUuid}/approve", ['version' => 2])
+            ->assertOk()
+            ->assertJsonPath('data.approved', true)
+            ->assertJsonPath('data.status', 'approved');
+
+        // Second approval attempt returns 409 ALREADY_DECIDED (no double-approve).
+        $this->actingAs($user)
+            ->postJson("/api/eddy/actions/{$approvalUuid}/approve", ['version' => 2])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'ALREADY_DECIDED');
+    }
 }

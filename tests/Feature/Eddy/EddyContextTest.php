@@ -24,6 +24,9 @@ class EddyContextTest extends TestCase
         // Structure present even on an empty test DB (zeros, never PHI).
         $this->assertArrayHasKey('capacity', $context);
         $this->assertArrayHasKey('source_freshness', $context);
+        $this->assertArrayHasKey('sources', $context);
+        $this->assertArrayHasKey('surface_detail', $context);
+        $this->assertNotEmpty($context['sources']);
         $this->assertArrayHasKey('net_beds', $context['capacity']);
 
         $json = strtolower((string) json_encode($context));

@@ -82,4 +82,21 @@ class EddyLearningTest extends TestCase
 
         $this->assertSame(0, EddyUserProfile::where('user_id', $user->id)->count());
     }
+
+    public function test_dismissing_an_eddy_proposal_records_rejection_signal(): void
+    {
+        $user = User::factory()->create(['role' => 'bed_manager']);
+
+        $this->actingAs($user)
+            ->postJson('/api/eddy/actions/dismiss', ['action_type' => 'propose_bed_placement'])
+            ->assertOk()
+            ->assertJsonPath('data.recorded', true);
+
+        $profile = EddyUserProfile::where('user_id', $user->id)->firstOrFail();
+        $this->assertSame(1, (int) ($profile->frequently_used['propose_bed_placement']['rejected'] ?? 0));
+
+        $this->actingAs($user)
+            ->postJson('/api/eddy/actions/dismiss', ['action_type' => 'unknown_action'])
+            ->assertStatus(422);
+    }
 }
