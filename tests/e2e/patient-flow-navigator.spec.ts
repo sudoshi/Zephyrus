@@ -146,15 +146,19 @@ test.describe('Patient Flow 4D Navigator — rendered scene (F5)', () => {
     const drawer = page.locator('.hospital-open');
     if (await drawer.isVisible()) await drawer.click();
     const transfers = page.getByRole('switch', { name: /recent transfers/ });
-    if (!(await transfers.isVisible())) {
-      await page.getByLabel('Floor', { exact: true }).selectOption('FLOOR-L4');
-      await expect(page.locator('.hospital-guide select').first()).toHaveValue('FLOOR-L4');
-      return;
+    if (await transfers.isVisible()) {
+      await transfers.click();
+      await expect(transfers).toBeChecked();
+      await transfers.click();
+      await expect(transfers).not.toBeChecked();
     }
-    await transfers.click();
-    await expect(transfers).toBeChecked();
-    await transfers.click();
-    await expect(transfers).not.toBeChecked();
+    // The browser seed can have no movements. Rebuild the floor geometry
+    // in both cases and verify the directory and renderer after the change.
+    if (await drawer.isVisible()) await page.getByLabel('Close flow panel').click();
+    const guide = page.getByRole('navigation', { name: 'Virtual hospital' });
+    await guide.getByLabel('Floor').selectOption('FLOOR-L4');
+    await expect(guide.getByLabel('Department')).toBeVisible();
+    await expect(guide.getByLabel('Floor')).toHaveValue('FLOOR-L4');
 
     // The renderer is still alive after the rebuild churn (no dead context).
     const info = await page.evaluate(`(${SOAK})()?.rendererInfo()`);
