@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { Card } from '@/Components/ui/flowbite';
 import { Clock, BarChart2, TrendingUp, Users } from 'lucide-react';
 import { formatDurationMinutes } from '@/lib/duration';
+import { BandedFigure } from './BandedFigure';
 
 /**
  * Component for displaying efficiency metrics in the OR Utilization Dashboard
@@ -20,16 +21,13 @@ const EfficiencyMetricsCard = ({
   const formattedTurnoverTime = formatDurationMinutes(turnoverTime, 'Not recorded');
   const formattedCaseDuration = formatDurationMinutes(caseDuration, 'Not recorded');
   
-  // Determine color based on efficiency ratio
-  const getEfficiencyColor = (ratio) => {
-    if (ratio == null) return 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark';
-    if (ratio >= 85) return 'text-healthcare-success dark:text-healthcare-success-dark';
-    if (ratio >= 75) return 'text-healthcare-text-primary dark:text-healthcare-text-primary-dark';
-    if (ratio >= 65) return 'text-healthcare-warning dark:text-healthcare-warning-dark';
-    return 'text-healthcare-critical dark:text-healthcare-critical-dark';
+  const efficiencyBand = (ratio) => {
+    if (ratio == null) return null;
+    if (ratio >= 85) return { tone: 'success', label: '85% or more' };
+    if (ratio >= 75) return null;
+    if (ratio >= 65) return { tone: 'warning', label: 'Below 75%' };
+    return { tone: 'critical', label: 'Below 65%' };
   };
-  
-  const efficiencyColor = getEfficiencyColor(efficiencyRatio);
   
   return (
     <Card className={`healthcare-card ${className}`}>
@@ -49,9 +47,7 @@ const EfficiencyMetricsCard = ({
               Efficiency Ratio
             </span>
           </div>
-          <div className={`text-2xl font-semibold ${efficiencyColor}`}>
-            {formattedEfficiencyRatio}
-          </div>
+          <BandedFigure value={formattedEfficiencyRatio} band={efficiencyBand(efficiencyRatio)} recorded={efficiencyRatio != null} size="text-2xl" />
           <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mt-1">
             Case time / (Case time + Turnover)
           </div>

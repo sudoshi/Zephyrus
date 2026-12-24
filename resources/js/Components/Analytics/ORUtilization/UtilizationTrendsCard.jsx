@@ -4,6 +4,7 @@ import { Card } from '@/Components/ui/flowbite';
 import { LineChart } from '@/Components/ui/charts';
 import { NivoThemeProvider } from '@/Components/ui';
 import { TrendingUp, Calendar, AlertTriangle } from 'lucide-react';
+import { BandedFigure } from './BandedFigure';
 
 /**
  * Component for displaying utilization trends in the OR Utilization Dashboard
@@ -114,15 +115,12 @@ const UtilizationTrendsCard = ({
     return ((averageUtilization - averageComparisonUtilization) / averageComparisonUtilization) * 100;
   }, [averageUtilization, averageComparisonUtilization]);
   
-  // Determine color based on utilization change
-  const getChangeColor = (change) => {
-    if (change > 5) return 'text-healthcare-success dark:text-healthcare-success-dark';
-    if (change > 0) return 'text-healthcare-text-primary dark:text-healthcare-text-primary-dark';
-    if (change > -5) return 'text-healthcare-warning dark:text-healthcare-warning-dark';
-    return 'text-healthcare-critical dark:text-healthcare-critical-dark';
+  const changeBand = (change) => {
+    if (change > 5) return { tone: 'success', label: 'Up more than 5%' };
+    if (change >= 0) return null;
+    if (change > -5) return { tone: 'warning', label: 'Down less than 5%' };
+    return { tone: 'critical', label: 'Down 5% or more' };
   };
-  
-  const changeColor = getChangeColor(utilizationChange);
   
   // Find peak and trough days
   const peakDay = useMemo(() => {
@@ -186,9 +184,7 @@ const UtilizationTrendsCard = ({
               <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                 vs. Comparison
               </div>
-              <div className={`text-lg font-semibold ${changeColor}`}>
-                {utilizationChange > 0 ? '+' : ''}{utilizationChange.toFixed(1)}%
-              </div>
+              <BandedFigure value={`${utilizationChange > 0 ? '+' : ''}${utilizationChange.toFixed(1)}%`} band={changeBand(utilizationChange)} align="end" />
             </div>
           )}
         </div>

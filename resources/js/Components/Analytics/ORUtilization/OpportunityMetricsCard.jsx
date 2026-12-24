@@ -2,6 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { Card } from '@/Components/ui/flowbite';
 import { TrendingUp, Target, Clock } from 'lucide-react';
+import { BandedFigure } from './BandedFigure';
 
 /**
  * Component for displaying opportunity metrics in the OR Utilization Dashboard
@@ -19,16 +20,13 @@ const OpportunityMetricsCard = ({
   const formattedCurrentUtilization = pct(currentUtilization);
   const formattedTargetUtilization = pct(targetUtilization);
   
-  // Determine color based on utilization gap
-  const getGapColor = (gap) => {
-    if (gap == null) return 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark';
-    if (gap <= 0) return 'text-healthcare-success dark:text-healthcare-success-dark';
-    if (gap <= 5) return 'text-healthcare-text-primary dark:text-healthcare-text-primary-dark';
-    if (gap <= 10) return 'text-healthcare-warning dark:text-healthcare-warning-dark';
-    return 'text-healthcare-critical dark:text-healthcare-critical-dark';
+  const gapBand = (gap) => {
+    if (gap == null) return null;
+    if (gap <= 0) return { tone: 'success', label: 'At target' };
+    if (gap <= 5) return null;
+    if (gap <= 10) return { tone: 'warning', label: 'More than 5 points short' };
+    return { tone: 'critical', label: 'More than 10 points short' };
   };
-  
-  const gapColor = getGapColor(utilizationGap);
   
   // Calculate progress percentage
   const progressPercentage = currentUtilization && targetUtilization ? 
@@ -53,9 +51,7 @@ const OpportunityMetricsCard = ({
               Utilization Gap
             </span>
           </div>
-          <div className={`text-2xl font-semibold ${gapColor}`}>
-            {formattedUtilizationGap}
-          </div>
+          <BandedFigure value={formattedUtilizationGap} band={gapBand(utilizationGap)} recorded={utilizationGap != null} size="text-2xl" />
           <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mt-1">
             Target - Current
           </div>

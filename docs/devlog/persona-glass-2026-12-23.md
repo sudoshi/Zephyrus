@@ -72,6 +72,8 @@ Local PHP runs need `HOME_HOSPITAL_ENABLED`, `ARENA_ENABLED` and `VIRTUAL_ROUNDS
 
 Not tested: screen readers, Safari and iOS, performance, and use on a real shift.
 
+First CI run on the pull request: 12 of 13 checks passed. The browser check found amber figures on the OR utilization page at 3.18:1 in the light theme, which local data had not produced. The four cards there now show the figure in the normal text color, with an icon and a label for its band (`orUtilizationStatus.test.tsx`). The full JavaScript suite then passed with 998 tests. The amber and green text tokens are used the same way on other pages, so the light theme still needs a decision on darker text shades.
+
 ## Before a release
 
 1. **`DEMO_MODE`.** If production should keep its sample process maps, root causes and simulated ED and huddle fields, set `DEMO_MODE=true` there. Otherwise those areas will read "Not recorded" or "not connected".

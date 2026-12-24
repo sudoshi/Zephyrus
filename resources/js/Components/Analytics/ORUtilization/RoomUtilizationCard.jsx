@@ -4,6 +4,7 @@ import { Card } from '@/Components/ui/flowbite';
 import { BarChart } from '@/Components/ui/charts';
 import { NivoThemeProvider } from '@/Components/ui';
 import { BarChart2, TrendingUp } from 'lucide-react';
+import { BandedFigure } from './BandedFigure';
 
 /**
  * Component for displaying room utilization in the OR Utilization Dashboard
@@ -60,17 +61,13 @@ const RoomUtilizationCard = ({
     });
   }, [chartData]);
   
-  // Determine color based on utilization
-  const getUtilizationColor = (utilization) => {
-    if (utilization === null) return 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark';
-    if (utilization >= 80) return 'text-healthcare-success dark:text-healthcare-success-dark';
-    if (utilization >= 70) return 'text-healthcare-text-primary dark:text-healthcare-text-primary-dark';
-    if (utilization >= 60) return 'text-healthcare-warning dark:text-healthcare-warning-dark';
-    return 'text-healthcare-critical dark:text-healthcare-critical-dark';
+  const utilizationBand = (utilization) => {
+    if (utilization === null) return null;
+    if (utilization >= 80) return { tone: 'success', label: '80% or more' };
+    if (utilization >= 70) return null;
+    if (utilization >= 60) return { tone: 'warning', label: 'Below 70%' };
+    return { tone: 'critical', label: 'Below 60%' };
   };
-  
-  const utilizationColor = getUtilizationColor(averageUtilization);
-  const primeTimeUtilizationColor = getUtilizationColor(averagePrimeTimeUtilization);
   
   // If no data, show a message
   if (!chartData || chartData.length === 0) {
@@ -108,18 +105,14 @@ const RoomUtilizationCard = ({
             <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
               Avg of 12 h day
             </div>
-            <div className={`text-lg font-semibold ${utilizationColor}`}>
-              {pct(averageUtilization)}
-            </div>
+            <BandedFigure value={pct(averageUtilization)} band={utilizationBand(averageUtilization)} recorded={averageUtilization !== null} align="end" />
           </div>
           
           <div className="text-right">
             <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
               Avg of 10 h core day
             </div>
-            <div className={`text-lg font-semibold ${primeTimeUtilizationColor}`}>
-              {pct(averagePrimeTimeUtilization)}
-            </div>
+            <BandedFigure value={pct(averagePrimeTimeUtilization)} band={utilizationBand(averagePrimeTimeUtilization)} recorded={averagePrimeTimeUtilization !== null} align="end" />
           </div>
         </div>
       </div>
