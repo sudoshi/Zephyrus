@@ -2,19 +2,33 @@ import React from 'react';
 import { ResponsiveLine } from '@nivo/line';
 import MetricCard from '@/Components/ui/MetricCard';
 import Panel from '@/Components/ui/Panel';
+import { resolveFilteredBlockMetrics } from './filterMetrics';
 
-const TrendView = ({ data }) => {
+const TrendView = ({ filters, data }) => {
+  const { metrics, filterLabel } = resolveFilteredBlockMetrics(data, filters);
+  const scaleFactor =
+    filterLabel && data.overallMetrics?.totalBlockUtilization > 0
+      ? metrics.totalBlockUtilization / data.overallMetrics.totalBlockUtilization
+      : 1;
+  const scalePoints = (pts) =>
+    scaleFactor === 1
+      ? pts
+      : pts.map((pt) => ({
+          ...pt,
+          y: typeof pt.y === 'number' ? Number((pt.y * scaleFactor).toFixed(1)) : pt.y,
+        }));
+
   // Prepare data for the line chart
   const lineChartData = [
     {
       id: 'In-Block Utilization',
       color: '#3B82F6',
-      data: data.trendData.inBlock
+      data: scalePoints(data.trendData.inBlock)
     },
     {
       id: 'Total Block Utilization',
       color: '#10B981',
-      data: data.trendData.total
+      data: scalePoints(data.trendData.total)
     }
   ];
 
@@ -29,10 +43,13 @@ const TrendView = ({ data }) => {
     return 'N/A';
   };
 
-  const metrics = data.overallMetrics;
-
   return (
     <div className="animate-fadeIn">
+      {filterLabel && (
+        <div className="mb-3 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+          Filtered scope: <span className="font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">{filterLabel}</span>
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <MetricCard 
           title="In-Block Utilization" 

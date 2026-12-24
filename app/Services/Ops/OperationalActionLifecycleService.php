@@ -21,16 +21,23 @@ class OperationalActionLifecycleService
     /** @return array<string,mixed> */
     public function inbox(): array
     {
-        $pendingApprovals = Approval::query()
+        $pendingApprovalsBase = Approval::query()->where('status', 'pending');
+        $totalPendingApprovals = (clone $pendingApprovalsBase)->count();
+        $pendingApprovals = (clone $pendingApprovalsBase)
             ->with(['action.recommendation'])
-            ->where('status', 'pending')
             ->orderBy('requested_at')
             ->limit(50)
             ->get();
 
-        $activeActions = OperationalAction::query()
+        $activeActionsBase = OperationalAction::query()->whereNotIn('status', self::TERMINAL_STATUSES);
+        $totalActiveActions = (clone $activeActionsBase)->count();
+        $approvedCount = (clone $activeActionsBase)->where('status', 'approved')->count();
+        $assignedCount = (clone $activeActionsBase)->where('status', 'assigned')->count();
+        $executingCount = (clone $activeActionsBase)->where('status', 'executing')->count();
+        $overdueCount = (clone $activeActionsBase)->whereNotNull('due_at')->where('due_at', '<', now())->count();
+
+        $activeActions = (clone $activeActionsBase)
             ->with(['recommendation', 'approvals'])
-            ->whereNotIn('status', self::TERMINAL_STATUSES)
             ->orderByRaw('due_at ASC NULLS LAST')
             ->orderBy('created_at')
             ->limit(50)
@@ -39,14 +46,14 @@ class OperationalActionLifecycleService
         return [
             'generatedAtIso' => now()->toIso8601String(),
             'summary' => [
-                'pendingApprovals' => $pendingApprovals->count(),
-                'activeActions' => $activeActions->count(),
-                'approvedActions' => $activeActions->where('status', 'approved')->count(),
-                'assignedActions' => $activeActions->where('status', 'assigned')->count(),
-                'executingActions' => $activeActions->where('status', 'executing')->count(),
-                'overdueActions' => $activeActions
-                    ->filter(fn (OperationalAction $action): bool => $this->isOverdue($action))
-                    ->count(),
+                'pendingApprovals' => $totalPendingApprovals,
+                'activeActions' => $totalActiveActions,
+                'approvedActions' => $approvedCount,
+                'assignedActions' => $assignedCount,
+                'executingActions' => $executingCount,
+                'overdueActions' => $overdueCount,
+                'approvalsTruncated' => $totalPendingApprovals > $pendingApprovals->count(),
+                'actionsTruncated' => $totalActiveActions > $activeActions->count(),
             ],
             'approvals' => $pendingApprovals
                 ->map(fn (Approval $approval): array => $this->serializeApprovalQueueItem($approval))

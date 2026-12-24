@@ -4,7 +4,7 @@ This file provides guidance to WARP (warp.dev) when working with code in this re
 
 ## Project Overview
 
-Zephyrus is a healthcare operations platform for hospital management — covering Emergency Department, Real-Time Demand & Capacity (RTDC), Perioperative, and Process Improvement workflows. It is built with **Laravel 11** (PHP 8.2+) on the backend and **React 18 with Inertia.js** on the frontend, using a PostgreSQL database.
+Zephyrus is a healthcare operations platform for hospital management — covering Emergency Department, Real-Time Demand & Capacity (RTDC), Perioperative, Inpatient Patient Safety & Nursing Operations, EVS Bed Turnover, Home Hospital, and Process Improvement workflows. It is built with **Laravel 12** (PHP 8.2+) on the backend and **React 18 with Inertia.js 2** on the frontend, using a PostgreSQL database.
 
 ## Build and Development Commands
 
@@ -80,11 +80,12 @@ The backend serves as a thin layer that passes data to React via Inertia.js — 
 - `ProcessAnalysisController` — Process mining / analysis
 
 **Routes:**
-- `routes/web.php` — Main Inertia page routes; CSRF is disabled on most routes via `withoutMiddleware`
-- `routes/api.php` — JSON API endpoints under `/api/`
-- `routes/auth.php` — Authentication routes (Laravel Breeze)
+- `routes/web.php` — Main Inertia page routes protected by session authentication, CSRF verification, `EnsureSessionIsCurrent`, `EnsurePasswordChanged`, and capability middleware (`can:*`)
+- `routes/api.php` — JSON API endpoints under `/api/` (staff web session, Hummingbird mobile BFF `/api/mobile/v1`)
+- `routes/patient.php` — Separate Nightingale patient-realm API (`/api/patient/v1`)
+- `routes/auth.php` — Authentication routes (Laravel Breeze + OIDC SSO)
 
-**Authentication:** The root route (`/`) auto-authenticates as a default admin user and redirects to the dashboard. This is a demo/development setup — there is no login gate.
+**Authentication:** All operational routes require authenticated sessions or scoped Sanctum bearer tokens (never auto-login in production). Role/capability governance is defined canonically in `App\Authorization\Capability` and `config/authorization.php`. Accounts flagged `must_change_password` are enforced server-side by `EnsurePasswordChanged`.
 
 **Models** map to the `prod` PostgreSQL schema. Key models: `ORCase`, `ORLog`, `Room`, `Provider`, `BlockTemplate`, `BlockUtilization`, `CaseMetrics`, `CaseTiming`, `Location`, `User`. Reference data models live under `Models/Reference/`.
 
@@ -100,9 +101,11 @@ The backend serves as a thin layer that passes data to React via Inertia.js — 
 **Data:** Pages receive an Inertia payload from a domain service and refresh through TanStack Query or a partial reload. Do not default a prop to mock data: a missing payload shows `OperationalDataError`, an unrecorded field reads "Not recorded". Demo mode (`DEMO_MODE`) may fill unrecorded fields only when the payload names them in `simulatedFields` and the page shows `SimulatedFieldsNote`. Never simulate a patient's name, vital signs or diagnosis.
 
 **Page organization mirrors the workflows** (under `resources/js/Pages/`):
-- `Home/` — Landing/home page
-- `Dashboard/` — Per-workflow dashboard views (Superuser, RTDC, Perioperative, ED, Improvement)
-- `Analytics/` — Perioperative analytics pages
+- `Home/` — Home Hospital virtual ward & RPM command workspace
+- `Safety/` — Inpatient Harm Prevention, NEWS2/SEP-1 Deterioration, I-PASS & HRO Huddles, HRO Ledger & CMS PSSM, Health Equity & SDOH, Discharge-Clock & Nightingale Family Safety Bridge
+- `Evs/` — EVS & Infection-Control Bed Turnover workspace
+- `Dashboard/` — Executive Operations Cockpit (`/dashboard`)
+- `Analytics/` — Perioperative & operational analytics pages
 - `RTDC/` — RTDC analytics, operations, predictions
 - `Improvement/` — Bottlenecks, root cause, process analysis, PDSA cycles
 - `Operations/` — Room status, block schedule, cases

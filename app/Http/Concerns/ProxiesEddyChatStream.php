@@ -34,7 +34,12 @@ trait ProxiesEddyChatStream
             $complete = null;
             $emittedUpstream = false;
             try {
-                $response = Http::withOptions(['stream' => true])->timeout(180)->acceptJson()->post($eddyUrl, $prep['envelope']);
+                $http = Http::withOptions(['stream' => true])->timeout(180)->acceptJson();
+                $sharedSecret = trim((string) config('services.eddy.shared_secret', ''));
+                if ($sharedSecret !== '') {
+                    $http = $http->withHeaders(['X-Internal-Service-Token' => $sharedSecret]);
+                }
+                $response = $http->post($eddyUrl, $prep['envelope']);
                 if ($response->failed()) {
                     throw new \RuntimeException('Eddy upstream HTTP '.$response->status());
                 }

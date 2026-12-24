@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     # --- service ---
     arena_enabled: bool = False
     arena_port: int = 8100
+    arena_internal_service_token: str = ""
     cors_origins: str = "http://localhost,http://localhost:5173"
 
     # --- OCEL source ---

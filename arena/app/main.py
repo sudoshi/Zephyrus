@@ -9,8 +9,11 @@ Laravel routes that call it.
 
 from __future__ import annotations
 
-from fastapi import FastAPI
+import hmac
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app import __version__
 from app.config import get_settings
@@ -24,9 +27,19 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Internal-Service-Token", "X-Request-Id"],
 )
+
+
+@app.middleware("http")
+async def enforce_internal_service_token(request: Request, call_next):
+    expected = get_settings().arena_internal_service_token.strip()
+    if expected and request.url.path not in {"/", "/health"} and request.method != "OPTIONS":
+        provided = request.headers.get("X-Internal-Service-Token", "")
+        if not hmac.compare_digest(provided, expected):
+            return JSONResponse(status_code=401, content={"detail": "unauthorized internal service call"})
+    return await call_next(request)
 
 app.include_router(health.router)
 app.include_router(discover.router)

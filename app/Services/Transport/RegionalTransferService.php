@@ -11,11 +11,15 @@ use Illuminate\Support\Str;
 
 class RegionalTransferService
 {
+    /** @var array<int,list<string>>|null */
+    private ?array $facilityCapabilitiesCache = null;
+
     /** @return array<string,mixed> */
     public function summary(): array
     {
-        $this->seedNetwork();
-        $this->seedModelVersions();
+        $this->ensureNetworkSeeded();
+        $this->ensureModelVersionsSeeded();
+        $this->facilityCapabilitiesCache = null;
 
         $activeTransfers = TransportRequest::active()
             ->where('request_type', 'transfer')
@@ -33,6 +37,7 @@ class RegionalTransferService
 
         return [
             'generatedAtIso' => now()->toIso8601String(),
+            'provenance' => 'configured_network',
             'counts' => [
                 'networkFacilities' => $facilities->count(),
                 'internalFacilities' => $facilities->where('isExternal', false)->count(),
@@ -66,8 +71,8 @@ class RegionalTransferService
             abort(422, 'Regional transfer decisions only apply to transfer or care-transition requests.');
         }
 
-        $this->seedNetwork();
-        $this->seedModelVersions();
+        $this->ensureNetworkSeeded();
+        $this->ensureModelVersionsSeeded();
 
         return DB::transaction(function () use ($request, $payload, $userId): array {
             $recommendation = $this->recommendationFor($request);
@@ -97,8 +102,8 @@ class RegionalTransferService
     /** @return array<string,mixed> */
     public function runRouteSimulation(?string $modelVersionKey, ?int $userId): array
     {
-        $this->seedNetwork();
-        $this->seedModelVersions();
+        $this->ensureNetworkSeeded();
+        $this->ensureModelVersionsSeeded();
 
         $activeTransfers = TransportRequest::active()
             ->where('request_type', 'transfer')
@@ -290,6 +295,42 @@ class RegionalTransferService
             'transportRequestId' => $request->transport_request_id,
             'decisionStatus' => $decisionStatus,
         ];
+    }
+
+    private function ensureNetworkSeeded(): void
+    {
+        if (DB::table('regional.facilities')->exists()) {
+            return;
+        }
+
+        $this->seedNetwork();
+    }
+
+    private function ensureModelVersionsSeeded(): void
+    {
+        if (DB::table('regional.network_model_versions')->exists()) {
+            return;
+        }
+
+        $this->seedModelVersions();
+    }
+
+    /** @return list<string> */
+    private function capabilityKeysForFacility(int $facilityId): array
+    {
+        if ($this->facilityCapabilitiesCache === null) {
+            $grouped = DB::table('regional.facility_capabilities')
+                ->select(['regional_facility_id', 'capability_key'])
+                ->get()
+                ->groupBy('regional_facility_id');
+
+            $this->facilityCapabilitiesCache = [];
+            foreach ($grouped as $id => $rows) {
+                $this->facilityCapabilitiesCache[(int) $id] = $rows->pluck('capability_key')->map('strval')->values()->all();
+            }
+        }
+
+        return $this->facilityCapabilitiesCache[$facilityId] ?? [];
     }
 
     private function seedNetwork(): void
@@ -683,10 +724,7 @@ class RegionalTransferService
     /** @return array<string,mixed> */
     private function scoreFacility(object $facility, TransportRequest $request): array
     {
-        $capabilities = DB::table('regional.facility_capabilities')
-            ->where('regional_facility_id', $facility->regional_facility_id)
-            ->get();
-        $capabilityKeys = $capabilities->pluck('capability_key')->values()->all();
+        $capabilityKeys = $this->capabilityKeysForFacility((int) $facility->regional_facility_id);
         $required = $this->requiredCapabilities($request);
         $matched = array_values(array_intersect($required, $capabilityKeys));
         $missing = array_values(array_diff($required, $capabilityKeys));

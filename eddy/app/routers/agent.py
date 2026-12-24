@@ -10,6 +10,8 @@ frontier path (Claude Agent SDK) + Reverb streaming + a queue land in later phas
 
 from __future__ import annotations
 
+import time
+
 import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -19,8 +21,20 @@ from app.config import get_settings
 
 router = APIRouter(prefix="/agent", tags=["eddy-agent"])
 
-# In-memory registry placeholder (a durable registry / `ops.agent_runs` lands with the queue).
+# Bounded TTL session registry (evicts expired sessions and caps memory usage).
+_SESSION_TTL_SECONDS = 900
+_MAX_SESSIONS = 128
 _SESSIONS: dict[str, dict] = {}
+
+
+def _evict_expired_sessions() -> None:
+    now = time.monotonic()
+    expired = [sid for sid, rec in _SESSIONS.items() if now - float(rec.get("_created_monotonic", 0.0)) > _SESSION_TTL_SECONDS]
+    for sid in expired:
+        _SESSIONS.pop(sid, None)
+    while len(_SESSIONS) >= _MAX_SESSIONS:
+        oldest_key = min(_SESSIONS, key=lambda k: float(_SESSIONS[k].get("_created_monotonic", 0.0)))
+        _SESSIONS.pop(oldest_key, None)
 
 
 class CreateSessionRequest(BaseModel):
@@ -50,7 +64,10 @@ class RunTurnRequest(BaseModel):
 @router.post("/sessions", response_model=CreateSessionResponse)
 async def create_session(req: CreateSessionRequest) -> CreateSessionResponse:
     settings = get_settings()
-    _SESSIONS[req.agent_session_id] = req.model_dump()
+    _evict_expired_sessions()
+    payload = req.model_dump()
+    payload["_created_monotonic"] = time.monotonic()
+    _SESSIONS[req.agent_session_id] = payload
     return CreateSessionResponse(
         agent_session_id=req.agent_session_id,
         channel=req.channel,
@@ -60,9 +77,16 @@ async def create_session(req: CreateSessionRequest) -> CreateSessionResponse:
     )
 
 
+@router.delete("/sessions/{session_id}")
+async def close_session(session_id: str) -> dict:
+    _SESSIONS.pop(session_id, None)
+    return {"closed": True, "session_id": session_id}
+
+
 @router.post("/sessions/{session_id}/turn")
 async def run_turn(session_id: str, body: RunTurnRequest) -> dict:
     settings = get_settings()
+    _evict_expired_sessions()
 
     # Gate closed → inert stub (unchanged Phase-0 behavior; no tools fire).
     if not settings.eddy_agent_local_actions_enabled:

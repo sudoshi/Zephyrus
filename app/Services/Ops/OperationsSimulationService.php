@@ -115,7 +115,7 @@ class OperationsSimulationService
         $recommendation->fill([
             'title' => "Promote simulation plan: {$scenario->title}",
             'rationale' => $scenario->assumption,
-            'confidence' => 0.8000,
+            'confidence' => app(HospitalStrainScoreService::class)->evidenceConfidence($scenario->results->count(), 4),
             'risk_level' => ((float) ($results['risk_score']?->projected_value ?? 100)) >= 70 ? 'high' : 'medium',
             'expected_impact' => [
                 'net_beds_delta' => (float) ($results['net_beds']?->delta_value ?? 0),

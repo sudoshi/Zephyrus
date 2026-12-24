@@ -1,8 +1,14 @@
 import React from 'react';
 import { ResponsiveBar } from '@nivo/bar';
 import { MetricCard, Panel } from '@/Components/ui';
+import { resolveFilteredBlockMetrics } from './filterMetrics';
 
-const DayOfWeekView = ({ data }) => {
+const DayOfWeekView = ({ filters, data }) => {
+  const { metrics, filterLabel } = resolveFilteredBlockMetrics(data, filters);
+  const scaleFactor =
+    filterLabel && data.overallMetrics?.totalBlockUtilization > 0
+      ? metrics.totalBlockUtilization / data.overallMetrics.totalBlockUtilization
+      : 1;
   // Helper function to format percentages
   const formatPercentage = (value) => {
     if (typeof value === 'number') {
@@ -14,10 +20,13 @@ const DayOfWeekView = ({ data }) => {
     return 'N/A';
   };
 
-  const metrics = data.overallMetrics;
-
   return (
     <div className="animate-fadeIn">
+      {filterLabel && (
+        <div className="mb-3 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+          Filtered scope: <span className="font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">{filterLabel}</span>
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <MetricCard 
           title="In-Block Utilization" 
@@ -46,7 +55,10 @@ const DayOfWeekView = ({ data }) => {
         <Panel title="Day of Week Utilization">
           <div className="h-80">
             <ResponsiveBar
-              data={data.dayOfWeekData.map(day => ({ day: day.name, utilization: day.utilization }))}
+              data={data.dayOfWeekData.map(day => ({
+                day: day.name,
+                utilization: Number((day.utilization * scaleFactor).toFixed(1)),
+              }))}
               keys={['utilization']}
               indexBy="day"
               margin={{ top: 10, right: 30, bottom: 50, left: 60 }}

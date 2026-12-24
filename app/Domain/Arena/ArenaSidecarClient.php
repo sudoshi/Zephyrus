@@ -192,10 +192,14 @@ class ArenaSidecarClient
     private function post(string $path, array $body): ?array
     {
         try {
-            $resp = Http::timeout($this->timeout)
+            $http = Http::timeout($this->timeout)
                 ->acceptJson()
-                ->asJson()
-                ->post("{$this->baseUrl}{$path}", $body);
+                ->asJson();
+            $token = trim((string) config('services.arena.internal_service_token', ''));
+            if ($token !== '') {
+                $http = $http->withHeaders(['X-Internal-Service-Token' => $token]);
+            }
+            $resp = $http->post("{$this->baseUrl}{$path}", $body);
 
             if (! $resp->successful()) {
                 Log::warning('arena.sidecar.error', ['path' => $path, 'status' => $resp->status()]);

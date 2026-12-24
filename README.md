@@ -12,8 +12,8 @@ A single, real-time operations cockpit that unifies the Emergency Department, Re
 Demand & Capacity, Perioperative services, and Process Improvement into one instrument —
 built to be *trusted at a glance* during a surge and *defended line-by-line* in a Monday review.
 
-[![CI/CD](https://github.com/sudoshi/Zephyrus/actions/workflows/main.yml/badge.svg)](https://github.com/sudoshi/Zephyrus/actions/workflows/main.yml)
-&nbsp;·&nbsp; Laravel 11 · React 18 + Inertia 2 · PostgreSQL · Laravel Reverb
+[![CI/CD](https://github.com/sudoshi/Zephyrus/actions/workflows/ci.yml/badge.svg)](https://github.com/sudoshi/Zephyrus/actions/workflows/ci.yml)
+&nbsp;·&nbsp; Laravel 12 · React 18 + Inertia 2 · PostgreSQL · Laravel Reverb
 
 </div>
 

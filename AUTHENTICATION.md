@@ -116,52 +116,16 @@ SESSION_HTTP_ONLY=true
 SESSION_SAME_SITE=strict
 ```
 
-### Re-enabling CSRF Protection
+### CSRF Protection & Forced Password Rotation
 
-In `routes/web.php`, remove the `withoutMiddleware` call:
+CSRF validation (`ValidateCsrfToken`) is active on staff web and session-backed routes. Server-side session integrity (`EnsureSessionIsCurrent`) and temporary-password rotation (`EnsurePasswordChanged`) are enforced on every authenticated request; accounts with `must_change_password = true` are restricted to password-change and logout endpoints until rotation completes.
 
-```php
-// Development (current):
-Route::middleware(['auth'])
-    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])
-    ->group(function () {
-        // routes...
-    });
+## API & Mobile Authentication
 
-// Production (recommended):
-Route::middleware(['auth'])->group(function () {
-    // routes...
-});
-```
-
-## Troubleshooting
-
-### "Session expired" errors
-- Clear your browser cookies and cache
-- Run `php artisan config:clear`
-- Check that `SESSION_DRIVER` in `.env` matches your setup
-
-### Can't log in with default credentials
-- Ensure you've run the seeder: `php artisan db:seed --class=UserSeeder`
-- Check the database to verify users exist: `php artisan tinker` → `User::all()`
-- Try clearing the application cache: `php artisan cache:clear`
-
-### Redirected to login after logging in
-- Check that the user exists in the database
-- Verify session is working: check `storage/framework/sessions`
-- Ensure cookies are enabled in your browser
-
-### Auto-redirect to dashboard not working
-- Clear route cache: `php artisan route:clear`
-- Restart the development server
-- Check that HandleInertiaRequests middleware is sharing auth data
-
-## API Authentication (Future)
-
-For API endpoints, consider implementing:
-- Laravel Sanctum token authentication
-- OAuth2 via Laravel Passport
-- JWT tokens
+- **Staff Web SPA:** Session cookie authentication with CSRF protection and capability checks (`App\Authorization\Capability` + `config/authorization.php`).
+- **Hummingbird Staff Mobile BFF (`/api/mobile/v1/*`):** Laravel Sanctum bearer tokens with explicit `mobile:*` abilities and token-session revocation tracking.
+- **Nightingale Patient API (`/api/patient/v1/*`):** Isolated `patient_experience.principals` realm (`patient.realm` middleware) with `patient:access` / `patient:refresh` Sanctum tokens and per-encounter access grants.
+- **Internal Sidecars (`eddy/`, `arena/`):** Optional constant-time `X-Internal-Service-Token` authentication (`EDDY_SHARED_SECRET`, `ARENA_INTERNAL_SERVICE_TOKEN`).
 
 ## Related Files
 
@@ -181,5 +145,5 @@ For issues or questions:
 
 ---
 
-**Last Updated**: February 28, 2026  
-**Version**: 1.0
+**Last Updated**: December 24, 2026  
+**Version**: 2.0

@@ -103,7 +103,7 @@ class OperationsRecommendationService
             'scopeKey' => 'ed',
             'title' => "{$visits->count()} admitted ED patients awaiting bed assignment",
             'rationale' => 'Admitted ED patients without bed assignment increase boarding risk and delay downstream inpatient flow.',
-            'confidence' => 0.91,
+            'confidence' => app(HospitalStrainScoreService::class)->evidenceConfidence($visits->count(), 4),
             'riskLevel' => $risk,
             'expectedImpact' => [
                 'metric' => 'ed_boarding',
@@ -179,7 +179,7 @@ class OperationsRecommendationService
             'scopeKey' => 'capacity',
             'title' => "{$pending} pending bed requests against {$available} available staffed beds",
             'rationale' => 'Pending placement demand should be reconciled against current staffed capacity before the next bed meeting.',
-            'confidence' => 0.88,
+            'confidence' => app(HospitalStrainScoreService::class)->evidenceConfidence($pending, 4),
             'riskLevel' => $risk,
             'expectedImpact' => [
                 'metric' => 'net_beds',
@@ -263,7 +263,7 @@ class OperationsRecommendationService
             'scopeKey' => 'bed_readiness',
             'title' => "{$totalAtRisk} blocked or dirty beds need readiness action",
             'rationale' => 'Blocked and dirty beds reduce usable staffed capacity and can turn pending bed demand into ED boarding.',
-            'confidence' => 0.87,
+            'confidence' => app(HospitalStrainScoreService::class)->evidenceConfidence($totalAtRisk, 4),
             'riskLevel' => $risk,
             'expectedImpact' => [
                 'metric' => 'available_beds',
@@ -342,7 +342,7 @@ class OperationsRecommendationService
             'scopeKey' => 'or_pacu',
             'title' => "{$pacuHolds->count()} PACU holds with {$upcomingCases->count()} upcoming OR cases",
             'rationale' => 'PACU holds and near-term OR demand can cascade into OR delays, turnover pressure, and downstream bed demand.',
-            'confidence' => 0.85,
+            'confidence' => app(HospitalStrainScoreService::class)->evidenceConfidence($pacuHolds->count() + $upcomingCases->count(), 3),
             'riskLevel' => $risk,
             'expectedImpact' => [
                 'metric' => 'or_flow_reliability',
@@ -404,7 +404,7 @@ class OperationsRecommendationService
             'scopeKey' => 'transport',
             'title' => "{$requests->count()} transport requests at SLA risk",
             'rationale' => 'At-risk transport requests can delay bed turnover, ED decanting, and downstream care progression.',
-            'confidence' => 0.86,
+            'confidence' => app(HospitalStrainScoreService::class)->evidenceConfidence($requests->count(), 3),
             'riskLevel' => $risk,
             'expectedImpact' => [
                 'metric' => 'transport_at_risk',
@@ -459,7 +459,7 @@ class OperationsRecommendationService
             'scopeKey' => 'barriers',
             'title' => "{$barriers->count()} open patient-flow barriers need owner review",
             'rationale' => 'Open barriers without timely owner action can prevent discharges, bed placement, and care progression.',
-            'confidence' => 0.84,
+            'confidence' => app(HospitalStrainScoreService::class)->evidenceConfidence($barriers->count(), 3),
             'riskLevel' => $risk,
             'expectedImpact' => [
                 'metric' => 'open_barriers',
@@ -518,7 +518,7 @@ class OperationsRecommendationService
             'scopeKey' => 'staffing',
             'title' => "{$units->count()} units short {$totalGap} staff across today's plans",
             'rationale' => 'Unmitigated staffing gaps cap usable staffed capacity, slow bed openings, and raise safety risk on affected units.',
-            'confidence' => 0.86,
+            'confidence' => app(HospitalStrainScoreService::class)->evidenceConfidence($units->count() + $totalGap, 3),
             'riskLevel' => $risk,
             'expectedImpact' => [
                 'metric' => 'staffing_gap',
@@ -574,7 +574,7 @@ class OperationsRecommendationService
             'scopeKey' => 'source_freshness',
             'title' => "{$sources->count()} source feeds need trust review",
             'rationale' => 'Source freshness degradation should qualify dependent metrics and recommendations before operational use.',
-            'confidence' => 0.82,
+            'confidence' => app(HospitalStrainScoreService::class)->evidenceConfidence($sources->count(), 2),
             'riskLevel' => $critical > 0 ? 'high' : 'medium',
             'expectedImpact' => [
                 'metric' => 'data_trust',

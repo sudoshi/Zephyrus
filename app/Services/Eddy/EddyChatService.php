@@ -152,12 +152,16 @@ class EddyChatService
     private function callEddy(User $user, string $message, string $surface, array $input, array $history, EddyConversation $conversation, array $providerPolicy): ?array
     {
         try {
-            $response = Http::timeout((int) config('services.eddy.timeout', 30))
-                ->acceptJson()
-                ->post(
-                    rtrim((string) config('services.eddy.url'), '/').'/eddy/chat',
-                    $this->buildEnvelope($user, $message, $surface, $input, $history, $conversation, $providerPolicy),
-                );
+            $request = Http::timeout((int) config('services.eddy.timeout', 30))
+                ->acceptJson();
+            $sharedSecret = trim((string) config('services.eddy.shared_secret', ''));
+            if ($sharedSecret !== '') {
+                $request = $request->withHeaders(['X-Internal-Service-Token' => $sharedSecret]);
+            }
+            $response = $request->post(
+                rtrim((string) config('services.eddy.url'), '/').'/eddy/chat',
+                $this->buildEnvelope($user, $message, $surface, $input, $history, $conversation, $providerPolicy),
+            );
         } catch (\Throwable $e) {
             Log::warning('eddy.chat.transport_failed', ['error' => $e->getMessage()]);
 

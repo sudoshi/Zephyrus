@@ -5,6 +5,7 @@ namespace App\Services\Ops\Agents;
 use App\Models\User;
 use App\Services\Analytics\OperationsAnalyticsService;
 use App\Services\Cockpit\SnapshotBuilder;
+use App\Services\Ops\HospitalStrainScoreService;
 use App\Services\Ops\InterventionAttributionService;
 use App\Services\Rtdc\HouseCensusService;
 use App\Services\Transport\TransportOperationsService;
@@ -128,16 +129,17 @@ class AgentToolRegistry
             })
             ->where('is_deleted', false));
         $netBeds = $capacity['available'] - $pendingAdmits;
-        $riskScore = min(100, max(0, (int) round(
-            max(0, -$netBeds) * 10
-            + min(20, $edBoarders) * 2
-            + min(20, $transportAtRisk) * 2
-                + min(20, $capacity['blocked']) * 1.5
-        )));
+        $strain = app(HospitalStrainScoreService::class);
+        $riskScore = $strain->score([
+            'net_beds' => $netBeds,
+            'ed_boarders' => $edBoarders,
+            'transport_at_risk' => $transportAtRisk,
+            'blocked_beds' => $capacity['blocked'],
+        ]);
         $latestCensusAt = $capacity['latest_census_at'] ? Carbon::parse($capacity['latest_census_at']) : null;
         $censusLagMinutes = $latestCensusAt ? (int) $latestCensusAt->diffInMinutes(now()) : null;
         $sourceFreshnessStatus = $censusLagMinutes === null || $censusLagMinutes > 60 ? 'warning' : 'success';
-        $status = $riskScore >= 70 ? 'critical' : ($riskScore >= 40 ? 'warning' : 'success');
+        $status = $strain->statusFor($riskScore);
         if ($status === 'success' && $sourceFreshnessStatus === 'warning') {
             $status = 'warning';
         }

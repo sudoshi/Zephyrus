@@ -19,7 +19,9 @@ class AmbientSignalService
             return $this->emptySummary();
         }
 
-        $this->syncFixtures($facilityCode);
+        if (! AmbientSignalAdapterDefinition::query()->exists()) {
+            $this->syncFixtures($facilityCode);
+        }
 
         $adapters = AmbientSignalAdapterDefinition::query()
             ->withCount('events')
@@ -33,9 +35,12 @@ class AmbientSignalService
         $averageConfidence = $events->isNotEmpty()
             ? round($events->avg(fn (AmbientSignalEvent $event): float => (float) $event->confidence_score), 4)
             : 0.0;
+        $onlyFixtures = $adapters->isNotEmpty()
+            && $adapters->every(fn (AmbientSignalAdapterDefinition $a): bool => str_starts_with((string) $a->adapter_key, 'fixture_'));
 
         return [
             'generated_at' => now()->toJSON(),
+            'provenance' => $onlyFixtures ? 'fixture' : 'recorded',
             'summary' => [
                 'adapterCount' => $adapters->count(),
                 'enabledAdapterCount' => $adapters->where('enabled', true)->count(),

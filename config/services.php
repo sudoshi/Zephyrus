@@ -75,6 +75,7 @@ return [
     'arena' => [
         'enabled' => filter_var(env('ARENA_ENABLED', false), FILTER_VALIDATE_BOOL),
         'url' => env('ARENA_BASE_URL', 'http://arena:8100'),
+        'internal_service_token' => env('ARENA_INTERNAL_SERVICE_TOKEN'),
         'timeout' => (int) env('ARENA_TIMEOUT_SECONDS', 60),
         'cache_ttl' => (int) env('ARENA_CACHE_TTL_SECONDS', 900), // discovered-map cache lifetime
 

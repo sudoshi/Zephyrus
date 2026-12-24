@@ -3,6 +3,7 @@ import { ResponsivePie } from '@nivo/pie';
 import { ResponsiveLine } from '@nivo/line';
 import MetricCard from '@/Components/ui/MetricCard';
 import Panel from '@/Components/ui/Panel';
+import { resolveFilteredBlockMetrics } from './filterMetrics';
 
 const TREND_COLOR = {
   Improving: 'text-healthcare-success dark:text-healthcare-success-dark',
@@ -10,7 +11,8 @@ const TREND_COLOR = {
   Unchanged: 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark',
 };
 
-const NonPrimeView = ({ data }) => {
+const NonPrimeView = ({ filters, data }) => {
+  const { metrics, filterLabel } = resolveFilteredBlockMetrics(data, filters);
   // Helper function to format percentages
   const formatPercentage = (value) => {
     if (typeof value === 'number') {
@@ -21,8 +23,6 @@ const NonPrimeView = ({ data }) => {
     }
     return 'N/A';
   };
-
-  const metrics = data.overallMetrics;
 
   // Prepare data for pie chart
   const pieChartData = [
@@ -51,6 +51,11 @@ const NonPrimeView = ({ data }) => {
 
   return (
     <div className="animate-fadeIn">
+      {filterLabel && (
+        <div className="mb-3 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+          Filtered scope: <span className="font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">{filterLabel}</span>
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <MetricCard 
           title="Non-Prime Time" 
