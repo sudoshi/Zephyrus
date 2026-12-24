@@ -88,9 +88,13 @@ __pycache__/
 /zephyrus_build/
 
 # App Store Connect credentials (Issuer/Key/Team IDs) — never commit.
-# .appledeploy.example is the committed template and IS tracked.
+# Keep any legacy local signing configuration private.
 .appstorecredentials
 .appledeploy
 
 # Last-shipped TestFlight build numbers (local bookkeeping for ./testflight.sh)
 .build-testflight/
+
+# Local and CI compatibility inputs for the standalone mobile clients
+/hummingbird/
+/.mobile-inputs.*/

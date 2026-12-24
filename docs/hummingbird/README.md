@@ -1,5 +1,23 @@
 # Hummingbird — Mobile Companion for Zephyrus
 
+## Standalone native projects
+
+The staff app now lives in `../Hummingbird` and the patient app in
+`../Nightingale`, relative to the Zephyrus checkout. Each has its own
+`iosApp`, `androidApp`, CI workflow, README and TestFlight tooling.
+Zephyrus owns the Laravel APIs, databases, server configuration, OpenAPI
+contracts and cross-platform acceptance criteria. Earlier paths below
+describe the original monorepo.
+
+Before running the PHP mobile parity tests or contract checks locally, run
+`bash scripts/prepare-mobile-contracts.sh --siblings` to link both projects.
+For a standalone Zephyrus checkout, use `bash scripts/prepare-mobile-contracts.sh`
+to extract the pinned compatibility inputs from Git history. CI uses that
+baseline so it can verify API changes without access to unpublished projects.
+It does not test newer native changes. Before adopting a new client baseline,
+verify the siblings against the contracts and update the pinned inputs.
+The ignored `hummingbird/` directory is test-only. Move it aside to change modes.
+
 > **Status:** Active implementation — verified repository snapshot 2026-07-23
 > **Scope:** Native mobile companion to the Zephyrus hospital-operations command center.
 > **Platforms:** Android (Kotlin / Jetpack Compose) · iOS (Swift / SwiftUI). The clients
