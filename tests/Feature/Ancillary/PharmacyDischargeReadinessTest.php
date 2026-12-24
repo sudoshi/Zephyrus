@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Ancillary;
 
+use App\Models\User;
 use App\Services\Ancillary\AncillaryReadinessService;
 use App\Services\Pharmacy\PharmacyDischargeReadinessService;
 use App\Services\Rtdc\DischargePrioritiesService;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\Scenario\UsesCommittedAncillaryScenario;
 use Tests\TestCase;
 
@@ -58,6 +61,21 @@ final class PharmacyDischargeReadinessTest extends TestCase
         $this->assertTrue($priorAuth['priorAuthPending']);
         $this->assertTrue($priorAuth['blocking']);
         $this->assertContains($priorAuth['targetState'], ['on_track', 'overdue']);
+    }
+
+    public function test_discharge_and_pharmacy_boards_link_to_the_same_encounter(): void
+    {
+        $item = app(PharmacyDischargeReadinessService::class)->build()['data']['items'][0];
+        $id = $item['encounterId'];
+        $axis = app(AncillaryReadinessService::class)->medicationForEncounters([$id], 'rtdc')->get($id);
+
+        $this->assertSame("/pharmacy/discharge-meds?encounterId={$id}&source=rtdc", $axis['drillHref']);
+        $this->assertSame("/rtdc/predictions/discharge?encounterId={$id}", $item['rtdcHref']);
+        $this->actingAs(User::factory()->create(['role' => 'case_manager']));
+        $this->get($item['rtdcHref'])->assertOk();
+        $this->get($axis['drillHref'])->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('discharge.data.items', fn (Collection $items): bool => $items->isNotEmpty()
+                && $items->every(fn (array $row): bool => $row['encounterId'] === $id)));
     }
 
     public function test_medication_axis_reconciles_with_the_department_service(): void

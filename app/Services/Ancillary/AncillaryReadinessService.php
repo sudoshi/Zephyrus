@@ -166,7 +166,7 @@ final class AncillaryReadinessService
                 $blocking => 'blocked',
                 default => 'ready',
             };
-            $href = '/pharmacy?'.http_build_query(['lens' => 'discharge', 'source' => $source]);
+            $href = '/pharmacy/discharge-meds?'.http_build_query(['encounterId' => $scopeId, 'source' => $source]);
             $explanation = match (true) {
                 $freshness->status !== 'fresh' => 'Pharmacy discharge evidence is not current; medication readiness is unknown until a fresh source cutoff arrives.',
                 $aggregate['unknown'] => 'A discharge medication row reports an unknown pipeline state; medication readiness is unknown.',

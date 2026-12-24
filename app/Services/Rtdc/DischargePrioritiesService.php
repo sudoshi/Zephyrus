@@ -49,7 +49,7 @@ class DischargePrioritiesService
     ];
 
     /**
-     * Full Discharge Priorities payload.
+     * Full Discharge Priorities payload, or the one encounter a link asked for.
      *
      * @return array{
      *     priority1: list<array<string,mixed>>,
@@ -57,12 +57,13 @@ class DischargePrioritiesService
      *     priority3: list<array<string,mixed>>,
      *     priority4: list<array<string,mixed>>,
      *     totals: array<int,int>,
+     *     encounterId: int|null,
      *     hospitals: list<string>,
      *     units: list<string>,
      *     services: list<string>
      * }
      */
-    public function build(): array
+    public function build(?int $encounterId = null): array
     {
         $hospital = (string) config('facility_models.zep_500.facility_name', 'Summit Regional Medical Center');
 
@@ -74,6 +75,9 @@ class DischargePrioritiesService
         $unitOptions = [];
         $serviceOptions = [];
         $encounters = $this->activeInpatientEncounters();
+        if ($encounterId !== null) {
+            $encounters = array_values(array_filter($encounters, fn (object $row): bool => (int) $row->encounter_id === $encounterId));
+        }
         $imagingByEncounter = $this->readiness->imagingForEncounters(
             collect($encounters)->pluck('encounter_id')->map(fn (mixed $id): int => (int) $id)->all(),
             'rtdc',
@@ -137,6 +141,7 @@ class DischargePrioritiesService
             'priority3' => $this->finalizeTier($tiers[3], 3),
             'priority4' => $this->finalizeTier($tiers[4], 4),
             'totals' => array_map(count(...), $tiers),
+            'encounterId' => $encounterId,
             'hospitals' => [$hospital],
             'units' => array_values(array_map('strval', array_keys($unitOptions))),
             'services' => array_values(array_map('strval', array_keys($serviceOptions))),

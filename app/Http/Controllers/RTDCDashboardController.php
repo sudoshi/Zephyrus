@@ -83,9 +83,9 @@ class RTDCDashboardController extends Controller
     /**
      * Display the discharge priorities page (live, computed from prod.*).
      */
-    public function dischargePriorities(DischargePrioritiesService $service): InertiaResponse
+    public function dischargePriorities(Request $request, DischargePrioritiesService $service): InertiaResponse
     {
-        return Inertia::render('RTDC/DischargePriorities', $service->build());
+        return Inertia::render('RTDC/DischargePriorities', $service->build($request->integer('encounterId') ?: null));
     }
 
     /**

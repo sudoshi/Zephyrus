@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { router } from '@inertiajs/react';
 import { Icon } from '@iconify/react';
 import RTDCPageLayout from '@/Components/RTDC/RTDCPageLayout';
+import { EncounterFilterNotice } from '@/Components/Operations/EncounterFilterNotice';
 import { OperationalDataError } from '@/Components/Operations/OperationalDataState';
 import { formatDurationHours } from '@/lib/duration';
 import { ReadinessVector } from '@/Components/Ancillary';
@@ -151,7 +152,13 @@ const DischargeBoard = (payload) => {
 
   return (
     <RTDCPageLayout {...PAGE_HEADING}>
-      <div className="mb-3">
+      <div className="mb-3 space-y-3">
+        <EncounterFilterNotice
+          encounterId={payload.encounterId}
+          found={[1, 2, 3, 4].some((tier) => payload[`priority${tier}`].length > 0)}
+          missing="the active inpatient list"
+          allHref="/rtdc/predictions/discharge"
+        />
         <div className="flex flex-wrap gap-2">
           <FilterSelect
             label="Hospital"

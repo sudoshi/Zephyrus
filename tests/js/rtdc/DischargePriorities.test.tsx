@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import DischargePriorities from '@/Pages/RTDC/DischargePriorities';
 
-vi.mock('@inertiajs/react', () => ({ router: { visit: vi.fn(), reload: vi.fn(), on: () => () => {} } }));
+vi.mock('@inertiajs/react', () => ({ Link: ({ children, href }: { children: ReactNode; href: string }) => <a href={href}>{children}</a>, router: { visit: vi.fn(), reload: vi.fn(), on: () => () => {} } }));
 vi.mock('@/Components/RTDC/RTDCPageLayout', () => ({
   default: ({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) => (
     <main><h1>{title}</h1><p>{subtitle}</p>{children}</main>
@@ -45,6 +45,15 @@ describe('Discharge Priorities', () => {
     expect(screen.getAllByText('No patients in this tier.')).toHaveLength(3);
     fireEvent.change(screen.getByLabelText('Service'), { target: { value: 'Cardiology' } });
     expect(screen.getByText('No listed patient matches these filters.')).toBeInTheDocument();
+  });
+
+  it('says when a link narrowed the board to one encounter, and offers the full board', () => {
+    const { rerender } = render(<DischargePriorities {...payload} encounterId={42} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Showing encounter 42 only.');
+    expect(screen.getByRole('link', { name: 'Show all encounters' })).toHaveAttribute('href', '/rtdc/predictions/discharge');
+
+    rerender(<DischargePriorities {...payload} priority1={[]} encounterId={42} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Encounter 42 is not on the active inpatient list.');
   });
 
   it('reports a missing payload as unavailable', () => {

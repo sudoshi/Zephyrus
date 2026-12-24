@@ -252,7 +252,7 @@ final class PharmacyDischargeReadinessService
                 'targetState' => $this->targetState($row, $targetRelative),
                 'priorAuthPending' => $row->pipeline_status === 'prior_auth_pending',
                 'drillHref' => $row->order_uuid === null ? null : '/pharmacy?'.http_build_query(['lens' => 'discharge', 'source' => 'rtdc']),
-                'rtdcHref' => $row->encounter_id === null ? null : '/rtdc/discharge-priorities',
+                'rtdcHref' => $row->encounter_id === null ? null : '/rtdc/predictions/discharge?'.http_build_query(['encounterId' => (int) $row->encounter_id]),
             ];
         })->all();
     }

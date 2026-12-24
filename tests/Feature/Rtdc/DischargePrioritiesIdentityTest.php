@@ -4,8 +4,10 @@ namespace Tests\Feature\Rtdc;
 
 use App\Models\Encounter;
 use App\Models\Unit;
+use App\Models\User;
 use App\Services\Rtdc\DischargePrioritiesService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /** A discharge list that misnames its patients is worse than one without names. */
@@ -40,6 +42,30 @@ final class DischargePrioritiesIdentityTest extends TestCase
 
         $this->assertSame(20, array_sum($payload['totals']));
         $this->assertLessThan(20, count($this->rows($payload)));
+    }
+
+    public function test_a_link_to_one_encounter_shows_it_even_when_its_column_is_capped(): void
+    {
+        $all = array_map(fn (Encounter $encounter): int => (int) $encounter->encounter_id, $this->encounters(20));
+        $service = app(DischargePrioritiesService::class);
+        $hidden = array_values(array_diff($all, array_column($this->rows($service->build()), 'id')))[0];
+
+        $payload = $service->build($hidden);
+
+        $this->assertSame([$hidden], array_column($this->rows($payload), 'id'));
+        $this->assertSame($hidden, $payload['encounterId']);
+        $this->assertSame(1, array_sum($payload['totals']));
+    }
+
+    public function test_a_link_to_an_encounter_that_left_the_list_is_empty_not_another_patient(): void
+    {
+        $this->encounters(2);
+
+        $this->actingAs(User::factory()->create())
+            ->get('/rtdc/predictions/discharge?encounterId=999999')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('encounterId', 999999)
+                ->where('totals', [1 => 0, 2 => 0, 3 => 0, 4 => 0]));
     }
 
     /** @return list<Encounter> */
