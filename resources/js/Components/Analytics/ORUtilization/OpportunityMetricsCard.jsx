@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { Card } from '@/Components/ui/flowbite';
-import { TrendingUp, DollarSign, Target, Clock } from 'lucide-react';
+import { TrendingUp, Target, Clock } from 'lucide-react';
 
 /**
  * Component for displaying opportunity metrics in the OR Utilization Dashboard
@@ -14,20 +14,15 @@ const OpportunityMetricsCard = ({
   className = ''
 }) => {
   // Format values for display
-  const formattedUtilizationGap = utilizationGap ? `${utilizationGap.toFixed(1)}%` : '0%';
-  const formattedCurrentUtilization = currentUtilization ? `${currentUtilization.toFixed(1)}%` : 'N/A';
-  const formattedTargetUtilization = targetUtilization ? `${targetUtilization.toFixed(1)}%` : 'N/A';
-  
-  // Calculate potential revenue (placeholder calculation)
-  const avgRevenuePerCase = 5000; // placeholder value
-  const potentialRevenue = potentialAdditionalCases * avgRevenuePerCase;
-  const formattedPotentialRevenue = potentialRevenue ? 
-    `$${(potentialRevenue / 1000000).toFixed(1)}M` : 
-    '$0';
+  const pct = (value) => (value == null ? 'Not recorded' : `${value.toFixed(1)}%`);
+  const formattedUtilizationGap = pct(utilizationGap);
+  const formattedCurrentUtilization = pct(currentUtilization);
+  const formattedTargetUtilization = pct(targetUtilization);
   
   // Determine color based on utilization gap
   const getGapColor = (gap) => {
-    if (!gap || gap <= 0) return 'text-healthcare-success dark:text-healthcare-success-dark';
+    if (gap == null) return 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark';
+    if (gap <= 0) return 'text-healthcare-success dark:text-healthcare-success-dark';
     if (gap <= 5) return 'text-healthcare-info dark:text-healthcare-info-dark';
     if (gap <= 10) return 'text-healthcare-warning dark:text-healthcare-warning-dark';
     return 'text-healthcare-critical dark:text-healthcare-critical-dark';
@@ -75,31 +70,15 @@ const OpportunityMetricsCard = ({
             </span>
           </div>
           <div className="text-2xl font-semibold text-healthcare-primary dark:text-healthcare-primary-dark">
-            {potentialAdditionalCases || 0}
+            {potentialAdditionalCases ?? 'Not recorded'}
           </div>
           <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mt-1">
-            Additional cases per month
-          </div>
-        </div>
-        
-        {/* Potential Revenue */}
-        <div className="bg-healthcare-surface-hover dark:bg-healthcare-surface-hover-dark p-3 rounded-md">
-          <div className="flex items-center mb-1">
-            <DollarSign className="h-4 w-4 mr-2 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark" />
-            <span className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-              Potential Revenue
-            </span>
-          </div>
-          <div className="text-2xl font-semibold text-healthcare-success dark:text-healthcare-success-dark">
-            {formattedPotentialRevenue}
-          </div>
-          <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mt-1">
-            Estimated annual impact
+            Estimated additional cases per month at the target
           </div>
         </div>
         
         {/* Progress to Target */}
-        <div className="bg-healthcare-surface-hover dark:bg-healthcare-surface-hover-dark p-3 rounded-md">
+        <div className="col-span-2 bg-healthcare-surface-hover dark:bg-healthcare-surface-hover-dark p-3 rounded-md">
           <div className="flex items-center mb-1">
             <Target className="h-4 w-4 mr-2 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark" />
             <span className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
@@ -118,27 +97,6 @@ const OpportunityMetricsCard = ({
             ></div>
           </div>
         </div>
-      </div>
-      
-      {/* Opportunity Insights */}
-      <div className="mt-4 pt-4 border-t border-healthcare-border dark:border-healthcare-border-dark">
-        <h4 className="text-sm font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark mb-2">
-          Opportunity Insights
-        </h4>
-        <ul className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark space-y-1">
-          <li className="flex items-start">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark mt-1.5 mr-2"></span>
-            <span>Increasing utilization by just 5% could add {Math.round(potentialAdditionalCases * 0.5)} additional cases per month.</span>
-          </li>
-          <li className="flex items-start">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark mt-1.5 mr-2"></span>
-            <span>Top-performing peer institutions achieve 80-85% utilization rates.</span>
-          </li>
-          <li className="flex items-start">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark mt-1.5 mr-2"></span>
-            <span>Consider block time reallocation to optimize underutilized time slots.</span>
-          </li>
-        </ul>
       </div>
     </Card>
   );

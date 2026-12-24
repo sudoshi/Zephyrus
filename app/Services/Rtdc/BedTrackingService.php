@@ -11,12 +11,10 @@ use Illuminate\Support\Facades\DB;
  * The page (resources/js/Pages/RTDC/BedTracking.tsx) renders the shared design
  * system: KpiTile metric walls (Capacity + Pending-flow Sections) plus a
  * per-unit UnitHeatStrip. This service supplies the live *values* for those
- * tiles and the per-unit census array, while the page keeps its authored
- * presentation (status thresholds, sparkline trajectories, targets,
- * definitions) and falls back to its demo literals when a value is absent.
+ * tiles and the per-unit census array.
  *
  * Returned shape:
- *   bedMetrics: array<string,int>  // keyed by the page's metric keys
+ *   bedMetrics: array<string,int|null>  // keyed by the page's metric keys; null = not recorded
  *       total-beds, occupied, available, occupancy, turnover, blocked,
  *       pend-admit, pend-discharge, pend-transfer, ed-boarding, net-position
  *   unitCensus: list<UnitCensus>   // matches resources/js/types/commandCenter.ts
@@ -24,9 +22,7 @@ use Illuminate\Support\Facades\DB;
  * `prod.beds` is the authoritative source for physical bed status (it covers
  * every non-deleted unit and carries the `dirty` status that maps to turnover).
  * `blocked` is taken from the latest census snapshot per unit, since the beds
- * table does not currently carry blocked rows. Computation is deterministic and
- * safe on empty tables: every accessor returns zeros / empty collections rather
- * than throwing.
+ * table does not currently carry blocked rows.
  */
 class BedTrackingService
 {
@@ -43,19 +39,19 @@ class BedTrackingService
      * Full Bed Tracking payload.
      *
      * @return array{
-     *     bedMetrics: array<string,int>,
+     *     bedMetrics: array<string,int|null>,
      *     unitCensus: list<array<string,mixed>>
      * }
      */
     public function build(): array
     {
         $bedsByUnit = $this->bedStatusByUnit();
-        $blockedByUnit = $this->blockedByUnit();
+        $snapshotByUnit = $this->latestSnapshotByUnit();
         $pendingDischargesByUnit = $this->pendingDischargesByUnit();
 
         return [
-            'bedMetrics' => $this->bedMetrics($bedsByUnit, $blockedByUnit, $pendingDischargesByUnit),
-            'unitCensus' => $this->unitCensus($bedsByUnit, $blockedByUnit, $pendingDischargesByUnit),
+            'bedMetrics' => $this->bedMetrics($bedsByUnit, $snapshotByUnit, $pendingDischargesByUnit),
+            'unitCensus' => $this->unitCensus($bedsByUnit, $snapshotByUnit, $pendingDischargesByUnit),
         ];
     }
 
@@ -90,26 +86,21 @@ class BedTrackingService
     }
 
     /**
-     * Latest-census blocked-bed count per unit (DISTINCT ON captured_at).
+     * Latest-census blocked beds and acuity-adjusted capacity per unit.
      *
-     * @return array<int,int>
+     * @return array<int,object>
      */
-    private function blockedByUnit(): array
+    private function latestSnapshotByUnit(): array
     {
         $rows = DB::select(
-            'SELECT DISTINCT ON (cs.unit_id) cs.unit_id, cs.blocked
+            'SELECT DISTINCT ON (cs.unit_id) cs.unit_id, cs.blocked, cs.acuity_adjusted_capacity
              FROM prod.census_snapshots cs
              JOIN prod.units u ON u.unit_id = cs.unit_id
              WHERE u.is_deleted = false
              ORDER BY cs.unit_id, cs.captured_at DESC'
         );
 
-        $byUnit = [];
-        foreach ($rows as $row) {
-            $byUnit[(int) $row->unit_id] = (int) $row->blocked;
-        }
-
-        return $byUnit;
+        return array_column($rows, null, 'unit_id');
     }
 
     /**
@@ -138,11 +129,11 @@ class BedTrackingService
 
     /**
      * @param  list<object>  $bedsByUnit
-     * @param  array<int,int>  $blockedByUnit
+     * @param  array<int,object>  $snapshotByUnit
      * @param  array<int,int>  $pendingDischargesByUnit
-     * @return array<string,int>
+     * @return array<string,int|null>
      */
-    private function bedMetrics(array $bedsByUnit, array $blockedByUnit, array $pendingDischargesByUnit): array
+    private function bedMetrics(array $bedsByUnit, array $snapshotByUnit, array $pendingDischargesByUnit): array
     {
         $total = 0;
         $occupied = 0;
@@ -154,8 +145,8 @@ class BedTrackingService
             $available += (int) $row->available;
             $turnover += (int) $row->turnover;
         }
-        $blocked = (int) array_sum($blockedByUnit);
-        $occupancy = $total > 0 ? (int) round($occupied / $total * 100) : 0;
+        $hasBeds = $total > 0;
+        $blocked = $snapshotByUnit === [] ? null : (int) array_sum(array_column($snapshotByUnit, 'blocked'));
 
         $pendAdmit = (int) DB::table('prod.bed_requests')
             ->where('status', 'pending')
@@ -176,16 +167,15 @@ class BedTrackingService
             ->where('is_deleted', false)
             ->count();
 
-        // Projected net bed position over the next horizon: discharges in
-        // motion minus admissions waiting on a bed.
+        // Discharges expected by tomorrow minus admissions waiting on a bed.
         $netPosition = $pendDischarge - $pendAdmit;
 
         return [
-            'total-beds' => $total,
-            'occupied' => $occupied,
-            'available' => $available,
-            'occupancy' => $occupancy,
-            'turnover' => $turnover,
+            'total-beds' => $hasBeds ? $total : null,
+            'occupied' => $hasBeds ? $occupied : null,
+            'available' => $hasBeds ? $available : null,
+            'occupancy' => $hasBeds ? (int) round($occupied / $total * 100) : null,
+            'turnover' => $hasBeds ? $turnover : null,
             'blocked' => $blocked,
             'pend-admit' => $pendAdmit,
             'pend-discharge' => $pendDischarge,
@@ -201,11 +191,11 @@ class BedTrackingService
 
     /**
      * @param  list<object>  $bedsByUnit
-     * @param  array<int,int>  $blockedByUnit
+     * @param  array<int,object>  $snapshotByUnit
      * @param  array<int,int>  $pendingDischargesByUnit
      * @return list<array<string,mixed>>
      */
-    private function unitCensus(array $bedsByUnit, array $blockedByUnit, array $pendingDischargesByUnit = []): array
+    private function unitCensus(array $bedsByUnit, array $snapshotByUnit, array $pendingDischargesByUnit = []): array
     {
         $out = [];
         foreach ($bedsByUnit as $row) {
@@ -214,12 +204,14 @@ class BedTrackingService
             $staffed = (int) $row->total;
             $occupied = (int) $row->occupied;
             $available = (int) $row->available;
-            $blocked = (int) ($blockedByUnit[$unitId] ?? 0);
+            $blocked = (int) ($snapshotByUnit[$unitId]->blocked ?? 0);
             $occupancyPct = $staffed > 0 ? (int) round($occupied / $staffed * 100) : 0;
 
-            // Acuity-adjusted effective occupancy runs a few points hotter than
-            // raw occupancy (high-acuity beds consume more capacity).
-            $acuityAdjustedPct = min(100, $occupancyPct + ($occupancyPct >= 80 ? 3 : 2));
+            // Without a recorded acuity capacity there is nothing to adjust by.
+            $acuityCapacity = (int) ($snapshotByUnit[$unitId]->acuity_adjusted_capacity ?? 0);
+            $acuityAdjustedPct = $acuityCapacity > 0
+                ? min(100, (int) round($occupied / $acuityCapacity * 100))
+                : $occupancyPct;
 
             $out[] = [
                 'unitId' => $unitId,

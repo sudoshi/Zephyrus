@@ -127,6 +127,11 @@ const TrendsView = ({ filters, data }) => {
       </Panel>
       
       <Panel title="Year-over-Year Comparison" isSubpanel dropLightIntensity="medium">
+        {mockRoomRunning.yearOverYear.previousYear.length === 0 ? (
+          <p className="p-4 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+            No room running data is recorded for the year before, so there is nothing to compare.
+          </p>
+        ) : (
         <div className="h-80">
           <ResponsiveLine
             data={[
@@ -206,6 +211,7 @@ const TrendsView = ({ filters, data }) => {
             ]}
           />
         </div>
+        )}
       </Panel>
     </div>
   );

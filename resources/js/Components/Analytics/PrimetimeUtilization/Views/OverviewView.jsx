@@ -7,44 +7,28 @@ import { useDarkMode } from '@/Contexts/DarkModeContext';
 
 const OverviewView = ({ filters, data }) => {
   // Extract filter values
-  const { selectedHospital, selectedLocation, selectedSpecialty, dateRange } = filters;
-  // Live payload (prop) with the bundled mock as the default fallback.
-  const mockPrimetimeUtilization = data;
+  const { selectedLocation } = filters;
   const { isDarkMode } = useDarkMode();
-  
-  // Filter data based on hierarchical filters
+
+  // A selected location has its own figures and trends; otherwise use the house roll-up.
   const filteredData = useMemo(() => {
-    // In a real application, we would filter the data based on the selected filters
-    // For now, we'll just use the mock data
-    
-    // If a location is selected, use that location's data
-    if (selectedLocation && mockPrimetimeUtilization.sites[selectedLocation]) {
+    const site = selectedLocation ? data.sites[selectedLocation] : null;
+    if (site) {
       return {
-        locationData: mockPrimetimeUtilization.sites[selectedLocation],
-        utilizationData: mockPrimetimeUtilization.utilizationData.map(item => ({
-          month: item.month,
-          value: selectedLocation === 'MARH IR' ? item.marhIR : item.marhOR
-        })),
-        nonPrimeData: mockPrimetimeUtilization.utilizationData.map(item => ({
-          month: item.month,
-          value: selectedLocation === 'MARH IR' ? item.nonPrimeIR : item.nonPrimeOR
-        }))
+        locationData: site,
+        utilizationData: site.trends.primeTimeUtilization,
+        nonPrimeData: site.trends.nonPrimeTimePercentage
       };
     }
-    
-    // Default: use overall data
+
     return {
-      locationData: mockPrimetimeUtilization.overallMetrics,
-      utilizationData: mockPrimetimeUtilization.utilizationData.map(item => ({
-        month: item.month,
-        value: (item.marhIR + item.marhOR) / 2 // Average for demo purposes
-      })),
-      nonPrimeData: mockPrimetimeUtilization.utilizationData.map(item => ({
-        month: item.month,
-        value: (item.nonPrimeIR + item.nonPrimeOR) / 2 // Average for demo purposes
-      }))
+      locationData: data.overallMetrics,
+      utilizationData: data.utilizationData.map(item => ({ month: item.month, value: item.utilization })),
+      nonPrimeData: data.utilizationData.map(item => ({ month: item.month, value: item.nonPrime }))
     };
-  }, [selectedHospital, selectedLocation, selectedSpecialty, dateRange]);
+  }, [data, selectedLocation]);
+
+  const show = (value, suffix = '') => (value === null || value === undefined ? 'Not recorded' : `${value}${suffix}`);
 
   // Format data for charts
   const utilizationChartData = [{
@@ -66,46 +50,40 @@ const OverviewView = ({ filters, data }) => {
   // Get chart theme with proper dark mode setting
   const chartTheme = getChartTheme(isDarkMode);
   
-  // Format day of week data
-  const dayOfWeekData = Object.entries(mockPrimetimeUtilization.weekdayData)
-    .filter(([day]) => day !== 'Saturday' && day !== 'Sunday')
-    .map(([day, data]) => ({
-      name: day,
-      utilization: data?.utilization || 0
-    }));
-  
+  // Weekday figures are recorded per location.
+  const weekdayLocation = data.weekdayData[selectedLocation] ? selectedLocation : Object.keys(data.weekdayData)[0];
+  const dayOfWeekData = Object.entries(data.weekdayData[weekdayLocation] ?? {})
+    .map(([name, day]) => ({ name, utilization: day.utilization }));
+
   // Format location comparison data
-  const locationComparisonData = Object.entries(mockPrimetimeUtilization.sites || {}).map(([location, data]) => ({
-    name: location,
-    nonPrimeTimePercentage: data?.nonPrimeTimePercentage || 0,
-    nonPrimeCases: data?.casesInNonPrimeTime || 0
+  const locationComparisonData = Object.entries(data.sites || {}).map(([name, site]) => ({
+    name,
+    nonPrimeTimePercentage: site.nonPrimeTimePercentage
   }));
 
   return (
     <div className="space-y-6">
-      {/* Prime Time Capacity Review */}
-      
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Panel isSubpanel dropLightIntensity="medium">
           <h5 className="text-xl font-semibold tracking-tight">Prime Time Utilization</h5>
-          <div className="text-2xl font-semibold">{filteredData.locationData?.primeTimeUtilization || 0}%</div>
-          <p className="text-xs text-muted-foreground">Utilization during prime hours</p>
+          <div className="text-2xl font-semibold">{show(filteredData.locationData?.primeTimeUtilization, '%')}</div>
+          <p className="text-xs text-muted-foreground">Average recorded block utilization</p>
         </Panel>
         <Panel isSubpanel dropLightIntensity="medium">
           <h5 className="text-xl font-semibold tracking-tight">Non-Prime Time %</h5>
-          <div className="text-2xl font-semibold">{filteredData.locationData?.nonPrimeTimePercentage || 0}%</div>
-          <p className="text-xs text-muted-foreground">Percentage of cases in non-prime time</p>
+          <div className="text-2xl font-semibold">{show(filteredData.locationData?.nonPrimeTimePercentage, '%')}</div>
+          <p className="text-xs text-muted-foreground">Share of case minutes outside prime time</p>
         </Panel>
         <Panel isSubpanel dropLightIntensity="medium">
           <h5 className="text-xl font-semibold tracking-tight">Total Cases</h5>
-          <div className="text-2xl font-semibold">{filteredData.locationData?.totalCases || 0}</div>
-          <p className="text-xs text-muted-foreground">Cases performed in selected period</p>
+          <div className="text-2xl font-semibold">{show(filteredData.locationData?.totalCases)}</div>
+          <p className="text-xs text-muted-foreground">Cases on record</p>
         </Panel>
         <Panel isSubpanel dropLightIntensity="medium">
           <h5 className="text-xl font-semibold tracking-tight">Non-Prime Time Cases</h5>
-          <div className="text-2xl font-semibold">{filteredData.locationData?.casesInNonPrimeTime || 0}</div>
-          <p className="text-xs text-muted-foreground">Cases performed in non-prime hours</p>
+          <div className="text-2xl font-semibold">{show(filteredData.locationData?.casesInNonPrimeTime)}</div>
+          <p className="text-xs text-muted-foreground">Estimate: total cases × share of minutes outside prime time</p>
         </Panel>
       </div>
 
@@ -202,7 +180,7 @@ const OverviewView = ({ filters, data }) => {
         </Panel>
       </div>
 
-      <Panel title="Prime Time Utilization by Day of Week" isSubpanel dropLightIntensity="medium">
+      <Panel title={`Prime Time Utilization by Day of Week${weekdayLocation ? ` — ${weekdayLocation}` : ''}`} isSubpanel dropLightIntensity="medium">
         <div className="h-80 bg-healthcare-surface dark:bg-healthcare-surface-dark rounded-lg p-4">
           <ResponsiveBar
             data={dayOfWeekData}

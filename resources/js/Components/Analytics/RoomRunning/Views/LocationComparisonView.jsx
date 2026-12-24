@@ -48,14 +48,14 @@ const LocationComparisonView = ({ filters, data }) => {
       const hourlyData = siteData.roomsRunningByHour;
       const peakHour = Object.entries(hourlyData).reduce(
         (max, [hour, value]) => (value > max.value ? { hour, value } : max),
-        { hour: '0', value: 0 }
+        { hour: 'Not recorded', value: 0 }
       );
       
       return {
         location,
         'Peak Hour': peakHour.hour,
         'Peak Rooms Running': peakHour.value,
-        'Peak Utilization': (peakHour.value / siteData.totalRooms) * 100
+        'Peak Utilization': siteData.totalRooms ? (peakHour.value / siteData.totalRooms) * 100 : null
       };
     });
   }, [selectedHospital]);
@@ -191,13 +191,13 @@ const LocationComparisonView = ({ filters, data }) => {
                     {row.location}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    {row['Peak Hour']}:00
+                    {row['Peak Hour']}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                     {row['Peak Rooms Running']}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    {row['Peak Utilization'].toFixed(1)}%
+                    {row['Peak Utilization'] === null ? 'Not recorded' : `${row['Peak Utilization'].toFixed(1)}%`}
                   </td>
                 </tr>
               ))}

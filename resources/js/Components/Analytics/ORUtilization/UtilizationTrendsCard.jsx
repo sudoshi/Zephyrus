@@ -34,7 +34,7 @@ const UtilizationTrendsCard = ({
         
         return {
           x: point.date || 'Unknown',
-          y: typeof point.utilization === 'number' ? point.utilization : 0
+          y: typeof point.utilization === 'number' ? point.utilization : null
         };
       });
       
@@ -46,7 +46,7 @@ const UtilizationTrendsCard = ({
             
             return {
               x: point.date || 'Unknown',
-              y: typeof point.utilization === 'number' ? point.utilization : 0
+              y: typeof point.utilization === 'number' ? point.utilization : null
             };
           })
         : [];
@@ -177,7 +177,7 @@ const UtilizationTrendsCard = ({
               Avg Utilization
             </div>
             <div className="text-lg font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-              {averageUtilization.toFixed(1)}%
+              {isValidData ? `${averageUtilization.toFixed(1)}%` : 'Not recorded'}
             </div>
           </div>
           

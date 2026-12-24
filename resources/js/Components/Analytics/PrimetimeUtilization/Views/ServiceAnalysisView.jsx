@@ -5,7 +5,6 @@ import Panel from '../../../ui/Panel';
 const ServiceAnalysisView = ({ filters, data }) => {
   // Extract filter values
   const { selectedHospital, selectedLocation, selectedSpecialty, dateRange } = filters;
-  // Live payload (prop) with the bundled mock as the default fallback.
   const mockPrimetimeUtilization = data;
   
   // Format service data for the table
@@ -26,13 +25,13 @@ const ServiceAnalysisView = ({ filters, data }) => {
   
   // Function to format percentages
   const formatPercent = (value) => {
-    if (value === null || value === undefined) return '';
+    if (value === null || value === undefined) return 'Not recorded';
     return `${value.toFixed(1)}%`;
   };
   
   // Function to format numbers
   const formatNumber = (value) => {
-    if (value === null || value === undefined) return '';
+    if (value === null || value === undefined) return 'Not recorded';
     return value.toFixed(2);
   };
   
@@ -84,31 +83,31 @@ const ServiceAnalysisView = ({ filters, data }) => {
                   % Work During Non Prime Time - Previous
                 </th>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark uppercase tracking-wider">
-                  Num of Cases - Current
+                  Num of Cases
                 </th>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark uppercase tracking-wider">
-                  Potential Cases possible with Current
+                  Potential Cases (estimate)
                 </th>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark uppercase tracking-wider">
-                  Additional Case Potential
+                  Additional Case Potential (estimate)
                 </th>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark uppercase tracking-wider">
-                  # of ORs per week Available
+                  OR-days per week implied by utilization (estimate)
                 </th>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark uppercase tracking-wider">
-                  # of ORs per week needed
+                  OR-days per week needed (estimate)
                 </th>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark uppercase tracking-wider">
-                  # of OR Difference along Cell
+                  OR-day difference (estimate)
                 </th>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark uppercase tracking-wider">
                   Num of Cases - Weekend
                 </th>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark uppercase tracking-wider">
-                  # of ORs needed per Weekend
+                  OR-days needed per weekend (estimate)
                 </th>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark uppercase tracking-wider">
-                  % Weekend Work During Non Prime Time...
+                  % of Cases on Weekends
                 </th>
               </tr>
             </thead>
@@ -134,10 +133,10 @@ const ServiceAnalysisView = ({ filters, data }) => {
                     {row.numOfCasesCurrent}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-healthcare-text-primary dark:text-white">
-                    {row.potentialCases}
+                    {row.potentialCases ?? 'Not recorded'}
                   </td>
                   <td className={`px-6 py-4 whitespace-nowrap text-sm ${getTextColor(row.additionalCasePotential, true)} dark:text-white`}>
-                    {row.additionalCasePotential}
+                    {row.additionalCasePotential ?? 'Not recorded'}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-healthcare-text-primary dark:text-white">
                     {formatNumber(row.ORsPerWeekAvailable)}
@@ -162,26 +161,9 @@ const ServiceAnalysisView = ({ filters, data }) => {
             </tbody>
           </table>
         </div>
-      </Panel>
-      
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Panel title="Service Utilization Comparison" isSubpanel dropLightIntensity="medium">
-          <div className="p-4 text-center text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-            <p>This panel would contain a bar chart comparing prime time utilization across services.</p>
-          </div>
-        </Panel>
-        
-        <Panel title="Weekend Utilization by Service" isSubpanel dropLightIntensity="medium">
-          <div className="p-4 text-center text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-            <p>This panel would contain a visualization of weekend utilization patterns by service.</p>
-          </div>
-        </Panel>
-      </div>
-      
-      <Panel title="Utilization Trend by Service" isSubpanel dropLightIntensity="medium">
-        <div className="p-4 text-center text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-          <p>This panel would contain a line chart showing utilization trends over time for selected services.</p>
-        </div>
+        <p className="p-4 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+          Previous is the earlier half of the recorded period and Current is the later half. Estimates assume 5 cases per OR-day and scale cases to full block use; no OR allocation is recorded per service.
+        </p>
       </Panel>
     </div>
   );

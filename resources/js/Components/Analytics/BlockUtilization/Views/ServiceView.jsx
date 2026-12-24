@@ -55,8 +55,12 @@ const ServiceView = ({ filters, data }) => {
 
   // Get metrics based on filtered data
   const getFilteredMetrics = () => {
-    if (filteredData.length === 0) {
+    if (filteredData.length === data.serviceData.length) {
       return data.overallMetrics;
+    }
+    // Nothing matches the filter: the overall figures would belong to other services.
+    if (filteredData.length === 0) {
+      return {};
     }
     
     // Calculate average metrics from filtered services
@@ -73,14 +77,18 @@ const ServiceView = ({ filters, data }) => {
   
   const metrics = getFilteredMetrics();
 
+  const ranked = [...filteredData].sort((a, b) => b.metrics.inBlockUtilization - a.metrics.inBlockUtilization);
+  const rankings = [
+    { title: 'Highest In-Block Utilization', services: ranked.slice(0, 3) },
+    { title: 'Lowest In-Block Utilization', services: ranked.slice(3).reverse().slice(0, 3) },
+  ];
+
   return (
     <div className="animate-fadeIn">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <MetricCard 
           title="In-Block Utilization" 
           value={formatPercentage(metrics.inBlockUtilization)} 
-          trend="+2.3%" 
-          trendDirection="up"
           icon="chart-bar"
           iconColor="text-blue-500"
           isSubpanel={true}
@@ -88,8 +96,6 @@ const ServiceView = ({ filters, data }) => {
         <MetricCard 
           title="Total Block Utilization" 
           value={formatPercentage(metrics.totalBlockUtilization)} 
-          trend="+1.8%" 
-          trendDirection="up"
           icon="chart-pie"
           iconColor="text-emerald-500"
           isSubpanel={true}
@@ -97,8 +103,6 @@ const ServiceView = ({ filters, data }) => {
         <MetricCard 
           title="Non-Prime Time" 
           value={formatPercentage(metrics.nonPrimePercentage)} 
-          trend="-0.7%" 
-          trendDirection="down"
           icon="clock"
           iconColor="text-healthcare-info dark:text-healthcare-info-dark"
           isSubpanel={true}
@@ -221,39 +225,22 @@ const ServiceView = ({ filters, data }) => {
       <div className="mt-6">
         <Panel title="Service Insights" dropLightIntensity="medium">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Panel title="Top Performing Services" isSubpanel={true} dropLightIntensity="medium">
-              <ul className="space-y-2">
-                <li className="flex justify-between items-center p-2 bg-healthcare-info/10 dark:bg-healthcare-info-dark/20 rounded">
-                  <span className="font-medium dark:text-white">Orthopedics</span>
-                  <span className="text-healthcare-info dark:text-healthcare-info-dark">82.3%</span>
-                </li>
-                <li className="flex justify-between items-center p-2 bg-healthcare-info/10 dark:bg-healthcare-info-dark/20 rounded">
-                  <span className="font-medium dark:text-white">Neurosurgery</span>
-                  <span className="text-healthcare-info dark:text-healthcare-info-dark">78.9%</span>
-                </li>
-                <li className="flex justify-between items-center p-2 bg-healthcare-info/10 dark:bg-healthcare-info-dark/20 rounded">
-                  <span className="font-medium dark:text-white">Cardiology</span>
-                  <span className="text-healthcare-info dark:text-healthcare-info-dark">76.4%</span>
-                </li>
-              </ul>
-            </Panel>
-            
-            <Panel title="Improvement Opportunities" isSubpanel={true} dropLightIntensity="medium">
-              <ul className="space-y-2">
-                <li className="flex justify-between items-center p-2 bg-healthcare-critical/10 dark:bg-healthcare-critical-dark/20 rounded">
-                  <span className="font-medium dark:text-white">General Surgery</span>
-                  <span className="text-healthcare-critical dark:text-healthcare-critical-dark">62.1%</span>
-                </li>
-                <li className="flex justify-between items-center p-2 bg-healthcare-critical/10 dark:bg-healthcare-critical-dark/20 rounded">
-                  <span className="font-medium dark:text-white">Urology</span>
-                  <span className="text-healthcare-critical dark:text-healthcare-critical-dark">64.5%</span>
-                </li>
-                <li className="flex justify-between items-center p-2 bg-healthcare-critical/10 dark:bg-healthcare-critical-dark/20 rounded">
-                  <span className="font-medium dark:text-white">Gynecology</span>
-                  <span className="text-healthcare-critical dark:text-healthcare-critical-dark">65.8%</span>
-                </li>
-              </ul>
-            </Panel>
+            {rankings.map(({ title, services }) => (
+              <Panel key={title} title={title} isSubpanel={true} dropLightIntensity="medium">
+                {services.length === 0 ? (
+                  <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">No further services recorded.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {services.map(service => (
+                      <li key={service.name} className="flex justify-between items-center p-2 bg-healthcare-background dark:bg-healthcare-background-dark rounded">
+                        <span className="font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">{service.name}</span>
+                        <span className="tabular-nums text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{formatPercentage(service.metrics.inBlockUtilization)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+            ))}
           </div>
         </Panel>
       </div>

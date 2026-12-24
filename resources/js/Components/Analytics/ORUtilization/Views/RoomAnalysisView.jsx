@@ -27,30 +27,11 @@ const RoomAnalysisView = ({ data }) => {
     return locationData?.rooms || [];
   };
 
-  // Format room utilization data for bar chart with validation
-  const formatRoomUtilizationData = () => {
-    const roomData = getRoomData();
-    return roomData.map(room => {
-      // Ensure utilization is a valid number
-      const utilization = room.utilization !== undefined && !isNaN(room.utilization) 
-        ? Math.round(room.utilization * 100) 
-        : 0;
-      
-      return {
-        name: room.name || 'Unknown Room',
-        utilization: utilization
-      };
-    });
-  };
-
-  // Format cases per room data with validation
-  const formatCasesPerRoomData = () => {
-    const roomData = getRoomData();
-    return roomData.map(room => ({
-      name: room.name || 'Unknown Room',
-      cases: room.cases !== undefined && !isNaN(room.cases) ? room.cases : 0
-    }));
-  };
+  const rooms = getRoomData();
+  const utilizationData = rooms.map(room => ({ name: room.name || 'Unknown Room', utilization: room.utilization }));
+  const caseData = rooms.map(room => ({ name: room.name || 'Unknown Room', cases: room.cases }));
+  // An empty bar slot looks the same as 0%, so name the rooms that have no recorded minutes.
+  const unrecorded = utilizationData.filter(room => room.utilization == null).map(room => room.name);
 
   return (
     <div>
@@ -62,7 +43,7 @@ const RoomAnalysisView = ({ data }) => {
         <Panel isSubpanel={true} dropLightIntensity="medium" title="Room Utilization Comparison" className="mb-6">
           <div className="h-64">
             <BarChart 
-              data={formatRoomUtilizationData()}
+              data={utilizationData}
               keys={['utilization']}
               indexBy="name"
               margin={{ top: 20, right: 20, bottom: 50, left: 60 }}
@@ -93,6 +74,11 @@ const RoomAnalysisView = ({ data }) => {
               motionDamping={15}
             />
           </div>
+          {unrecorded.length > 0 && (
+            <p className="mt-2 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+              Not recorded for: {unrecorded.join(', ')}
+            </p>
+          )}
         </Panel>
         
         <div className="grid grid-cols-1 gap-6">
@@ -102,7 +88,7 @@ const RoomAnalysisView = ({ data }) => {
             </p>
             <div className="h-64">
               <BarChart 
-                data={formatCasesPerRoomData()}
+                data={caseData}
                 keys={['cases']}
                 indexBy="name"
                 margin={{ top: 20, right: 20, bottom: 50, left: 60 }}

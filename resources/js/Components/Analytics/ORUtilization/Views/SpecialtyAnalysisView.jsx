@@ -23,46 +23,16 @@ const SpecialtyAnalysisView = ({ data }) => {
     return 'All Locations';
   };
 
-  // Format specialty distribution data for pie chart
-  const formatSpecialtyDistributionData = () => {
-    const specialtyData = data?.specialties || {};
-
-    return Object.entries(specialtyData).map(([specialty, details]) => ({
-      id: specialty,
-      label: specialty,
-      value: details.cases !== undefined && !isNaN(details.cases) ? details.cases : 0
-    }));
-  };
-
-  // Format specialty utilization data for bar chart
-  const formatSpecialtyUtilizationData = () => {
-    const specialtyData = data?.specialties || {};
-
-    return Object.entries(specialtyData).map(([specialty, details]) => ({
-      specialty,
-      utilization: details.utilization !== undefined && !isNaN(details.utilization) 
-        ? Math.round(details.utilization * 100) 
-        : 0
-    }));
-  };
-
-  // Format specialty turnover time data for bar chart
-  const formatSpecialtyTurnoverData = () => {
-    const specialtyData = data?.specialties || {};
-
-    return Object.entries(specialtyData).map(([specialty, details]) => ({
-      specialty,
-      turnoverTime: details.turnoverTime !== undefined && !isNaN(details.turnoverTime) 
-        ? details.turnoverTime 
-        : 0
-    }));
-  };
+  const specialties = Object.entries(data?.specialties || {});
+  const caseData = specialties.map(([specialty, details]) => ({ id: specialty, label: specialty, value: details.totalCases }));
+  const primeTimeData = specialties.map(([specialty, details]) => ({ specialty, primeTimeShare: details.primeTimeShare }));
+  const turnoverData = specialties.map(([specialty, details]) => ({ specialty, turnoverTime: details.averageTurnoverTime }));
 
   return (
     <div>
       <Panel title={`Specialty Analysis: ${getSelectedLocationName()}`} className="mb-6">
         <p className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mb-4">
-          Utilization metrics broken down by surgical specialty, showing performance and opportunities by service line.
+          Recorded case volume, prime-time share and turnover by surgical specialty.
         </p>
         
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
@@ -72,7 +42,7 @@ const SpecialtyAnalysisView = ({ data }) => {
             </p>
             <div className="h-64">
               <PieChart 
-                data={formatSpecialtyDistributionData()}
+                data={caseData}
                 margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
                 innerRadius={0.5}
                 padAngle={0.7}
@@ -107,14 +77,14 @@ const SpecialtyAnalysisView = ({ data }) => {
             </div>
           </Panel>
           
-          <Panel isSubpanel={true} dropLightIntensity="medium" title="Specialty Utilization">
+          <Panel isSubpanel={true} dropLightIntensity="medium" title="Specialty Prime-Time Share">
             <p className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mb-4">
-              Utilization rates by specialty, showing which service lines are most efficiently using their allocated time.
+              Prime-time minutes as a share of each specialty's recorded prime, non-prime and turnover minutes.
             </p>
             <div className="h-64">
               <BarChart 
-                data={formatSpecialtyUtilizationData()}
-                keys={['utilization']}
+                data={primeTimeData}
+                keys={['primeTimeShare']}
                 indexBy="specialty"
                 margin={{ top: 20, right: 20, bottom: 50, left: 60 }}
                 padding={0.3}
@@ -130,7 +100,7 @@ const SpecialtyAnalysisView = ({ data }) => {
                   tickSize: 5,
                   tickPadding: 5,
                   tickRotation: 0,
-                  legend: 'Utilization (%)',
+                  legend: 'Prime-time share (%)',
                   legendPosition: 'middle',
                   legendOffset: -50
                 }}
@@ -150,11 +120,11 @@ const SpecialtyAnalysisView = ({ data }) => {
         <div className="grid grid-cols-1 gap-6">
           <Panel isSubpanel={true} dropLightIntensity="medium" title="Specialty Turnover Times">
             <p className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mb-4">
-              Average turnover times by specialty, highlighting opportunities for process improvement.
+              Average recorded turnover times by specialty.
             </p>
             <div className="h-64">
               <BarChart 
-                data={formatSpecialtyTurnoverData()}
+                data={turnoverData}
                 keys={['turnoverTime']}
                 indexBy="specialty"
                 margin={{ top: 20, right: 20, bottom: 50, left: 120 }}

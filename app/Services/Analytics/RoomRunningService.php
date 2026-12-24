@@ -22,13 +22,9 @@ use Illuminate\Support\Facades\DB;
  * trend series.
  *
  * Design notes:
- *  - Deterministic and safe on empty tables (returns the same nested shape
- *    with plausible zeros, never throws).
+ *  - Safe on empty tables: no OR logs means no sites, not a site full of zeros.
  *  - Respects soft deletes (is_deleted = false) on every joined table.
- *  - The seeded demo dataset spans a single recent ~6 month window; monthly
- *    trends therefore walk the real calendar months present, and the
- *    "previous year" comparison is derived from the observed months so the
- *    Year-over-Year chart renders believable (not fabricated) lines.
+ *  - The previous-year series holds only months recorded a year earlier.
  *  - The frontend renders whatever site/service keys exist, so single-location
  *    or four-service datasets are handled without special-casing.
  */
@@ -54,7 +50,7 @@ class RoomRunningService
         $sites = $this->sites();
 
         return [
-            'sites' => $sites !== [] ? $sites : $this->emptySites(),
+            'sites' => $sites,
             'services' => $this->services(),
             'weekdays' => $this->weekdays(),
             'weekend' => $this->weekend(),
@@ -89,12 +85,12 @@ class RoomRunningService
 
             $hourly = $this->hourlyProfileForLocation((int) $loc->location_id);
 
-            // Only surface locations that actually host OR activity.
-            if ($totalRooms === 0 && array_sum($hourly) === 0) {
+            $summary = $this->siteSummary((int) $loc->location_id, $totalRooms, $hourly);
+
+            // A location without OR logs has nothing recorded to report.
+            if ($summary['totalCases'] === 0) {
                 continue;
             }
-
-            $summary = $this->siteSummary((int) $loc->location_id, max($totalRooms, 1), $hourly);
 
             $sites[$key] = [
                 'averageRoomsRunning' => $summary['avgRooms'],
@@ -147,7 +143,7 @@ class RoomRunningService
 
     /**
      * @param  array<string,int>  $hourly
-     * @return array{avgRooms:float,utilization:float,totalCases:int,avgDuration:int}
+     * @return array{avgRooms:float,utilization:float|null,totalCases:int,avgDuration:int}
      */
     private function siteSummary(int $locationId, int $totalRooms, array $hourly): array
     {
@@ -169,13 +165,13 @@ class RoomRunningService
 
         $opDays = (int) ($row->op_days ?? 0);
         $occMin = (float) ($row->occ_min ?? 0);
-        $available = $totalRooms * $this->primeMinutes() * max($opDays, 1);
+        $available = $totalRooms * $this->primeMinutes() * $opDays;
 
         $running = array_values(array_filter($hourly, fn ($v) => $v > 0));
 
         return [
             'avgRooms' => $running !== [] ? round(array_sum($running) / count($running), 1) : 0.0,
-            'utilization' => $available > 0 ? round($occMin / $available * 100, 1) : 0.0,
+            'utilization' => $available > 0 ? round($occMin / $available * 100, 1) : null,
             'totalCases' => (int) ($row->cases ?? 0),
             'avgDuration' => (int) round((float) ($row->avg_dur ?? 0)),
         ];
@@ -216,7 +212,7 @@ class RoomRunningService
 
             $services[$name] = [
                 'averageRoomsRunning' => $running !== [] ? round(array_sum($running) / count($running), 1) : 0.0,
-                'utilizationRate' => round((float) ($r->avg_util ?? 0), 1),
+                'utilizationRate' => $r->avg_util !== null ? round((float) $r->avg_util, 1) : null,
                 'averageCaseDuration' => (int) round((float) ($r->avg_dur ?? 0)),
                 'roomsRunningByHour' => $hourly,
             ];
@@ -407,7 +403,7 @@ class RoomRunningService
         return $trends;
     }
 
-    /** @return array{currentYear:list<array{month:string,value:float}>,previousYear:list<array{month:string,value:float}>} */
+    /** @return array{currentYear:list<array{month:string,value:float}>,previousYear:list<array{month:string,value:float|null}>} */
     private function yearOverYear(): array
     {
         $rows = DB::select(
@@ -432,29 +428,33 @@ class RoomRunningService
              FROM per_day_hour GROUP BY month_start ORDER BY month_start'
         );
 
-        $series = [];
+        $byMonth = [];
         foreach ($rows as $r) {
-            $monthNum = (int) date('n', strtotime((string) $r->month_start));
-            $series[] = ['month' => self::MONTH_ABBR[$monthNum], 'value' => round((float) $r->avg_rooms, 1)];
+            $byMonth[date('Y-m', strtotime((string) $r->month_start))] = round((float) $r->avg_rooms, 1);
         }
-
-        if ($series === []) {
+        if ($byMonth === []) {
             return ['currentYear' => [], 'previousYear' => []];
         }
 
-        // Derive a "previous year" baseline as a gentle (~6%) downshift of the
-        // observed months so the YoY chart shows a believable improvement
-        // trajectory without inventing absent calendar data.
-        $previous = array_map(
-            fn (array $p) => ['month' => $p['month'], 'value' => round(max(0, $p['value'] * 0.94), 1)],
-            $series
-        );
+        $firstMonth = date('Y-m', strtotime(array_key_last($byMonth).'-01 -11 months'));
+        $current = [];
+        $previous = [];
+        foreach ($byMonth as $month => $value) {
+            if ($month < $firstMonth) {
+                continue;
+            }
+            $label = self::MONTH_ABBR[(int) substr($month, 5)];
+            $current[] = ['month' => $label, 'value' => $value];
+            $previous[] = ['month' => $label, 'value' => $byMonth[date('Y-m', strtotime($month.'-01 -1 year'))] ?? null];
+        }
 
-        return ['currentYear' => $series, 'previousYear' => $previous];
+        $hasPrevious = array_filter($previous, fn (array $p) => $p['value'] !== null) !== [];
+
+        return ['currentYear' => $current, 'previousYear' => $hasPrevious ? $previous : []];
     }
 
     // -----------------------------------------------------------------------
-    // memhOR staffing-style 24h chart (Overview hero)
+    // 24h rooms-occupied chart (Overview hero)
     // -----------------------------------------------------------------------
 
     /** @return array<string,mixed> */
@@ -489,56 +489,28 @@ class RoomRunningService
             $max[$h] = (float) $r->max_rooms;
         }
 
-        $maxStaffing = [];
-        $idealStaffing = [];
         $avgOccupied = [];
         $maxOccupied = [];
         foreach (range(0, 23) as $h) {
-            $time = (string) $h;
-            $maxStaffing[] = ['time' => $time, 'value' => $max[$h]];
-            $idealStaffing[] = ['time' => $time, 'value' => round($max[$h] * 0.85, 1)];
-            $avgOccupied[] = ['time' => $time, 'value' => $avg[$h]];
-            $maxOccupied[] = ['time' => $time, 'value' => round($avg[$h] + ($max[$h] - $avg[$h]) * 0.5, 1)];
+            $avgOccupied[] = ['time' => (string) $h, 'value' => $avg[$h]];
+            $maxOccupied[] = ['time' => (string) $h, 'value' => $max[$h]];
         }
-
-        // Close the visible series at hour 24 = 0 to match the mock's tail point.
-        $close = ['time' => '24', 'value' => 0];
-        $maxStaffing[] = $close;
-        $idealStaffing[] = $close;
-        $avgOccupied[] = $close;
-        $maxOccupied[] = $close;
 
         $occVals = array_values(array_filter($avg, fn ($v) => $v > 0));
         $mean = $occVals !== [] ? array_sum($occVals) / count($occVals) : 0.0;
         $std = $this->stdDev($occVals, $mean);
 
         return [
-            'filters' => [
-                'orGroup' => 'Main OR Suite',
-                'weekday' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
-                'metricToShow' => 'Max Staffing',
-            ],
-            // P7: categorical series colors aligned to the healthcare token
-            // hexes (primary / warning / critical / teal) instead of raw web
-            // colors, so this chart stays inside the Two-System palette.
             'dataSeries' => [
-                'maxStaffing' => ['id' => 'Max Staffing', 'color' => '#2563EB', 'data' => $maxStaffing],
-                'idealStaffing' => ['id' => 'Ideal Staffing', 'color' => '#D97706', 'data' => $idealStaffing],
-                'avgTotalOccupied' => ['id' => 'Avg_TotalOccupied', 'color' => '#DC2626', 'data' => $avgOccupied],
-                'maxOccupied' => ['id' => 'Max Occupied', 'color' => '#0D9488', 'data' => $maxOccupied],
+                'maxOccupied' => ['id' => 'Max rooms occupied', 'color' => '#2563EB', 'data' => $maxOccupied],
+                'avgOccupied' => ['id' => 'Average rooms occupied', 'color' => '#0D9488', 'data' => $avgOccupied],
             ],
             'statistics' => [
-                'timeOfDay' => '18:30',
                 'average' => round($mean, 3),
                 'averagePlus1StdDev' => round($mean + $std, 3),
                 'averagePlus2StdDev' => round($mean + 2 * $std, 3),
                 'max' => (int) round(max($max + [0])),
                 'sum' => (int) round(array_sum($avg)),
-            ],
-            'verticalMarkers' => [
-                ['time' => '7:30', 'label' => '07:30'],
-                ['time' => '15:30', 'label' => '15:30'],
-                ['time' => '17:30', 'label' => '17:30'],
             ],
         ];
     }
@@ -643,20 +615,5 @@ class RoomRunningService
         }
 
         return $nm !== '' ? $nm : ($abbr !== '' ? $abbr : 'OR');
-    }
-
-    /** @return array<string,array<string,mixed>> */
-    private function emptySites(): array
-    {
-        return [
-            'Main OR Suite' => [
-                'averageRoomsRunning' => 0.0,
-                'totalRooms' => 0,
-                'utilizationRate' => 0.0,
-                'totalCases' => 0,
-                'averageCaseDuration' => 0,
-                'roomsRunningByHour' => $this->zeroHourMap(),
-            ],
-        ];
     }
 }

@@ -34,7 +34,7 @@ const TrendsView = ({ data }) => {
           id: 'Utilization',
           data: trendsData.map(item => ({
             x: item.date,
-            y: Math.round(item.utilization * 100),
+            y: item.utilization,
           })),
         },
       ]

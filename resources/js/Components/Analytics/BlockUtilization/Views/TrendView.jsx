@@ -1,30 +1,20 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { ResponsiveLine } from '@nivo/line';
 import MetricCard from '@/Components/ui/MetricCard';
 import Panel from '@/Components/ui/Panel';
 
-const TrendView = ({ filters, data }) => {
-  // Extract filter values from the new filter structure
-  const { selectedHospital, selectedLocation, selectedSpecialty, dateRange } = filters;
-  
-  // Filter data based on hierarchical filters
-  const filteredData = useMemo(() => {
-    // In a real application, we would filter the trend data based on the selected filters
-    // For now, we'll just use the mock data
-    return data.trendData;
-  }, [selectedHospital, selectedLocation, selectedSpecialty, dateRange]);
-  
+const TrendView = ({ data }) => {
   // Prepare data for the line chart
   const lineChartData = [
     {
       id: 'In-Block Utilization',
       color: '#3B82F6',
-      data: filteredData.inBlock
+      data: data.trendData.inBlock
     },
     {
       id: 'Total Block Utilization',
       color: '#10B981',
-      data: filteredData.total
+      data: data.trendData.total
     }
   ];
 
@@ -39,14 +29,7 @@ const TrendView = ({ filters, data }) => {
     return 'N/A';
   };
 
-  // Get metrics based on filtered data
-  const getFilteredMetrics = () => {
-    // In a real application, we would calculate metrics based on filtered data
-    // For now, we'll just use the overall metrics
-    return data.overallMetrics;
-  };
-  
-  const metrics = getFilteredMetrics();
+  const metrics = data.overallMetrics;
 
   return (
     <div className="animate-fadeIn">
@@ -54,8 +37,6 @@ const TrendView = ({ filters, data }) => {
         <MetricCard 
           title="In-Block Utilization" 
           value={formatPercentage(metrics.inBlockUtilization)} 
-          trend="+2.3%" 
-          trendDirection="up"
           icon="chart-bar"
           iconColor="text-blue-500"
           isSubpanel={true}
@@ -63,8 +44,6 @@ const TrendView = ({ filters, data }) => {
         <MetricCard 
           title="Total Block Utilization" 
           value={formatPercentage(metrics.totalBlockUtilization)} 
-          trend="+1.8%" 
-          trendDirection="up"
           icon="chart-pie"
           iconColor="text-emerald-500"
           isSubpanel={true}
@@ -72,8 +51,6 @@ const TrendView = ({ filters, data }) => {
         <MetricCard 
           title="Non-Prime Time" 
           value={formatPercentage(metrics.nonPrimePercentage)} 
-          trend="-0.7%" 
-          trendDirection="down"
           icon="clock"
           iconColor="text-healthcare-info dark:text-healthcare-info-dark"
           isSubpanel={true}
@@ -267,84 +244,6 @@ const TrendView = ({ filters, data }) => {
             />
           </div>
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-        <Panel title="Trend Analysis">
-          <div className="space-y-4">
-            <Panel title="Performance Insights" isSubpanel={true} dropLightIntensity="medium">
-              <div className="space-y-3">
-                <div className="p-3 bg-healthcare-info/10 dark:bg-healthcare-info-dark/20 rounded-lg">
-                  <h4 className="font-medium text-healthcare-info dark:text-healthcare-info-dark mb-1">Steady Improvement</h4>
-                  <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    In-block utilization has shown a consistent upward trend over the past 8 weeks, indicating successful optimization efforts.
-                  </p>
-                </div>
-                <div className="p-3 bg-healthcare-success/10 dark:bg-healthcare-success-dark/20 rounded-lg">
-                  <h4 className="font-medium text-healthcare-success dark:text-healthcare-success-dark mb-1">Peak Performance</h4>
-                  <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    Week 10 showed the highest total block utilization at 72.8%, which coincided with the implementation of new scheduling protocols.
-                  </p>
-                </div>
-                <div className="p-3 bg-healthcare-warning/10 dark:bg-healthcare-warning-dark/20 rounded-lg">
-                  <h4 className="font-medium text-healthcare-warning dark:text-healthcare-warning-dark mb-1">Seasonal Patterns</h4>
-                  <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    A slight dip in weeks 5-6 corresponds with the holiday season, suggesting a need for adjusted block allocation during these periods.
-                  </p>
-                </div>
-              </div>
-            </Panel>
-          </div>
-        </Panel>
-
-        <Panel title="Recommendations">
-          <div className="space-y-4">
-            <Panel title="Action Items" isSubpanel={true} dropLightIntensity="medium">
-              <ul className="space-y-3">
-                <li className="flex items-start">
-                  <div className="flex-shrink-0 h-5 w-5 text-healthcare-info dark:text-healthcare-info-dark">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
-                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                  <p className="ml-2 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    Continue with the current block allocation strategy that has led to the recent improvement trend.
-                  </p>
-                </li>
-                <li className="flex items-start">
-                  <div className="flex-shrink-0 h-5 w-5 text-healthcare-info dark:text-healthcare-info-dark">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
-                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                  <p className="ml-2 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    Develop a holiday season block adjustment plan to address the seasonal dip observed in weeks 5-6.
-                  </p>
-                </li>
-                <li className="flex items-start">
-                  <div className="flex-shrink-0 h-5 w-5 text-healthcare-info dark:text-healthcare-info-dark">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
-                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                  <p className="ml-2 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    Analyze the factors that contributed to the peak performance in week 10 and document best practices.
-                  </p>
-                </li>
-                <li className="flex items-start">
-                  <div className="flex-shrink-0 h-5 w-5 text-healthcare-info dark:text-healthcare-info-dark">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
-                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                  <p className="ml-2 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    Set a target of 75% in-block utilization for the next quarter based on the current improvement trajectory.
-                  </p>
-                </li>
-              </ul>
-            </Panel>
-          </div>
-        </Panel>
       </div>
     </div>
   );

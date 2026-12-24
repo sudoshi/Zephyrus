@@ -26,11 +26,11 @@ const OverviewView = ({ data, derivedMetrics }) => {
   const locationData = getSelectedLocationData();
   
   // Get efficiency metrics
-  const efficiencyMetrics = derivedMetrics?.efficiencyRatio ? {
+  const efficiencyMetrics = derivedMetrics ? {
     efficiencyRatio: derivedMetrics.efficiencyRatio,
-    casesPerDay: locationData?.casesPerDay || 0,
-    turnoverTime: locationData?.averageTurnoverTime || 0,
-    caseDuration: locationData?.averageCaseDuration || 0
+    casesPerDay: locationData?.casesPerDay,
+    turnoverTime: locationData?.averageTurnoverTime,
+    caseDuration: locationData?.averageCaseDuration
   } : null;
   
   // Get opportunity metrics
@@ -38,7 +38,7 @@ const OverviewView = ({ data, derivedMetrics }) => {
     utilizationGap: derivedMetrics.opportunity.utilizationGap,
     potentialAdditionalCases: derivedMetrics.opportunity.potentialAdditionalCases,
     targetUtilization: derivedMetrics.opportunity.targetUtilization,
-    currentUtilization: locationData?.utilization || 0
+    currentUtilization: locationData?.utilization
   } : null;
 
   // Get trends data

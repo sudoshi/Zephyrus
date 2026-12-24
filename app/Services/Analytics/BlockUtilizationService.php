@@ -19,8 +19,7 @@ use Illuminate\Support\Facades\DB;
  * prod.services, prod.locations supply names.
  *
  * Design notes:
- *  - Deterministic and safe on empty tables (returns plausible zeros, never
- *    throws). Every consumed key is always present with the correct type.
+ *  - Safe on empty tables: a figure nobody recorded is null, never zero.
  *  - block_utilization is the single source of truth for utilization figures.
  *    "total block utilization" = utilization_percentage; "in-block
  *    utilization" = the prime-time-weighted portion
@@ -30,8 +29,8 @@ use Illuminate\Support\Facades\DB;
  *    day-of-week series are aggregated across whatever block_utilization rows
  *    exist (by date and by ISO day-of-week respectively). Weekend / after-hours
  *    case counts use the broader prod.or_cases history.
- *  - Period-over-period trend strings ("+3.2%") split the block_utilization
- *    date span in half (recent vs earlier) so the arrow is meaningful.
+ *  - Trend strings ("+3.2 pts") compare the later half of the recorded dates
+ *    with the earlier half; null when either half has no rows.
  *  - All queries respect soft deletes (is_deleted = false).
  */
 class BlockUtilizationService
@@ -45,19 +44,19 @@ class BlockUtilizationService
         $overall = $this->overallMetrics($span);
 
         return [
-            'sites' => $this->sites($byService, $overall, $span),
+            'sites' => $this->sites($span),
             'overallMetrics' => [
                 'inBlockUtilization' => $overall['inBlock'],
                 'totalBlockUtilization' => $overall['total'],
                 'nonPrimePercentage' => $overall['nonPrime'],
             ],
-            'serviceData' => $this->serviceData($byService, $span),
+            'serviceData' => $this->serviceData($byService),
             'trendData' => $this->trendData($span),
             'dayOfWeekData' => $this->dayOfWeekData(),
             'nonPrimeTimeTrendData' => $this->nonPrimeTrendData($span),
             'serviceNonPrime' => $this->serviceNonPrime($byService, $span),
             'blockData' => $this->blockData(),
-            'locationData' => $this->locationData($byService),
+            'locationData' => $this->locationData($span),
             'nonPrimeData' => $this->nonPrimeData($span),
         ];
     }
@@ -98,7 +97,7 @@ class BlockUtilizationService
 
     /**
      * @param  array{min:?string,max:?string,split:?string,hasData:bool}  $span
-     * @return list<array{service:string,inBlock:float,total:float,nonPrime:float,prime:float,sched:int,perf:int,trend:float}>
+     * @return list<array{service:string,inBlock:float,total:float,nonPrime:float,prime:float,sched:int,perf:int}>
      */
     private function byServiceMetrics(array $span): array
     {
@@ -122,72 +121,34 @@ class BlockUtilizationService
             []
         );
 
-        // Per-service recent-vs-earlier utilization for the trend delta string.
-        $recent = $this->serviceUtilByWindow($span['split'], $span['max']);
-        $earlier = $this->serviceUtilByWindow($span['min'], $span['split']);
-
         $out = [];
         foreach ($rows as $r) {
-            $name = (string) $r->service;
-            $now = $recent[$name] ?? (float) $r->total;
-            $prev = $earlier[$name] ?? round($now * 0.98, 1);
             $out[] = [
-                'service' => $name,
+                'service' => (string) $r->service,
                 'inBlock' => (float) $r->in_block,
                 'total' => (float) $r->total,
                 'nonPrime' => (float) $r->non_prime,
                 'prime' => (float) $r->prime,
                 'sched' => (int) $r->sched,
                 'perf' => (int) $r->perf,
-                'trend' => round($now - $prev, 1),
             ];
         }
 
         return $out;
     }
 
-    /**
-     * Avg utilization per service over a [from, to] window.
-     *
-     * @return array<string,float>
-     */
-    private function serviceUtilByWindow(?string $from, ?string $to): array
-    {
-        if ($from === null || $to === null) {
-            return [];
-        }
-
-        $rows = DB::select(
-            'SELECT s.name AS service, ROUND(AVG(bu.utilization_percentage), 1) AS util
-             FROM prod.block_utilization bu
-             JOIN prod.services s ON s.service_id = bu.service_id
-             WHERE bu.is_deleted = false
-               AND bu.date >= ?
-               AND bu.date <= ?
-             GROUP BY s.name',
-            [$from, $to]
-        );
-
-        $map = [];
-        foreach ($rows as $r) {
-            $map[(string) $r->service] = (float) $r->util;
-        }
-
-        return $map;
-    }
-
     // -----------------------------------------------------------------------
-    // Overall + period delta
+    // Overall
     // -----------------------------------------------------------------------
 
     /**
      * @param  array{min:?string,max:?string,split:?string,hasData:bool}  $span
-     * @return array{inBlock:float,total:float,nonPrime:float,trend:float}
+     * @return array{inBlock:float|null,total:float|null,nonPrime:float|null}
      */
     private function overallMetrics(array $span): array
     {
         if (! $span['hasData']) {
-            return ['inBlock' => 0.0, 'total' => 0.0, 'nonPrime' => 0.0, 'trend' => 0.0];
+            return ['inBlock' => null, 'total' => null, 'nonPrime' => null];
         }
 
         $row = DB::selectOne(
@@ -199,31 +160,11 @@ class BlockUtilizationService
             []
         );
 
-        $now = $this->overallUtilByWindow($span['split'], $span['max']);
-        $prev = $this->overallUtilByWindow($span['min'], $span['split']);
-        $trend = ($now > 0.0 && $prev > 0.0) ? round($now - $prev, 1) : 0.0;
-
         return [
-            'inBlock' => (float) ($row->in_block ?? 0),
-            'total' => (float) ($row->total ?? 0),
-            'nonPrime' => (float) ($row->non_prime ?? 0),
-            'trend' => $trend,
+            'inBlock' => (float) $row->in_block,
+            'total' => (float) $row->total,
+            'nonPrime' => (float) $row->non_prime,
         ];
-    }
-
-    private function overallUtilByWindow(?string $from, ?string $to): float
-    {
-        if ($from === null || $to === null) {
-            return 0.0;
-        }
-
-        $row = DB::table('prod.block_utilization')
-            ->where('is_deleted', false)
-            ->whereBetween('date', [$from, $to])
-            ->selectRaw('ROUND(AVG(utilization_percentage), 1) AS util')
-            ->first();
-
-        return (float) ($row->util ?? 0);
     }
 
     // -----------------------------------------------------------------------
@@ -231,12 +172,10 @@ class BlockUtilizationService
     // -----------------------------------------------------------------------
 
     /**
-     * @param  list<array<string,mixed>>  $byService
-     * @param  array{inBlock:float,total:float,nonPrime:float,trend:float}  $overall
      * @param  array{min:?string,max:?string,split:?string,hasData:bool}  $span
      * @return array<string,array<string,mixed>>
      */
-    private function sites(array $byService, array $overall, array $span): array
+    private function sites(array $span): array
     {
         if (! $span['hasData']) {
             return [];
@@ -288,7 +227,6 @@ class BlockUtilizationService
                     'inBlockUtilization' => $this->pct((float) $r->in_block),
                     'totalBlockUtilization' => $this->pct((float) $r->total),
                     'nonPrimePercentage' => $this->pct((float) $r->non_prime),
-                    'utilizationTrend' => $this->signedPct($overall['trend']),
                 ],
                 'services' => $servicesGrouped[$name] ?? [],
             ];
@@ -303,12 +241,11 @@ class BlockUtilizationService
 
     /**
      * @param  list<array<string,mixed>>  $byService
-     * @param  array{min:?string,max:?string,split:?string,hasData:bool}  $span
      * @return list<array<string,mixed>>
      */
-    private function serviceData(array $byService, array $span): array
+    private function serviceData(array $byService): array
     {
-        $siteNames = $this->locationNames();
+        $siteNames = $this->locationNamesByService();
 
         $out = [];
         foreach ($byService as $s) {
@@ -319,7 +256,7 @@ class BlockUtilizationService
                     'totalBlockUtilization' => $s['total'],
                     'nonPrimePercentage' => $s['nonPrime'],
                 ],
-                'sites' => $siteNames,
+                'sites' => $siteNames[$s['service']] ?? [],
             ];
         }
 
@@ -439,26 +376,29 @@ class BlockUtilizationService
     /**
      * @param  list<array<string,mixed>>  $byService
      * @param  array{min:?string,max:?string,split:?string,hasData:bool}  $span
-     * @return array<string,array{nonPrime:float,prime:float,trend:string,status:string}>
+     * @return array<string,array{nonPrime:float,prime:float,trend:string|null,status:string|null}>
      */
     private function serviceNonPrime(array $byService, array $span): array
     {
         // Recent-vs-earlier non-prime per service for the trend direction.
-        $recent = $this->serviceNonPrimeByWindow($span['split'] ?? null, $span['max'] ?? null);
-        $earlier = $this->serviceNonPrimeByWindow($span['min'] ?? null, $span['split'] ?? null);
+        $recent = $this->serviceNonPrimeByHalf($span['split'], true);
+        $earlier = $this->serviceNonPrimeByHalf($span['split'], false);
 
         $out = [];
         foreach ($byService as $s) {
             $name = $s['service'];
-            $now = $recent[$name] ?? $s['nonPrime'];
-            $prev = $earlier[$name] ?? round($now * 1.02, 1);
-            $delta = round($now - $prev, 1);
+            $delta = isset($recent[$name], $earlier[$name]) ? round($recent[$name] - $earlier[$name], 1) : null;
             $out[$name] = [
                 'nonPrime' => $s['nonPrime'],
                 'prime' => round(100.0 - $s['nonPrime'], 1),
                 // Lower non-prime is better: a drop ("-") is Improving.
-                'trend' => $this->signedPct($delta),
-                'status' => $delta <= 0 ? 'Improving' : 'Declining',
+                'trend' => $this->signedPoints($delta),
+                'status' => match (true) {
+                    $delta === null => null,
+                    $delta < 0 => 'Improving',
+                    $delta > 0 => 'Declining',
+                    default => 'Unchanged',
+                },
             ];
         }
 
@@ -466,9 +406,9 @@ class BlockUtilizationService
     }
 
     /** @return array<string,float> */
-    private function serviceNonPrimeByWindow(?string $from, ?string $to): array
+    private function serviceNonPrimeByHalf(?string $split, bool $later): array
     {
-        if ($from === null || $to === null) {
+        if ($split === null) {
             return [];
         }
 
@@ -477,10 +417,9 @@ class BlockUtilizationService
              FROM prod.block_utilization bu
              JOIN prod.services s ON s.service_id = bu.service_id
              WHERE bu.is_deleted = false
-               AND bu.date >= ?
-               AND bu.date <= ?
+               AND (bu.date > ?) = ?
              GROUP BY s.name',
-            [$from, $to]
+            [$split, $later]
         );
 
         $map = [];
@@ -492,10 +431,10 @@ class BlockUtilizationService
     }
 
     // -----------------------------------------------------------------------
-    // blockData — one block group per service (aggregated), released derived
+    // blockData — one block group per service and location
     // -----------------------------------------------------------------------
 
-    /** @return list<array{name:string,specialty:string,location:string,utilization:float,released:bool,sites:list<string>}> */
+    /** @return list<array{name:string,specialty:string,location:string,utilization:float,below70:bool,sites:list<string>}> */
     private function blockData(): array
     {
         $rows = DB::select(
@@ -520,9 +459,7 @@ class BlockUtilizationService
                 'specialty' => (string) $r->specialty,
                 'location' => $location,
                 'utilization' => $util,
-                // No release column exists; under-utilized blocks (< 70%) are
-                // deterministically treated as released (relinquished) time.
-                'released' => $util < 70.0,
+                'below70' => $util < 70.0,
                 'sites' => [$location],
             ];
         }
@@ -535,10 +472,10 @@ class BlockUtilizationService
     // -----------------------------------------------------------------------
 
     /**
-     * @param  list<array<string,mixed>>  $byService
+     * @param  array{min:?string,max:?string,split:?string,hasData:bool}  $span
      * @return list<array<string,mixed>>
      */
-    private function locationData(array $byService): array
+    private function locationData(array $span): array
     {
         $rows = DB::select(
             'SELECT l.name AS location,
@@ -585,7 +522,7 @@ class BlockUtilizationService
                 'utilization' => (float) $r->in_block,
                 'totalBlockUtilization' => (float) $r->total,
                 'nonPrimePercentage' => (float) $r->non_prime,
-                'utilizationTrend' => $this->signedPct($this->overallTrendForLocation($name)),
+                'utilizationTrend' => $this->signedPoints($this->locationTrend($name, $span['split'])),
                 'specialties' => array_values(array_unique($specialtiesGrouped[$name] ?? [])),
                 'services' => $servicesGrouped[$name] ?? [],
             ];
@@ -594,37 +531,26 @@ class BlockUtilizationService
         return $out;
     }
 
-    private function overallTrendForLocation(string $location): float
+    /** Change in average utilization, later half minus earlier half; null unless both were recorded. */
+    private function locationTrend(string $location, ?string $split): ?float
     {
-        $span = $this->dateSpan();
-        if (! $span['hasData']) {
-            return 0.0;
-        }
-
-        $now = $this->locationUtilByWindow($location, $span['split'], $span['max']);
-        $prev = $this->locationUtilByWindow($location, $span['min'], $span['split']);
-
-        return ($now > 0.0 && $prev > 0.0) ? round($now - $prev, 1) : 0.0;
-    }
-
-    private function locationUtilByWindow(string $location, ?string $from, ?string $to): float
-    {
-        if ($from === null || $to === null) {
-            return 0.0;
+        if ($split === null) {
+            return null;
         }
 
         $row = DB::selectOne(
-            'SELECT ROUND(AVG(bu.utilization_percentage), 1) AS util
+            'SELECT AVG(bu.utilization_percentage) FILTER (WHERE bu.date > ?) AS later,
+                    AVG(bu.utilization_percentage) FILTER (WHERE bu.date <= ?) AS earlier
              FROM prod.block_utilization bu
              JOIN prod.locations l ON l.location_id = bu.location_id
              WHERE bu.is_deleted = false
-               AND l.name = ?
-               AND bu.date >= ?
-               AND bu.date <= ?',
-            [$location, $from, $to]
+               AND l.name = ?',
+            [$split, $split, $location]
         );
 
-        return (float) ($row->util ?? 0);
+        return $row->later === null || $row->earlier === null
+            ? null
+            : round((float) $row->later - (float) $row->earlier, 1);
     }
 
     // -----------------------------------------------------------------------
@@ -633,7 +559,7 @@ class BlockUtilizationService
 
     /**
      * @param  array{min:?string,max:?string,split:?string,hasData:bool}  $span
-     * @return array{weekendCases:int,afterHoursCases:int,trend:list<array{x:string,y:float}>}
+     * @return array{weekendCases:int|null,afterHoursCases:int|null,trend:list<array{x:string,y:float}>}
      */
     private function nonPrimeData(array $span): array
     {
@@ -646,8 +572,9 @@ class BlockUtilizationService
         );
 
         return [
-            'weekendCases' => (int) ($row->weekend ?? 0),
-            'afterHoursCases' => (int) ($row->after_hours ?? 0),
+            // SUM is null when no case exists at all, which is not "zero weekend cases".
+            'weekendCases' => $row->weekend !== null ? (int) $row->weekend : null,
+            'afterHoursCases' => $row->after_hours !== null ? (int) $row->after_hours : null,
             'trend' => $this->nonPrimeTrendData($span),
         ];
     }
@@ -656,16 +583,24 @@ class BlockUtilizationService
     // Helpers
     // -----------------------------------------------------------------------
 
-    /** @return list<string> */
-    private function locationNames(): array
+    /** @return array<string,list<string>> locations where each service has block rows */
+    private function locationNamesByService(): array
     {
-        $rows = DB::table('prod.locations')
-            ->where('is_deleted', false)
-            ->orderBy('name')
-            ->pluck('name')
-            ->all();
+        $rows = DB::select(
+            'SELECT DISTINCT s.name AS service, l.name AS location
+             FROM prod.block_utilization bu
+             JOIN prod.services s ON s.service_id = bu.service_id
+             JOIN prod.locations l ON l.location_id = bu.location_id
+             WHERE bu.is_deleted = false
+             ORDER BY s.name, l.name'
+        );
 
-        return array_map(static fn ($n): string => (string) $n, $rows);
+        $names = [];
+        foreach ($rows as $r) {
+            $names[(string) $r->service][] = (string) $r->location;
+        }
+
+        return $names;
     }
 
     /** Format a numeric percent as a "67.8%" string. */
@@ -674,11 +609,13 @@ class BlockUtilizationService
         return number_format($value, 1).'%';
     }
 
-    /** Format a signed delta as "+3.2%" / "-1.5%". */
-    private function signedPct(float $value): string
+    /** Format a change between two percentages as "+3.2 pts". */
+    private function signedPoints(?float $value): ?string
     {
-        $sign = $value >= 0 ? '+' : '';
+        if ($value === null) {
+            return null;
+        }
 
-        return $sign.number_format($value, 1).'%';
+        return ($value > 0 ? '+' : '').number_format($value, 1).' pts';
     }
 }

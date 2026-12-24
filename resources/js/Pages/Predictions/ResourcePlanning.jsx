@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Head, usePage } from '@inertiajs/react';
 import {
     ComposedChart,
@@ -11,12 +11,10 @@ import {
     CartesianGrid,
     Tooltip,
     Legend,
-    ReferenceLine,
     ResponsiveContainer,
 } from 'recharts';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
-import DateRangeSelector from '@/Components/Common/DateRangeSelector';
 import LineChart from '@/Components/Dashboard/Charts/LineChart';
 import { Section, MetricGrid, Panel, EmptyState, metric } from '@/Components/system';
 import { useDarkMode, HEALTHCARE_COLORS } from '@/hooks/useDarkMode';
@@ -28,15 +26,13 @@ import { useDarkMode, HEALTHCARE_COLORS } from '@/hooks/useDarkMode';
 
 const ResourcePlanning = () => {
     const { resourcePlan } = usePage().props;
-    const [selectedResource, setSelectedResource] = useState('all');
     const [isDarkMode] = useDarkMode();
 
-    const plan = resourcePlan ?? { metrics: {}, series: [], requirements: [], byMonth: [], available: {}, hasData: false };
+    const plan = resourcePlan ?? { metrics: {}, series: [], requirements: [], byMonth: [], hasData: false };
     const metrics = plan.metrics ?? {};
     const series = plan.series ?? [];
     const requirements = plan.requirements ?? [];
     const byMonth = plan.byMonth ?? [];
-    const available = plan.available ?? {};
     const hasData = Boolean(plan.hasData);
 
     const theme = HEALTHCARE_COLORS[isDarkMode ? 'dark' : 'light'];
@@ -71,91 +67,72 @@ const ResourcePlanning = () => {
         return pts.length >= 2 ? pts : null;
     }, [byMonth]);
 
-    const staffDelta = (reqStaff.value ?? 0) - (reqStaff.previousValue ?? 0);
-    const roomsDelta = (reqRooms.value ?? 0) - (reqRooms.previousValue ?? 0);
-    const utilDelta = Math.round(((projUtil.value ?? 0) - (projUtil.previousValue ?? 0)) * 10) / 10;
-    const hoursDelta = (reqHours.value ?? 0) - (reqHours.previousValue ?? 0);
-    const sign = (v) => `${v > 0 ? '+' : ''}${v}`;
-    const utilValue = Number(projUtil.value ?? 0);
-    const formatOrHours = (value) => `${Number(value ?? 0).toLocaleString(undefined, { maximumFractionDigits: 1 })} OR-hr`;
+    const formatOrHours = (value) => `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 })} OR-hr`;
+    const change = (card, format = String) => {
+        const delta = Math.round((card.value - card.previousValue) * 10) / 10;
+        return `${delta > 0 ? '+' : ''}${format(delta)} vs. ${plan.comparedWith}`;
+    };
+
+    // A missing projection is unknown, so it gets no zero, target or status colour.
+    const tile = ({ key, label, definition }, card, known) => metric(card.value == null
+        ? { key, label, definition, value: 0, display: '—', status: 'neutral', caption: 'No case history recorded' }
+        : { key, label, definition, value: card.value, ...known() });
 
     const kpiMetrics = [
-        metric({
+        tile({
             key: 'required-staff',
-            label: 'Required Staff',
-            value: Number(reqStaff.value ?? 0),
-            status: (reqStaff.value ?? 0) > (available.staff ?? Infinity) ? 'warning' : 'info',
-            target: available.staff != null ? Number(available.staff) : null,
-            targetDisplay: available.staff != null ? `${available.staff} staffed` : null,
+            label: 'Required Staff (estimate)',
+            definition: `Projected required rooms times a planning ratio of ${plan.staffPerRoom} staff per room. How many staff are available is not recorded here.`,
+        }, reqStaff, () => ({
+            status: 'info',
             trajectory: staffTrajectory,
-            caption: `${sign(staffDelta)} vs current · ${available.staff ?? 0} staffed for the active suite`,
-            definition: 'Projected staff required to cover forecasted demand across the active suite.',
-        }),
-        metric({
+            caption: `${change(reqStaff)} · ${plan.staffPerRoom} staff per required room`,
+        })),
+        tile({
             key: 'required-rooms',
             label: 'Required Rooms',
-            value: Number(reqRooms.value ?? 0),
-            status: (reqRooms.value ?? 0) > (reqRooms.available ?? Infinity) ? 'warning' : 'info',
-            target: reqRooms.available != null ? Number(reqRooms.available) : null,
-            targetDisplay: reqRooms.available != null ? `${reqRooms.available} available` : null,
+            definition: 'Projected operating rooms needed for the forecast case volume, compared with the rooms that have recorded cases.',
+        }, reqRooms, () => ({
+            status: reqRooms.value > reqRooms.available ? 'warning' : 'info',
+            target: reqRooms.available,
+            targetDisplay: `${reqRooms.available} in use`,
             trajectory: roomsTrajectory,
-            caption: `${sign(roomsDelta)} vs current · ${reqRooms.available ?? 0} rooms available`,
-            definition: 'Projected operating rooms required to meet forecasted case volume.',
-        }),
-        metric({
+            caption: `${change(reqRooms)} · ${reqRooms.available} rooms with recorded cases`,
+        })),
+        tile({
             key: 'projected-utilization',
             label: 'Projected Room Utilization',
-            value: utilValue,
+            definition: 'Projected OR-hours over a 10-hour day, 21 days a month, in every room with recorded cases. Target 80%.',
+        }, projUtil, () => ({
             unit: '%',
-            status: utilValue >= 90 ? 'critical' : utilValue >= 75 ? 'success' : 'warning',
+            status: projUtil.value >= 90 ? 'critical' : projUtil.value >= 75 ? 'success' : 'warning',
             target: 80,
-            caption: `${utilDelta > 0 ? '+' : ''}${utilDelta}% vs current`,
-            definition: 'Projected operating-room utilization for the forecast horizon. Target 80%.',
-        }),
-        metric({
+            caption: change(projUtil, (v) => `${v} pts`),
+        })),
+        tile({
             key: 'required-or-hours',
             label: 'Required OR-Hours',
-            value: Number(reqHours.value ?? 0),
+            definition: 'Projected operating-room hours for the forecast case volume.',
+        }, reqHours, () => ({
             display: formatOrHours(reqHours.value),
             status: 'info',
             trajectory: orHoursTrajectory,
-            caption: `${hoursDelta > 0 ? '+' : ''}${formatOrHours(hoursDelta)} vs current`,
-            definition: 'Projected operating-room hours required to meet forecasted demand.',
-        }),
+            caption: change(reqHours, formatOrHours),
+        })),
     ];
-
-    const filterControls = (
-        <div className="flex items-center gap-3">
-            <div className="relative">
-                <select
-                    value={selectedResource}
-                    onChange={(e) => setSelectedResource(e.target.value)}
-                    aria-label="Filter by resource"
-                    className="appearance-none rounded-md border-healthcare-border bg-healthcare-surface py-1.5 pl-7 pr-3 text-xs transition-colors duration-300 hover:border-healthcare-info dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark dark:hover:border-healthcare-info-dark"
-                >
-                    <option value="all">All Resources</option>
-                    <option value="staff">Staff</option>
-                    <option value="equipment">Equipment</option>
-                    <option value="rooms">Rooms</option>
-                </select>
-            </div>
-            <DateRangeSelector />
-        </div>
-    );
 
     return (
         <DashboardLayout>
             <Head title="Resource Planning - ZephyrusOR" />
             <PageContentLayout
                 title="Resource Planning"
-                subtitle="Plan and optimize resource allocation based on predictions"
+                subtitle="Projected OR demand from recorded case history"
             >
                 <div className="flex flex-col gap-5">
                     <Section
                         title="Resource outlook"
                         icon="heroicons:users"
-                        summary="Projected staff, rooms, utilization & OR-hours vs current"
-                        actions={filterControls}
+                        summary="Next month's projection vs. the last recorded month"
                     >
                         <MetricGrid metrics={kpiMetrics} />
                     </Section>
@@ -217,7 +194,7 @@ const ResourcePlanning = () => {
                         <Section
                             title="Room capacity outlook"
                             icon="heroicons:building-office-2"
-                            summary="Projected required rooms vs available capacity"
+                            summary="Projected required rooms vs. rooms with recorded cases"
                         >
                             <Panel className="p-4">
                                 {hasData && requirements.length > 0 ? (
@@ -226,7 +203,7 @@ const ResourcePlanning = () => {
                                         height={350}
                                         criticalThreshold={0}
                                         warningThreshold={1}
-                                        ariaLabel="Projected required rooms versus available room capacity"
+                                        ariaLabel="Projected required rooms versus rooms with recorded cases"
                                     />
                                 ) : (
                                     <EmptyState message="No forecast data available yet" icon="heroicons:building-office-2" />
@@ -235,9 +212,9 @@ const ResourcePlanning = () => {
                         </Section>
 
                         <Section
-                            title="Projected staffing & sessions"
+                            title="Projected staff & rooms"
                             icon="heroicons:chart-bar-square"
-                            summary="Required staff and rooms by month vs staffed line"
+                            summary="Required rooms by month, and staff estimated from them"
                         >
                             <Panel className="p-4">
                                 {hasData && byMonth.length > 0 ? (
@@ -254,8 +231,7 @@ const ResourcePlanning = () => {
                                                     formatter={(value, name) => [`${value}`, name]}
                                                 />
                                                 <Legend wrapperStyle={{ fontSize: 12, color: axisColor }} />
-                                                <ReferenceLine y={available.staff ?? 0} stroke={HEALTHCARE_COLORS.warning} strokeDasharray="4 4" label={{ value: 'Staffed', position: 'right', fill: HEALTHCARE_COLORS.warning, fontSize: 11 }} />
-                                                <Bar dataKey="staff" name="Required staff" fill={HEALTHCARE_COLORS.info} radius={[4, 4, 0, 0]} maxBarSize={36} />
+                                                <Bar dataKey="staff" name="Required staff (estimate)" fill={HEALTHCARE_COLORS.info} radius={[4, 4, 0, 0]} maxBarSize={36} />
                                                 <Bar dataKey="rooms" name="Required rooms" fill={HEALTHCARE_COLORS.success} radius={[4, 4, 0, 0]} maxBarSize={36} />
                                             </RechartsBarChart>
                                         </ResponsiveContainer>

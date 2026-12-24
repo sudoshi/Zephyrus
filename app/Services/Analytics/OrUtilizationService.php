@@ -6,25 +6,22 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Builds the OR Utilization analytics payload from the live `prod` schema,
- * matching the exact shape of the `hardCodedData` object embedded in
- * resources/js/Hooks/useORUtilizationData.js (consumed by ORUtilizationDashboard
- * and its Overview / Trends / Room / Specialty / Opportunity views).
+ * Builds the OR Utilization analytics payload from the live `prod` schema for
+ * ORUtilizationDashboard and its Overview / Trends / Room / Specialty /
+ * Opportunity views. Percentages are 0-100. A figure nobody recorded is null.
  *
- * Public payload shape (keys + nesting must stay identical to the mock):
+ * Payload shape:
  *   locations:       map<locationKey, {id,hospitalId,hospitalName,name,fullName,
  *                        utilization,primeTimeUtilization,nonPrimeTimeUtilization,
  *                        totalCases,averageCaseDuration,averageTurnoverTime,
- *                        casesPerDay, rooms:[{id,name,room,utilization,
+ *                        casesPerDay, rooms:[{id,name,room,cases,utilization,
  *                        primeTimeUtilization,nonPrimeTimeUtilization}]}>
- *   specialties:     map<name, {utilization,primeTimeUtilization,
- *                        nonPrimeTimeUtilization,totalCases,averageCaseDuration,
+ *   specialties:     map<name, {primeTimeShare,totalCases,averageCaseDuration,
  *                        averageTurnoverTime}>
  *   providers:       map<slug, {id,name,group,title,specialty}>
  *   trends:          map<locationKey, {utilization:[{month,value}]}>
  *   locationMetrics: map<locationKey, {opportunity:{utilizationGap,
- *                        potentialAdditionalCases,potentialRevenue,
- *                        targetUtilization}, efficiency:{efficiencyRatio,
+ *                        potentialAdditionalCases,targetUtilization}, efficiency:{efficiencyRatio,
  *                        casesPerDay,turnoverTime,caseDuration}}>
  *
  * Sources: prod.or_cases, prod.or_logs, prod.case_metrics, prod.rooms,
@@ -32,14 +29,10 @@ use Illuminate\Support\Facades\DB;
  *
  * Utilization metric: canonical OR prime-time utilization — utilized prime-time
  * minutes per room-day over a 12h (720-min) staffed prime-time day, capped at
- * 100% and averaged across room-days. This reproduces the mock's 70-85% band
- * (suite ≈ 75%, monthly trend ≈ 72-78%) without changing the public shape.
+ * 100% and averaged across room-days. primeTimeUtilization and
+ * nonPrimeTimeUtilization divide the same minutes by a 10h and a 15h day.
  *
  * Design notes:
- *  - Deterministic and safe on empty tables (returns plausible zeros / the
- *    static fallback magnitudes, never throws).
- *  - Numeric magnitudes mirror the mock's stored units exactly so every
- *    downstream view (including its existing *100 quirks) renders identically.
  *  - All queries respect soft deletes (is_deleted = false).
  */
 class OrUtilizationService
@@ -56,9 +49,6 @@ class OrUtilizationService
     /** Utilization target used by the opportunity model (%). */
     private const TARGET_UTILIZATION = 80.0;
 
-    /** Estimated revenue per incremental case (USD) for opportunity sizing. */
-    private const REVENUE_PER_CASE = 5000;
-
     public function __construct(private readonly SuiteMetricCalculator $suiteMetrics) {}
 
     /** @return array<string,mixed> */
@@ -67,8 +57,7 @@ class OrUtilizationService
         $loc = $this->primaryLocation();
 
         if ($loc === null) {
-            // No live data: return an empty-but-valid payload. The frontend hook
-            // falls back to its own hardCodedData when locations is empty.
+            // No live data: the dashboard shows its no-data state for empty locations.
             return [
                 'locations' => (object) [],
                 'specialties' => (object) [],
@@ -82,7 +71,7 @@ class OrUtilizationService
 
         $rooms = $this->rooms((int) $loc->location_id);
         $locAgg = $this->locationAggregates((int) $loc->location_id);
-        $opportunity = $this->opportunity($locAgg);
+        $opportunity = $this->opportunity($locAgg, (int) $loc->location_id);
         $efficiency = $this->efficiency($locAgg);
 
         $locationEntry = [
@@ -138,10 +127,10 @@ class OrUtilizationService
     // -----------------------------------------------------------------------
 
     /**
-     * @return array{utilization:float,primeTimeUtilization:float,
-     *               nonPrimeTimeUtilization:float,totalCases:int,
-     *               averageCaseDuration:int,averageTurnoverTime:int,
-     *               casesPerDay:float}
+     * @return array{utilization:float|null,primeTimeUtilization:float|null,
+     *               nonPrimeTimeUtilization:float|null,totalCases:int,
+     *               averageCaseDuration:int|null,averageTurnoverTime:int|null,
+     *               casesPerDay:float|null}
      */
     private function locationAggregates(int $locationId): array
     {
@@ -154,9 +143,6 @@ class OrUtilizationService
             ->where('location_id', $locationId)
             ->count();
 
-        $duration = $this->avgCaseDuration($locationId);
-        $turnover = $this->avgTurnover($locationId);
-
         $roomDays = (int) DB::table('prod.or_cases')
             ->where('is_deleted', false)
             ->where('location_id', $locationId)
@@ -165,33 +151,33 @@ class OrUtilizationService
             ->get()
             ->count();
 
-        $casesPerDay = $roomDays > 0 ? round($totalCases / $roomDays, 1) : 0.0;
-
         return [
-            'utilization' => $util > 0 ? $util : 75.0,
-            'primeTimeUtilization' => $prime > 0 ? $prime : 81.0,
-            'nonPrimeTimeUtilization' => $nonPrime > 0 ? $nonPrime : 48.0,
+            'utilization' => $util,
+            'primeTimeUtilization' => $prime,
+            'nonPrimeTimeUtilization' => $nonPrime,
             'totalCases' => $totalCases,
-            'averageCaseDuration' => $duration > 0 ? $duration : 132,
-            'averageTurnoverTime' => $turnover > 0 ? $turnover : 31,
-            'casesPerDay' => $casesPerDay > 0 ? $casesPerDay : 5.0,
+            'averageCaseDuration' => $this->avgCaseDuration($locationId),
+            'averageTurnoverTime' => $this->avgTurnover($locationId),
+            'casesPerDay' => $roomDays > 0 ? round($totalCases / $roomDays, 1) : null,
         ];
     }
 
     /**
      * Canonical prime-time utilization (%): per (room, surgery_date) sum the
      * prime-time minutes, divide by the staffed-minute denominator, cap at 100,
-     * and average across room-days. Higher denominator => lower utilization.
+     * and average across room-days with recorded minutes. Higher denominator =>
+     * lower utilization.
      */
-    private function primeUtilization(int $locationId, int $denominatorMin): float
+    private function primeUtilization(int $locationId, int $denominatorMin): ?float
     {
         $roomDays = DB::select(
             'SELECT oc.room_id, oc.surgery_date,
-                    SUM(COALESCE(cm.prime_time_minutes, 0)) AS occupied_minutes
+                    SUM(cm.prime_time_minutes) AS occupied_minutes
              FROM prod.or_cases oc
              JOIN prod.case_metrics cm ON cm.case_id = oc.case_id
              WHERE oc.is_deleted = false
                AND cm.is_deleted = false
+               AND cm.prime_time_minutes IS NOT NULL
                AND oc.location_id = ?
              GROUP BY oc.room_id, oc.surgery_date',
             [$locationId]
@@ -202,10 +188,10 @@ class OrUtilizationService
             100,
         ))->filter(fn (int|float|null $value): bool => $value !== null);
 
-        return $values->isEmpty() ? 0.0 : round((float) $values->avg(), 1);
+        return $values->isEmpty() ? null : round((float) $values->avg(), 1);
     }
 
-    private function avgCaseDuration(int $locationId): int
+    private function avgCaseDuration(int $locationId): ?int
     {
         $row = DB::selectOne(
             'SELECT AVG(EXTRACT(EPOCH FROM (l.procedure_end_time - l.procedure_start_time)) / 60.0) AS dur
@@ -219,10 +205,10 @@ class OrUtilizationService
             [$locationId]
         );
 
-        return (int) round((float) ($row->dur ?? 0));
+        return $row->dur !== null ? (int) round((float) $row->dur) : null;
     }
 
-    private function avgTurnover(int $locationId): int
+    private function avgTurnover(int $locationId): ?int
     {
         $row = DB::selectOne(
             'SELECT AVG(cm.turnover_time) AS avg_to
@@ -235,7 +221,7 @@ class OrUtilizationService
             [$locationId]
         );
 
-        return (int) round((float) ($row->avg_to ?? 0));
+        return $row->avg_to !== null ? (int) round((float) $row->avg_to) : null;
     }
 
     // -----------------------------------------------------------------------
@@ -243,15 +229,15 @@ class OrUtilizationService
     // -----------------------------------------------------------------------
 
     /**
-     * @return list<array{id:string,name:string,room:string,utilization:float,
-     *                    primeTimeUtilization:float,nonPrimeTimeUtilization:float}>
+     * @return list<array{id:string,name:string,room:string,cases:int,utilization:float|null,
+     *                    primeTimeUtilization:float|null,nonPrimeTimeUtilization:float|null}>
      */
     private function rooms(int $locationId): array
     {
         // Distinct room names that actually bear cases (the seed duplicates room
-        // rows; collapse on name and keep the lowest room_id per name).
+        // rows, so collapse on name).
         $rows = DB::select(
-            'SELECT MIN(r.room_id) AS room_id, r.name AS name
+            'SELECT r.name AS name, COUNT(*) AS cases
              FROM prod.or_cases oc
              JOIN prod.rooms r ON r.room_id = oc.room_id
              WHERE oc.is_deleted = false
@@ -265,17 +251,14 @@ class OrUtilizationService
         $rooms = [];
         foreach ($rows as $r) {
             $name = (string) $r->name;
-            $util = $this->roomUtilization($locationId, $name, self::STAFFED_PRIME_MIN);
-            $prime = $this->roomUtilization($locationId, $name, self::STAFFED_CORE_MIN);
-            $nonPrime = $this->roomUtilization($locationId, $name, self::STAFFED_EXT_MIN);
-
             $rooms[] = [
                 'id' => $this->slug($name),
                 'name' => $name,
                 'room' => $name,
-                'utilization' => $util > 0 ? $util : 75.0,
-                'primeTimeUtilization' => $prime > 0 ? $prime : 81.0,
-                'nonPrimeTimeUtilization' => $nonPrime > 0 ? $nonPrime : 48.0,
+                'cases' => (int) $r->cases,
+                'utilization' => $this->roomUtilization($locationId, $name, self::STAFFED_PRIME_MIN),
+                'primeTimeUtilization' => $this->roomUtilization($locationId, $name, self::STAFFED_CORE_MIN),
+                'nonPrimeTimeUtilization' => $this->roomUtilization($locationId, $name, self::STAFFED_EXT_MIN),
             ];
         }
 
@@ -283,18 +266,19 @@ class OrUtilizationService
     }
 
     /** Prime-time utilization (%) for one room name at one location. */
-    private function roomUtilization(int $locationId, string $roomName, int $denominatorMin): float
+    private function roomUtilization(int $locationId, string $roomName, int $denominatorMin): ?float
     {
         $row = DB::selectOne(
             'SELECT AVG(LEAST(100.0, 100.0 * d.pt / ?::numeric)) AS util
              FROM (
                  SELECT oc.room_id, oc.surgery_date,
-                        SUM(COALESCE(cm.prime_time_minutes, 0)) AS pt
+                        SUM(cm.prime_time_minutes) AS pt
                  FROM prod.or_cases oc
                  JOIN prod.case_metrics cm ON cm.case_id = oc.case_id
                  JOIN prod.rooms r ON r.room_id = oc.room_id
                  WHERE oc.is_deleted = false
                    AND cm.is_deleted = false
+                   AND cm.prime_time_minutes IS NOT NULL
                    AND r.is_deleted = false
                    AND oc.location_id = ?
                    AND r.name = ?
@@ -303,7 +287,7 @@ class OrUtilizationService
             [$denominatorMin, $locationId, $roomName]
         );
 
-        return round((float) ($row->util ?? 0), 1);
+        return $row->util !== null ? round((float) $row->util, 1) : null;
     }
 
     // -----------------------------------------------------------------------
@@ -311,9 +295,11 @@ class OrUtilizationService
     // -----------------------------------------------------------------------
 
     /**
-     * @return array<string,array{utilization:float,primeTimeUtilization:float,
-     *               nonPrimeTimeUtilization:float,totalCases:int,
-     *               averageCaseDuration:int,averageTurnoverTime:int}>
+     * primeTimeShare = prime-time minutes as a share of the service's prime,
+     * non-prime and turnover minutes. It is not utilization of allocated time.
+     *
+     * @return array<string,array{primeTimeShare:float|null,totalCases:int,
+     *               averageCaseDuration:int|null,averageTurnoverTime:int|null}>
      */
     private function specialties(int $locationId): array
     {
@@ -343,14 +329,11 @@ class OrUtilizationService
 
         $specialties = [];
         foreach ($rows as $r) {
-            $util = round((float) ($r->prime_share ?? 0), 1);
             $specialties[$this->specialtyLabel((string) $r->service)] = [
-                'utilization' => $util > 0 ? $util : 75.0,
-                'primeTimeUtilization' => $util > 0 ? round($util + 5.7, 1) : 81.0,
-                'nonPrimeTimeUtilization' => $util > 0 ? round($util * 0.65, 1) : 48.0,
+                'primeTimeShare' => $r->prime_share !== null ? round((float) $r->prime_share, 1) : null,
                 'totalCases' => (int) $r->cases,
-                'averageCaseDuration' => (int) round((float) ($r->dur ?? 0)),
-                'averageTurnoverTime' => (int) round((float) ($r->turnover ?? 0)),
+                'averageCaseDuration' => $r->dur !== null ? (int) $r->dur : null,
+                'averageTurnoverTime' => $r->turnover !== null ? (int) $r->turnover : null,
             ];
         }
 
@@ -410,11 +393,12 @@ class OrUtilizationService
                     AVG(LEAST(100.0, 100.0 * d.pt / ?::numeric)) AS util
              FROM (
                  SELECT oc.room_id, oc.surgery_date,
-                        SUM(COALESCE(cm.prime_time_minutes, 0)) AS pt
+                        SUM(cm.prime_time_minutes) AS pt
                  FROM prod.or_cases oc
                  JOIN prod.case_metrics cm ON cm.case_id = oc.case_id
                  WHERE oc.is_deleted = false
                    AND cm.is_deleted = false
+                   AND cm.prime_time_minutes IS NOT NULL
                    AND oc.location_id = ?
                  GROUP BY oc.room_id, oc.surgery_date
              ) d
@@ -427,7 +411,7 @@ class OrUtilizationService
         foreach ($rows as $r) {
             $trend[] = [
                 'month' => Carbon::createFromFormat('Y-m', (string) $r->ym)->format('M Y'),
-                'value' => round((float) ($r->util ?? 0), 1),
+                'value' => round((float) $r->util, 1),
             ];
         }
 
@@ -439,48 +423,47 @@ class OrUtilizationService
     // -----------------------------------------------------------------------
 
     /**
-     * @param  array{utilization:float,totalCases:int,casesPerDay:float,...}  $agg
-     * @return array{utilizationGap:float,potentialAdditionalCases:int,
-     *               potentialRevenue:int,targetUtilization:float}
+     * An estimate: the cases a month that would close the gap to the target at
+     * the recorded monthly volume. Null without a recorded utilization to scale.
+     *
+     * @param  array{utilization:float|null,totalCases:int,...}  $agg
+     * @return array{utilizationGap:float|null,potentialAdditionalCases:int|null,targetUtilization:float}
      */
-    private function opportunity(array $agg): array
+    private function opportunity(array $agg, int $locationId): array
     {
-        $current = (float) $agg['utilization'];
-        $gap = max(0.0, round(self::TARGET_UTILIZATION - $current, 1));
+        $current = $agg['utilization'];
+        $gap = $current !== null ? max(0.0, round(self::TARGET_UTILIZATION - $current, 1)) : null;
 
-        // Additional monthly cases that closing the gap would unlock, scaled off
-        // current monthly throughput (total cases / ~6mo span -> per month).
-        $monthlyCases = max(1, (int) round($agg['totalCases'] / 6));
-        $additional = $current > 0
-            ? (int) round($monthlyCases * ($gap / max(1.0, $current)))
-            : 0;
+        $months = (int) DB::table('prod.or_cases')
+            ->where('is_deleted', false)
+            ->where('location_id', $locationId)
+            ->selectRaw("COUNT(DISTINCT date_trunc('month', surgery_date)) AS months")
+            ->value('months');
 
         return [
             'utilizationGap' => $gap,
-            'potentialAdditionalCases' => $additional,
-            'potentialRevenue' => $additional * self::REVENUE_PER_CASE * 12,
+            'potentialAdditionalCases' => $gap !== null && $current > 0 && $months > 0
+                ? (int) round($agg['totalCases'] / $months * $gap / $current)
+                : null,
             'targetUtilization' => self::TARGET_UTILIZATION,
         ];
     }
 
     /**
-     * @param  array{averageCaseDuration:int,averageTurnoverTime:int,
-     *               casesPerDay:float}  $agg
-     * @return array{efficiencyRatio:float,casesPerDay:float,turnoverTime:int,
-     *               caseDuration:int}
+     * @param  array{averageCaseDuration:int|null,averageTurnoverTime:int|null,casesPerDay:float|null,...}  $agg
+     * @return array{efficiencyRatio:float|null,casesPerDay:float|null,turnoverTime:int|null,caseDuration:int|null}
      */
     private function efficiency(array $agg): array
     {
-        $caseTime = (float) $agg['averageCaseDuration'];
-        $turnover = (float) $agg['averageTurnoverTime'];
-        $denom = $caseTime + $turnover;
-        $ratio = $denom > 0 ? round(100.0 * $caseTime / $denom, 1) : 0.0;
+        $caseTime = $agg['averageCaseDuration'];
+        $turnover = $agg['averageTurnoverTime'];
+        $known = $caseTime !== null && $turnover !== null && $caseTime + $turnover > 0;
 
         return [
-            'efficiencyRatio' => $ratio > 0 ? $ratio : 80.0,
-            'casesPerDay' => (float) $agg['casesPerDay'],
-            'turnoverTime' => (int) $agg['averageTurnoverTime'],
-            'caseDuration' => (int) $agg['averageCaseDuration'],
+            'efficiencyRatio' => $known ? round(100.0 * $caseTime / ($caseTime + $turnover), 1) : null,
+            'casesPerDay' => $agg['casesPerDay'],
+            'turnoverTime' => $turnover,
+            'caseDuration' => $caseTime,
         ];
     }
 

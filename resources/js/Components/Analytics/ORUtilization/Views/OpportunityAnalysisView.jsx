@@ -5,7 +5,7 @@ import Panel from '@/Components/ui/Panel';
 // Financial Impact panels were 100% mock-bundle content and are gone. This
 // view now shows only the live opportunity metrics derived from the
 // OrUtilizationService payload (current vs target utilization, potential
-// additional cases) — with honest placeholders when nothing is derivable.
+// additional cases). The payload's percentages are already 0-100.
 const OpportunityAnalysisView = ({ data, derivedMetrics }) => {
   // Get location data
   const getSelectedLocationData = () => {
@@ -29,20 +29,17 @@ const OpportunityAnalysisView = ({ data, derivedMetrics }) => {
         utilizationGap: derivedMetrics.opportunity.utilizationGap,
         potentialAdditionalCases: derivedMetrics.opportunity.potentialAdditionalCases,
         targetUtilization: derivedMetrics.opportunity.targetUtilization,
-        currentUtilization: locationData?.utilization || 0,
+        currentUtilization: locationData?.utilization,
       }
     : null;
 
-  const pct = (value) =>
-    value !== undefined && value !== null && !Number.isNaN(value)
-      ? `${Math.round(value * 100)}%`
-      : '—';
+  const pct = (value) => (value == null ? 'Not recorded' : `${value}%`);
 
   return (
     <div>
       <Panel title={`Opportunity Analysis: ${getSelectedLocationName()}`} className="mb-6">
         <p className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mb-4">
-          Identify opportunities to improve OR utilization and efficiency, with actionable recommendations.
+          Recorded utilization against the target. Potential cases are an estimate: recorded monthly cases scaled by the gap to the target.
         </p>
 
         <Panel isSubpanel={true} dropLightIntensity="strong" title="Utilization Improvement Opportunities">
@@ -53,7 +50,7 @@ const OpportunityAnalysisView = ({ data, derivedMetrics }) => {
                   Current Utilization
                 </h3>
                 <div className="flex items-center justify-center h-24">
-                  <span className="text-4xl font-semibold text-healthcare-primary dark:text-healthcare-primary-dark tabular-nums">
+                  <span className="text-2xl font-semibold text-healthcare-primary dark:text-healthcare-primary-dark tabular-nums">
                     {pct(opportunityMetrics?.currentUtilization ?? locationData?.utilization)}
                   </span>
                 </div>
@@ -64,7 +61,7 @@ const OpportunityAnalysisView = ({ data, derivedMetrics }) => {
                   Target Utilization
                 </h3>
                 <div className="flex items-center justify-center h-24">
-                  <span className="text-4xl font-semibold text-healthcare-success dark:text-healthcare-success-dark tabular-nums">
+                  <span className="text-2xl font-semibold text-healthcare-success dark:text-healthcare-success-dark tabular-nums">
                     {pct(opportunityMetrics?.targetUtilization)}
                   </span>
                 </div>
@@ -72,11 +69,11 @@ const OpportunityAnalysisView = ({ data, derivedMetrics }) => {
 
               <div className="bg-healthcare-surface dark:bg-healthcare-surface-dark rounded-lg shadow-sm p-4">
                 <h3 className="text-lg font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark mb-2">
-                  Potential Additional Cases
+                  Potential Additional Cases per Month (estimate)
                 </h3>
                 <div className="flex items-center justify-center h-24">
-                  <span className="text-4xl font-semibold text-healthcare-secondary dark:text-healthcare-secondary-dark tabular-nums">
-                    {opportunityMetrics?.potentialAdditionalCases ?? '—'}
+                  <span className="text-2xl font-semibold text-healthcare-secondary dark:text-healthcare-secondary-dark tabular-nums">
+                    {opportunityMetrics?.potentialAdditionalCases ?? 'Not recorded'}
                   </span>
                 </div>
               </div>

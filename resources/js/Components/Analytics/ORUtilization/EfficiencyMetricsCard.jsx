@@ -15,14 +15,14 @@ const EfficiencyMetricsCard = ({
   className = ''
 }) => {
   // Format values for display
-  const formattedEfficiencyRatio = efficiencyRatio ? `${efficiencyRatio.toFixed(1)}%` : 'N/A';
-  const formattedCasesPerDay = casesPerDay ? casesPerDay.toFixed(1) : 'N/A';
-  const formattedTurnoverTime = formatDurationMinutes(turnoverTime, 'N/A');
-  const formattedCaseDuration = formatDurationMinutes(caseDuration, 'N/A');
+  const formattedEfficiencyRatio = efficiencyRatio == null ? 'Not recorded' : `${efficiencyRatio.toFixed(1)}%`;
+  const formattedCasesPerDay = casesPerDay == null ? 'Not recorded' : casesPerDay.toFixed(1);
+  const formattedTurnoverTime = formatDurationMinutes(turnoverTime, 'Not recorded');
+  const formattedCaseDuration = formatDurationMinutes(caseDuration, 'Not recorded');
   
   // Determine color based on efficiency ratio
   const getEfficiencyColor = (ratio) => {
-    if (!ratio) return 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark';
+    if (ratio == null) return 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark';
     if (ratio >= 85) return 'text-healthcare-success dark:text-healthcare-success-dark';
     if (ratio >= 75) return 'text-healthcare-info dark:text-healthcare-info-dark';
     if (ratio >= 65) return 'text-healthcare-warning dark:text-healthcare-warning-dark';
@@ -104,27 +104,6 @@ const EfficiencyMetricsCard = ({
             Time in OR
           </div>
         </div>
-      </div>
-      
-      {/* Efficiency Tips */}
-      <div className="mt-4 pt-4 border-t border-healthcare-border dark:border-healthcare-border-dark">
-        <h4 className="text-sm font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark mb-2">
-          Efficiency Insights
-        </h4>
-        <ul className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark space-y-1">
-          <li className="flex items-start">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark mt-1.5 mr-2"></span>
-            <span>Reducing turnover time by {formatDurationMinutes(5)} could increase efficiency ratio by approximately 2-3%.</span>
-          </li>
-          <li className="flex items-start">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark mt-1.5 mr-2"></span>
-            <span>Industry benchmark for efficiency ratio is 80-85% for similar facilities.</span>
-          </li>
-          <li className="flex items-start">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark mt-1.5 mr-2"></span>
-            <span>Consider parallel processing for room preparation to reduce turnover time.</span>
-          </li>
-        </ul>
       </div>
     </Card>
   );

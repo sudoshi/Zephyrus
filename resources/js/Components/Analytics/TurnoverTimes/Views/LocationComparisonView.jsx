@@ -30,30 +30,7 @@ const LocationComparisonView = ({ filters, data = null }) => {
         'Average Turnover': siteData.averageTurnoverTime
       };
     });
-  }, [selectedHospital]);
-  
-  // Format location efficiency data
-  const locationEfficiencyData = useMemo(() => {
-    // Get all locations
-    const locations = Object.keys(mockTurnoverTimes.sites);
-    
-    // Filter by hospital if selected
-    const filteredLocations = selectedHospital 
-      ? locations.filter(loc => loc.startsWith(selectedHospital.toUpperCase()))
-      : locations;
-    
-    // Create data for bar chart with efficiency score
-    // Efficiency score is a synthetic metric for this example
-    return filteredLocations.map(location => {
-      const siteData = mockTurnoverTimes.sites[location];
-      const efficiencyScore = 100 - (siteData.medianTurnoverTime / 60) * 100;
-      
-      return {
-        location,
-        'Efficiency Score': Math.min(Math.max(efficiencyScore, 0), 100).toFixed(1)
-      };
-    });
-  }, [selectedHospital]);
+  }, [mockTurnoverTimes, selectedHospital]);
   
   // Format location case volume data
   const locationVolumeData = useMemo(() => {
@@ -74,7 +51,7 @@ const LocationComparisonView = ({ filters, data = null }) => {
         'Total Turnovers': siteData.totalTurnovers
       };
     });
-  }, [selectedHospital]);
+  }, [mockTurnoverTimes, selectedHospital]);
   
   // Chart theme based on dark mode
   const theme = {
@@ -167,45 +144,6 @@ const LocationComparisonView = ({ filters, data = null }) => {
                 ]
               }
             ]}
-            theme={theme}
-          />
-        </div>
-      </Panel>
-      
-      {/* Efficiency Score Comparison */}
-      <Panel title="Location Comparison - Efficiency Score" isSubpanel dropLightIntensity="medium">
-        <div className="h-80">
-          <ResponsiveBar
-            data={locationEfficiencyData}
-            keys={['Efficiency Score']}
-            indexBy="location"
-            margin={{ top: 20, right: 20, bottom: 50, left: 60 }}
-            padding={0.3}
-            valueScale={{ type: 'linear' }}
-            indexScale={{ type: 'band', round: true }}
-            colors={{ scheme: 'category10' }}
-            borderColor={{ from: 'color', modifiers: [['darker', 1.6]] }}
-            axisTop={null}
-            axisRight={null}
-            axisBottom={{
-              tickSize: 5,
-              tickPadding: 5,
-              tickRotation: -45,
-              legend: 'Location',
-              legendPosition: 'middle',
-              legendOffset: 40
-            }}
-            axisLeft={{
-              tickSize: 5,
-              tickPadding: 5,
-              tickRotation: 0,
-              legend: 'Efficiency Score (%)',
-              legendPosition: 'middle',
-              legendOffset: -40
-            }}
-            labelSkipWidth={12}
-            labelSkipHeight={12}
-            labelTextColor={{ from: 'color', modifiers: [['darker', 1.6]] }}
             theme={theme}
           />
         </div>
