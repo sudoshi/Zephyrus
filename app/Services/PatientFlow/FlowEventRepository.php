@@ -122,6 +122,10 @@ class FlowEventRepository
             ->orderByDesc('flow_event_id');
 
         $this->applyFilters($query, $filters);
+        if (isset($filters['before'])) {
+            [$time, $id] = $filters['before'];
+            $query->whereRaw('(occurred_at, flow_event_id) < (?, ?)', [$time, $id]);
+        }
 
         $limit = min(max((int) ($filters['limit'] ?? 5000), 1), 20000);
 

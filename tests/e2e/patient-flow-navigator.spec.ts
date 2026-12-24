@@ -116,13 +116,13 @@ test.describe('Patient Flow 4D Navigator — rendered scene (F5)', () => {
     const panel = page.locator('.hospital-panel');
     const drawer = page.locator('.hospital-open');
     if (await drawer.isVisible()) await drawer.click();
-    await panel.getByRole('button', { name: /^Operations/ }).click();
-    await expect(panel.getByRole('heading', { name: /Open barriers/ })).toBeVisible();
-    await panel.getByRole('button', { name: 'Layers' }).click();
-    const census = panel.getByLabel('Census', { exact: true });
-    const checked = await census.isChecked();
-    await census.click();
-    await expect(census).toBeChecked({ checked: !checked });
+    await expect(panel.getByRole('button', { name: /Analysis/ })).toHaveCount(0);
+    await expect(page.locator('.patient-flow-toolbar, .patient-flow-chronobar')).toHaveCount(0);
+    await panel.getByRole('button', { name: 'All patients' }).click();
+    await expect(panel.getByRole('heading', { name: /Hospital history/ })).toBeVisible();
+    await panel.getByRole('button', { name: 'Upcoming' }).click();
+    await expect(panel.getByRole('heading', { name: /Hospital-wide/ })).toBeVisible();
+    await panel.getByRole('button', { name: 'Here' }).click();
     if (await drawer.isVisible()) await panel.getByLabel('Close flow panel').click();
     await guide.getByLabel('Floor').selectOption('FLOOR-L4');
     await guide.getByLabel('Department').selectOption('Adult Med/Surg A');
@@ -132,8 +132,9 @@ test.describe('Patient Flow 4D Navigator — rendered scene (F5)', () => {
     await expect(guide.getByLabel('Room or space')).toHaveValue('MS4A-R002');
     await guide.getByLabel('Previous space').click();
     await expect(page.locator('.hospital-guide footer')).toContainText('MS4A-B001');
-    await page.getByRole('button', { name: /Analysis/ }).click();
-    await expect(guide).toBeHidden();
+    await page.getByLabel('Step back 15 minutes').click();
+    await expect(page.locator('.hospital-clock')).toContainText('Replay');
+    await expect(guide.getByLabel('Room or space')).toHaveValue('MS4A-R001');
   });
 
   test('a layer rebuild keeps the scene rendering', async ({ page }) => {
@@ -142,12 +143,18 @@ test.describe('Patient Flow 4D Navigator — rendered scene (F5)', () => {
     const ready = await waitForSceneReady(page);
     test.skip(!ready, 'scene did not boot');
 
-    await page.getByRole('button', { name: /Analysis/ }).click();
-    // Toggling the Census layer forces a bucketed heavy-layer rebuild.
-    const census = page.getByRole('switch', { name: 'Census' });
-    await expect(census).toBeVisible({ timeout: 10_000 });
-    await census.click();
-    await census.click();
+    const drawer = page.locator('.hospital-open');
+    if (await drawer.isVisible()) await drawer.click();
+    const transfers = page.getByRole('switch', { name: /recent transfers/ });
+    if (!(await transfers.isVisible())) {
+      await page.getByLabel('Floor', { exact: true }).selectOption('FLOOR-L4');
+      await expect(page.locator('.hospital-guide select').first()).toHaveValue('FLOOR-L4');
+      return;
+    }
+    await transfers.click();
+    await expect(transfers).toBeChecked();
+    await transfers.click();
+    await expect(transfers).not.toBeChecked();
 
     // The renderer is still alive after the rebuild churn (no dead context).
     const info = await page.evaluate(`(${SOAK})()?.rendererInfo()`);

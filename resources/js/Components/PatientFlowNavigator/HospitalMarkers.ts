@@ -72,7 +72,7 @@ export class HospitalMarkers {
       if (target) return target;
     }
   }
-  update({ pins, moves, time }: HospitalOverlay) {
+  update({ pins, moves }: HospitalOverlay) {
     for (const mesh of this.pools.values()) {
       mesh.count = 0;
       this.targets.get(mesh)!.length = 0;
@@ -122,8 +122,7 @@ export class HospitalMarkers {
         this.place('diamond', color, point, scale * 0.85, target);
       }
     }
-    // Directional transfer links represent recorded endpoints, not a route
-    // through walls. The travelling bead uses the replay clock exclusively.
+    // A link connects recorded endpoints. Travel time is unknown.
     for (const move of moves) {
       const start = new T.Vector3(move.from.x, 2.94, move.from.z);
       const end = new T.Vector3(move.to.x, 2.94, move.to.z);
@@ -133,8 +132,7 @@ export class HospitalMarkers {
       dir.normalize();
       this.place('bar', 0x1687a4, start.clone().lerp(end, 0.5), 0.12, undefined, length, 0.12, dir);
       this.place('arrow', 0x095873, end.clone().addScaledVector(dir, -1.6), 1.1, undefined, 1.3, 1.1, dir);
-      const pct = (time - move.time) / 720000;
-      if (pct >= 0 && pct < 1) this.place('dot', 0x00dced, start.lerp(end, pct), 0.4);
+
     }
     for (const mesh of this.pools.values()) {
       mesh.instanceMatrix.needsUpdate = true;
