@@ -61,7 +61,7 @@ function ActivePanel({ tab, data, canApprove, canManageIntegrations, canOperateI
     case 'dead-letters': return <DeadLettersPanel data={data} selectedSourceId={selectedSourceId} />;
     case 'outbound': return <OutboundPanel data={data} />;
     case 'credentials': return <CredentialsPanel data={data} selectedSourceId={selectedSourceId} />;
-    case 'audit': return <AuditPanel data={data} canApprove={canApprove} currentUserId={currentUserId} selectedOrganizationId={selectedOrganizationId} selectedFacilityId={selectedFacilityId} selectedSourceId={selectedSourceId} onRefresh={onRefresh} />;
+    case 'audit': return <AuditPanel data={data} canApprove={canApprove} canManageIntegrations={canManageIntegrations} currentUserId={currentUserId} selectedOrganizationId={selectedOrganizationId} selectedFacilityId={selectedFacilityId} selectedSourceId={selectedSourceId} onRefresh={onRefresh} />;
     default: return <OverviewPanel data={data} />;
   }
 }

@@ -173,6 +173,7 @@ export function GovernedExecutionControl({
 export function AuditPanel({
   data,
   canApprove,
+  canManageIntegrations,
   currentUserId,
   selectedOrganizationId,
   selectedFacilityId,
@@ -181,6 +182,8 @@ export function AuditPanel({
 }: {
   data: IntegrationControlPlane;
   canApprove: boolean;
+  /** Execution routes require manageIntegrations; approval is a separate duty. */
+  canManageIntegrations: boolean;
   currentUserId: number | null;
   selectedOrganizationId: number | null;
   selectedFacilityId: number | null;
@@ -235,14 +238,14 @@ export function AuditPanel({
                 <td className={cellClass}><StatusBadge value={change.status} /></td>
                 <td className={cellClass}>{formatTime(change.requestedAtIso)}</td>
                 <td className={cellClass}>{formatTime(change.decidedAtIso ?? change.expiresAtIso)}</td>
-                <td className={cellClass}><GovernedExecutionControl
+                <td className={cellClass}>{change.status === 'approved' && !canManageIntegrations ? 'Approved, not executed' : <GovernedExecutionControl
                   change={change}
                   scopeMatches={(change.organizationId !== null || change.facilityId !== null)
                     && (change.organizationId === null || change.organizationId === selectedOrganizationId)
                     && (change.facilityId === null || change.facilityId === selectedFacilityId)
                     && (change.sourceId === null || change.sourceId === selectedSourceId)}
                   onRefresh={onRefresh}
-                /></td>
+                />}</td>
               </tr>
             ))}
           </Table>
