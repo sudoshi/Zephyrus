@@ -250,29 +250,51 @@ class AgentToolRegistry
         $criticalSources = (int) ($dqSummary['critical'] ?? 0);
         $warningSources = (int) ($dqSummary['warning'] ?? 0);
         $sourceTrustStatus = $criticalSources > 0 ? 'critical' : ($warningSources > 0 ? 'warning' : 'success');
+        $sourceMap = collect($dataQuality['sourceMap'] ?? []);
+        $hasRecords = fn (string $key): bool => (int) ($sourceMap->firstWhere('sourceKey', $key)['recordCount'] ?? 0) > 0;
+        $hasCensus = $capacitySummary['staffedBeds'] > 0;
 
+        // A source with no records is a warning, never a silent zero: rows that pass are dropped below.
         $situation = collect([
             [
                 'domain' => 'Capacity',
-                'status' => $capacitySummary['netBeds'] < 0 ? 'critical' : ($capacitySummary['netBeds'] <= 3 ? 'warning' : 'success'),
-                'detail' => "{$capacitySummary['netBeds']} net beds after pending admits; risk score {$capacitySummary['riskScore']}.",
+                'status' => match (true) {
+                    ! $hasCensus => 'warning',
+                    $capacitySummary['netBeds'] < 0 => 'critical',
+                    $capacitySummary['netBeds'] <= 3 => 'warning',
+                    default => 'success',
+                },
+                'detail' => $hasCensus
+                    ? "{$capacitySummary['netBeds']} net beds after pending admits; risk score {$capacitySummary['riskScore']}."
+                    : 'No census is recorded, so net beds are unknown.',
             ],
             [
                 'domain' => 'Emergency',
-                'status' => $capacitySummary['edBoarders'] > 0 ? 'warning' : 'success',
-                'detail' => "{$capacitySummary['edBoarders']} admitted ED patients awaiting beds.",
+                'status' => $capacitySummary['edBoarders'] > 0 || ! $hasRecords('ed_flow') ? 'warning' : 'success',
+                'detail' => $hasRecords('ed_flow')
+                    ? "{$capacitySummary['edBoarders']} admitted ED patients awaiting beds."
+                    : 'No ED visits are recorded, so boarding is unknown.',
             ],
             [
                 'domain' => 'Transport',
-                'status' => $capacitySummary['transportAtRisk'] > 0 ? 'warning' : 'success',
-                'detail' => "{$capacitySummary['transportAtRisk']} transport requests at SLA risk.",
+                'status' => $capacitySummary['transportAtRisk'] > 0 || ! $hasRecords('transport_operations') ? 'warning' : 'success',
+                'detail' => $hasRecords('transport_operations')
+                    ? "{$capacitySummary['transportAtRisk']} active transport requests are stat or overdue."
+                    : 'No transport requests are recorded, so transport risk is unknown.',
             ],
             [
                 'domain' => 'Staffing',
-                'status' => $staffingGap['gap'] > 0 ? ($staffingGap['critical'] ? 'critical' : 'warning') : 'success',
-                'detail' => $staffingGap['gap'] > 0
-                    ? "{$staffingGap['units']} units short {$staffingGap['gap']} staff for the current shift."
-                    : 'No active staffing gaps for the current shift.',
+                'status' => match (true) {
+                    $staffingGap['plans'] === 0 => 'warning',
+                    $staffingGap['gap'] > 0 => $staffingGap['critical'] ? 'critical' : 'warning',
+                    default => 'success',
+                },
+                'detail' => match (true) {
+                    $staffingGap['plans'] === 0 => 'No staffing plan is recorded for today, so gaps are unknown.',
+                    // The query sums every plan dated today, not one shift.
+                    $staffingGap['gap'] > 0 => "{$staffingGap['units']} units are short a total of {$staffingGap['gap']} staff across today's plans.",
+                    default => "No staffing gaps in today's plans.",
+                },
             ],
             [
                 'domain' => 'Data quality',
@@ -291,11 +313,7 @@ class AgentToolRegistry
             'tool' => 'executive_brief.compose',
             'generatedAtIso' => now()->toIso8601String(),
             'status' => $overall,
-            'headline' => $overall === 'critical'
-                ? 'Operations are under critical capacity and flow pressure with governed mitigation pending approval.'
-                : ($overall === 'warning'
-                    ? 'Operations are tight with active risks; governed mitigation is staged for approval.'
-                    : 'Operations are stable with no critical flow or data-trust risks.'),
+            'headline' => $this->briefHeadline($overall, $situation, $pendingApprovals),
             'situation' => $situation,
             'recommendedPlan' => [
                 'pendingApprovals' => $pendingApprovals,
@@ -311,18 +329,18 @@ class AgentToolRegistry
                 'confidenceLevel' => $impactSummary['confidenceLevel'] ?? 'insufficient',
                 'confidenceLanguage' => $impactSummary['confidenceLanguage'] ?? 'No measured intervention outcomes are available yet.',
             ],
-            'sourceLineage' => collect($dataQuality['sourceMap'] ?? [])
-                ->map(fn ($source): array => [
-                    'domain' => $source['label'] ?? ($source['key'] ?? 'source'),
+            'sourceLineage' => $sourceMap
+                ->map(fn (array $source): array => [
+                    'domain' => $source['label'] ?? $source['sourceKey'],
                     'status' => $source['status'] ?? 'info',
-                    'detail' => $source['detail'] ?? ($source['summary'] ?? ''),
+                    'detail' => (int) ($source['recordCount'] ?? 0) > 0 && ($source['latestObservedAtIso'] ?? null) !== null
+                        ? "Last record: {$source['freshnessLabel']}"
+                        : 'No records',
                 ])
                 ->take(8)
                 ->values()
                 ->all(),
-            'confidenceStatement' => $overall === 'critical'
-                ? 'High-confidence operational risk based on current census, ED, transport, and staffing signals; impact estimates remain directional pending balancing-measure review.'
-                : 'Brief reflects current governed state; outcome attribution uses before/after windows with balancing-measure caveats and should not be read as causal proof.',
+            'confidenceStatement' => 'Statuses come from fixed thresholds applied to current census, ED, transport and staffing records, not from a statistical confidence estimate. Impact figures compare before and after windows and do not prove cause.',
             'sourceTables' => [
                 'prod.census_snapshots', 'prod.bed_requests', 'prod.ed_visits', 'prod.transport_requests',
                 'prod.staffing_plans', 'ops.recommendations', 'ops.approvals', 'ops.interventions', 'ops.source_freshness',
@@ -330,15 +348,35 @@ class AgentToolRegistry
         ];
     }
 
-    /** @return array{gap:int,units:int,critical:bool} */
+    /** @param list<array{domain: string, status: string, detail: string}> $situation */
+    private function briefHeadline(string $overall, array $situation, int $pendingApprovals): string
+    {
+        // The capacity risk score can raise the overall status without a row of its own.
+        $domains = collect($situation)->where('status', $overall)->pluck('domain')->implode(', ') ?: 'Capacity snapshot';
+        $state = match ($overall) {
+            'critical' => "Critical: {$domains}.",
+            'warning' => "Needs review: {$domains}.",
+            default => 'No checked signal is past a warning threshold.',
+        };
+        $approvals = match ($pendingApprovals) {
+            0 => 'No actions are pending approval.',
+            1 => '1 action is pending approval.',
+            default => "{$pendingApprovals} actions are pending approval.",
+        };
+
+        return "{$state} {$approvals}";
+    }
+
+    /** @return array{plans:int,gap:int,units:int,critical:bool} */
     private function staffingGap(): array
     {
         if (! Schema::hasTable('prod.staffing_plans')) {
-            return ['gap' => 0, 'units' => 0, 'critical' => false];
+            return ['plans' => 0, 'gap' => 0, 'units' => 0, 'critical' => false];
         }
 
         $row = DB::selectOne(<<<'SQL'
             SELECT
+                COUNT(*) AS plans,
                 COALESCE(SUM(GREATEST(required_count - GREATEST(scheduled_count, actual_count), 0)), 0) AS gap,
                 COUNT(DISTINCT CASE WHEN (required_count - GREATEST(scheduled_count, actual_count)) > 0 THEN unit_id END) AS units,
                 COUNT(CASE WHEN status = 'critical_gap' THEN 1 END) AS critical
@@ -347,6 +385,7 @@ class AgentToolRegistry
         SQL);
 
         return [
+            'plans' => (int) ($row->plans ?? 0),
             'gap' => (int) ($row->gap ?? 0),
             'units' => (int) ($row->units ?? 0),
             'critical' => (int) ($row->critical ?? 0) > 0,

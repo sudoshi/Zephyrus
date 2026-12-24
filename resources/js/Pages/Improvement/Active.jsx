@@ -1,140 +1,28 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
+import { OperationalDataError } from '@/Components/Operations/OperationalDataState';
+import { useSnapshotRefresh } from '@/features/operations/useSnapshotRefresh';
 import { Head, Link } from '@inertiajs/react';
-import { Button } from '@/Components/ui/button';
-import { 
-  Plus, ArrowRight, CheckCircle, Clock, AlertCircle,
-  RefreshCcw, Target, Activity, TrendingUp, TrendingDown
-} from 'lucide-react';
-import { formatProcessDuration } from '@/Components/Process/formatDuration';
+import { Activity, CheckCircle, Target } from 'lucide-react';
+import { CycleList } from './PDSA/CycleList';
+import { formatMoment, pdsaDraftHref } from './PDSA/cycleRecord';
 
-const Active = ({ cycles, reportedBarriers = [] }) => {
-  // Helper function for status icons
-  const getStatusIcon = (status) => {
-    switch (status) {
-      case 'completed':
-        return <CheckCircle className="h-5 w-5 text-healthcare-success dark:text-healthcare-success-dark" />;
-      case 'in-progress':
-        return <Clock className="h-5 w-5 text-healthcare-info dark:text-healthcare-info-dark" />;
-      case 'at-risk':
-        return <AlertCircle className="h-5 w-5 text-healthcare-critical dark:text-healthcare-critical-dark" />;
-      default:
-        return null;
-    }
-  };
+const muted = 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark';
 
-  // Mock PDSA Cycles data
-  const mockCycles = [
-    {
-      id: 1,
-      title: 'Fall Prevention & Patient Safety',
-      status: 'in-progress',
-      domain: 'Quality & Safety',
-      description: 'Implementing standardized fall risk assessments and interventions to reduce patient falls.',
-      currentPhase: 'Study',
-      lastUpdated: '2 hours ago',
-      owner: 'Sarah Chen, RN',
-      metrics: {
-        baseline: '4.2 falls/1000 patient days',
-        current: '2.8 falls/1000 patient days',
-        target: '2.0 falls/1000 patient days'
-      },
-      progress: 75
-    },
-    {
-      id: 2,
-      title: 'Bedside Shift Report Enhancement',
-      status: 'in-progress',
-      domain: 'Patient Satisfaction',
-      description: 'Improving continuity of care through standardized bedside shift reporting.',
-      currentPhase: 'Do',
-      lastUpdated: '4 hours ago',
-      owner: 'Michael Torres, RN',
-      metrics: {
-        baseline: '82% HCAHPS',
-        current: '88% HCAHPS',
-        target: '90% HCAHPS'
-      },
-      progress: 60
-    },
-    {
-      id: 3,
-      title: 'Hourly Rounding Implementation',
-      status: 'in-progress',
-      domain: 'Quality & Safety',
-      description: 'Enhancing patient satisfaction and reducing falls through structured hourly rounding.',
-      currentPhase: 'Plan',
-      lastUpdated: '1 day ago',
-      owner: 'Jessica Wong, CNS',
-      metrics: {
-        baseline: '45 calls/shift',
-        current: 'Pending',
-        target: '25 calls/shift'
-      },
-      progress: 30
-    },
-    {
-      id: 4,
-      title: 'Medication Reconciliation Improvement',
-      status: 'in-progress',
-      domain: 'Quality & HEDIS',
-      description: 'Reducing medication discrepancies through pharmacist-driven reconciliation.',
-      currentPhase: 'Do',
-      lastUpdated: '6 hours ago',
-      owner: 'David Park, PharmD',
-      metrics: {
-        baseline: '12% discrepancy rate',
-        current: '8% discrepancy rate',
-        target: '5% discrepancy rate'
-      },
-      progress: 55
-    },
-    {
-      id: 5,
-      title: 'Discharge Planning Optimization',
-      status: 'in-progress',
-      domain: 'Patient Flow & Quality',
-      description: 'Implementing early discharge planning to reduce readmissions.',
-      currentPhase: 'Study',
-      lastUpdated: '1 day ago',
-      owner: 'Rachel Adams, SW',
-      metrics: {
-        baseline: '18% readmission rate',
-        current: '15% readmission rate',
-        target: '12% readmission rate'
-      },
-      progress: 65
-    }
-  ];
+const barrierDraft = (barrier) => pdsaDraftHref({
+  title: barrier.unitLabel ? `${barrier.label}: ${barrier.unitLabel}` : barrier.label,
+  rationale: `Reported ${barrier.category} barrier, opened ${formatMoment(barrier.openedAt)}.`,
+  source: 'barrier',
+});
 
-  // Prefer live cycles from the server (Inertia prop); fall back to the
-  // bundled mock cycles so the page never renders empty in static previews.
-  const displayCycles = Array.isArray(cycles) && cycles.length > 0 ? cycles : mockCycles;
-
-  // PDSA Summary Cards Data
-  const pdsaSummaryCards = [
-    {
-      title: 'Total PDSA Cycles',
-      value: '14',
-      change: '+3',
-      changeType: 'positive',
-      icon: RefreshCcw,
-    },
-    {
-      title: 'Completed Cycles',
-      value: '6',
-      change: '+2',
-      changeType: 'positive',
-      icon: Target,
-    },
-    {
-      title: 'Active Cycles',
-      value: '8',
-      change: '+1',
-      changeType: 'positive',
-      icon: Activity,
-    }
+const Active = ({ cycles, cycleCounts, reportedBarriers }) => {
+  const { refresh } = useSnapshotRefresh(['cycles', 'cycleCounts', 'reportedBarriers']);
+  const cards = [
+    { title: 'Active', value: cycleCounts?.active, icon: Activity },
+    { title: 'Planned', value: cycleCounts?.planned, icon: Target },
+    { title: 'Completed', value: cycleCounts?.completed, icon: CheckCircle },
   ];
 
   return (
@@ -144,209 +32,81 @@ const Active = ({ cycles, reportedBarriers = [] }) => {
       <Head title="Active Cycles - Improvement" />
       <PageContentLayout
         title="Active Cycles"
-        subtitle="Active PDSA initiatives and improvement opportunities from reported barriers"
+        subtitle="Active PDSA cycles and open reported barriers"
       >
-        {/* PDSA Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          {pdsaSummaryCards.map((card, index) => (
-            <div key={index} className="bg-healthcare-surface dark:bg-healthcare-surface-dark rounded-lg shadow p-4">
+          {cards.map((card) => (
+            <div key={card.title} className="bg-healthcare-surface dark:bg-healthcare-surface-dark rounded-lg shadow-sm p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{card.title}</p>
-                  <h3 className="text-2xl font-semibold mt-1">{card.value}</h3>
-                  <div className="flex items-center mt-1">
-                    {card.changeType === 'positive' ? (
-                      <TrendingUp className="h-4 w-4 text-healthcare-success dark:text-healthcare-success-dark mr-1" />
-                    ) : (
-                      <TrendingDown className="h-4 w-4 text-healthcare-critical dark:text-healthcare-critical-dark mr-1" />
-                    )}
-                    <span className={`text-sm ${
-                      card.changeType === 'positive' ? 'text-healthcare-success dark:text-healthcare-success-dark' : 'text-healthcare-critical dark:text-healthcare-critical-dark'
-                    }`}>
-                      {card.change}
-                    </span>
-                  </div>
+                  <p className={`text-sm ${muted}`}>{card.title}</p>
+                  <p className="text-2xl font-semibold mt-1 tabular-nums">{card.value ?? 'Not available'}</p>
                 </div>
-                <card.icon className="h-8 w-8 text-healthcare-primary dark:text-healthcare-primary-dark" />
+                <card.icon className="h-8 w-8 text-healthcare-primary dark:text-healthcare-primary-dark" aria-hidden="true" />
               </div>
             </div>
           ))}
         </div>
 
-        {/* Reported Barriers & Opportunities Section */}
-        <div className="bg-healthcare-surface dark:bg-healthcare-surface-dark rounded-lg shadow p-4 mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold">Reported Barriers & Opportunities</h2>
-            <div className="flex gap-2">
-              <select
-                className="bg-healthcare-surface dark:bg-healthcare-surface-dark border border-healthcare-border dark:border-healthcare-border-dark rounded-md px-3 py-1 text-sm"
-                defaultValue="all"
-              >
-                <option value="all">All Sources</option>
-                <option value="discharge">Discharge Barriers</option>
-                <option value="flow">Patient Flow</option>
-                <option value="safety">Safety Events</option>
-                <option value="staff">Staff Reports</option>
-              </select>
-              <select
-                className="bg-healthcare-surface dark:bg-healthcare-surface-dark border border-healthcare-border dark:border-healthcare-border-dark rounded-md px-3 py-1 text-sm"
-                defaultValue="recent"
-              >
-                <option value="recent">Most Recent</option>
-                <option value="impact">Highest Impact</option>
-                <option value="frequency">Most Frequent</option>
-              </select>
-            </div>
-          </div>
-          
-          {/* Sample Opportunities */}
-          <div className="grid grid-cols-1 gap-4 mb-4">
-            {reportedBarriers.map((barrier) => (
+        <div className="bg-healthcare-surface dark:bg-healthcare-surface-dark rounded-lg shadow-sm p-4 mb-6">
+          <h2 className="text-lg font-semibold mb-1">Reported Barriers</h2>
+          <p className={`mb-4 text-sm ${muted}`}>Open barriers, newest first, up to 20.</p>
+          {!reportedBarriers && <p className={`text-sm ${muted}`}>Open barriers could not be loaded.</p>}
+          {reportedBarriers?.length === 0 && <p className={`text-sm ${muted}`}>No open barriers are recorded.</p>}
+          <div className="grid grid-cols-1 gap-4">
+            {(reportedBarriers ?? []).map((barrier) => (
               <div key={barrier.barrierId} className="border border-healthcare-border dark:border-healthcare-border-dark rounded-lg p-4">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-healthcare-warning/10 text-healthcare-warning dark:bg-healthcare-warning-dark/20 dark:text-healthcare-warning-dark mb-2">
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-healthcare-background dark:bg-healthcare-background-dark mb-2 ${muted}`}>
                       {barrier.department === 'rad' ? 'Radiology' : barrier.category}
                     </span>
                     <h3 className="text-base font-medium mb-1">{barrier.label}</h3>
-                    <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mb-2">{barrier.description || 'No operational detail documented.'}</p>
-                    <div className="flex flex-wrap items-center gap-4 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                      <span>Unit: {barrier.unitLabel || 'Unassigned'}</span>
-                      <span>Owner: {barrier.owner || 'Unassigned'}</span>
-                      <span>Opened: {new Date(barrier.openedAt).toLocaleString()}</span>
+                    <p className={`text-sm mb-2 ${muted}`}>{barrier.description || 'No operational detail documented.'}</p>
+                    <div className={`flex flex-wrap items-center gap-4 text-sm tabular-nums ${muted}`}>
+                      <span>Unit: {barrier.unitLabel || 'Not recorded'}</span>
+                      <span>Owner: {barrier.owner || 'Not recorded'}</span>
+                      <span>Opened: {barrier.openedAt ? new Date(barrier.openedAt).toLocaleString() : 'Not recorded'}</span>
                     </div>
                   </div>
-                  <Link href="/improvement/pdsa/create" className="whitespace-nowrap text-healthcare-primary dark:text-healthcare-primary-dark hover:text-healthcare-primary/80 text-sm">Start PDSA Cycle</Link>
+                  <Link
+                    href={barrierDraft(barrier)}
+                    className="whitespace-nowrap text-healthcare-primary dark:text-healthcare-primary-dark hover:underline text-sm"
+                  >
+                    Start PDSA Cycle
+                  </Link>
                 </div>
               </div>
             ))}
-            {reportedBarriers.length === 0 && <>
-            <div className="border border-healthcare-border dark:border-healthcare-border-dark rounded-lg p-4">
-              <div className="flex items-start justify-between">
-                <div>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-healthcare-critical/10 text-healthcare-critical dark:bg-healthcare-critical-dark/20 dark:text-healthcare-critical-dark mb-2">
-                    High Impact
-                  </span>
-                  <h3 className="text-base font-medium mb-1">Delayed Discharge Due to Transportation</h3>
-                  <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mb-2">
-                    Recurring issue with coordinating patient transportation leading to discharge delays
-                  </p>
-                  <div className="flex items-center gap-4 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    <span>Source: Discharge Barriers</span>
-                    <span>Frequency: 24 reports this month</span>
-                    <span>Avg Delay: {formatProcessDuration(2.5, 'hours')}</span>
-                  </div>
-                </div>
-                <button className="text-healthcare-primary dark:text-healthcare-primary-dark hover:text-healthcare-primary/80 text-sm">
-                  Start PDSA Cycle
-                </button>
-              </div>
-            </div>
-            
-            <div className="border border-healthcare-border dark:border-healthcare-border-dark rounded-lg p-4">
-              <div className="flex items-start justify-between">
-                <div>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-healthcare-warning/10 text-healthcare-warning dark:bg-healthcare-warning-dark/20 dark:text-healthcare-warning-dark mb-2">
-                    Medium Impact
-                  </span>
-                  <h3 className="text-base font-medium mb-1">Medication Reconciliation Process Delays</h3>
-                  <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mb-2">
-                    Staff reporting consistent delays in medication reconciliation during shift changes
-                  </p>
-                  <div className="flex items-center gap-4 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    <span>Source: Staff Reports</span>
-                    <span>Frequency: 15 reports this month</span>
-                    <span>Avg Delay: {formatProcessDuration(45)}</span>
-                  </div>
-                </div>
-                <button className="text-healthcare-primary dark:text-healthcare-primary-dark hover:text-healthcare-primary/80 text-sm">
-                  Start PDSA Cycle
-                </button>
-              </div>
-            </div>
-            </>}
           </div>
         </div>
 
-        {/* Active PDSA Cycles */}
-        <div className="bg-healthcare-surface dark:bg-healthcare-surface-dark rounded-lg shadow p-4">
+        <div className="bg-healthcare-surface dark:bg-healthcare-surface-dark rounded-lg shadow-sm p-4">
           <h2 className="text-lg font-semibold mb-4">Active PDSA Cycles</h2>
-          <div className="grid grid-cols-1 gap-4">
-            {displayCycles.filter(cycle => cycle.status === 'in-progress').map((cycle, index) => (
-              <div
-                key={index}
-                className="bg-healthcare-surface dark:bg-healthcare-surface-dark rounded-lg shadow-sm transition-colors duration-300"
-              >
-                <div className="p-6">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        {getStatusIcon(cycle.status)}
-                        <h3 className="text-lg font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                          {cycle.title}
-                        </h3>
-                      </div>
-                      <div className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mb-2">
-                        Domain: {cycle.domain}
-                      </div>
-                      <p className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark text-sm">
-                        {cycle.description}
-                      </p>
-                      
-                      {/* Metrics Section */}
-                      <div className="mt-4 grid grid-cols-3 gap-4">
-                        <div className="bg-healthcare-background dark:bg-healthcare-background-dark p-2 rounded">
-                          <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Baseline</div>
-                          <div className="text-sm font-medium">{cycle.metrics.baseline}</div>
-                        </div>
-                        <div className="bg-healthcare-background dark:bg-healthcare-background-dark p-2 rounded">
-                          <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Current</div>
-                          <div className="text-sm font-medium">{cycle.metrics.current}</div>
-                        </div>
-                        <div className="bg-healthcare-background dark:bg-healthcare-background-dark p-2 rounded">
-                          <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Target</div>
-                          <div className="text-sm font-medium">{cycle.metrics.target}</div>
-                        </div>
-                      </div>
-                    </div>
-                    
-                    <Link
-                      href={`/improvement/pdsa/${cycle.id}`}
-                      className="text-healthcare-primary dark:text-healthcare-primary-dark hover:text-healthcare-primary/80 dark:hover:text-healthcare-primary-dark/80 flex items-center gap-1 text-sm ml-4"
-                    >
-                      View Details
-                      <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  </div>
-                  
-                  <div className="border-t border-healthcare-border dark:border-healthcare-border-dark mt-4 pt-4">
-                    <div className="flex items-center justify-between text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                      <span>Last Updated: {formatProcessDuration(cycle.lastUpdated)}</span>
-                      <span>Phase: {cycle.currentPhase}</span>
-                      <span>Owner: {cycle.owner}</span>
-                    </div>
-                    {/* Progress Bar */}
-                    <div className="mt-3">
-                      <div className="flex items-center justify-between text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mb-1">
-                        <span>Progress</span>
-                        <span>{cycle.progress}%</span>
-                      </div>
-                      <div className="w-full bg-healthcare-border dark:bg-healthcare-border-dark rounded-full h-2">
-                        <div
-                          className="bg-healthcare-primary dark:bg-healthcare-primary-dark h-2 rounded-full transition-all duration-300"
-                          style={{ width: `${cycle.progress}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          {!cycles && <OperationalDataError title="Active cycles could not be loaded" onRetry={refresh} />}
+          {cycles?.length === 0 && <p className={`text-sm ${muted}`}>No active PDSA cycles are recorded.</p>}
+          <CycleList cycles={cycles ?? []} />
         </div>
       </PageContentLayout>
     </DashboardLayout>
   );
+};
+
+Active.propTypes = {
+  cycles: PropTypes.arrayOf(PropTypes.object),
+  cycleCounts: PropTypes.shape({
+    total: PropTypes.number, planned: PropTypes.number, active: PropTypes.number, completed: PropTypes.number,
+  }),
+  reportedBarriers: PropTypes.arrayOf(PropTypes.shape({
+    barrierId: PropTypes.number.isRequired,
+    category: PropTypes.string,
+    label: PropTypes.string.isRequired,
+    description: PropTypes.string,
+    owner: PropTypes.string,
+    unitLabel: PropTypes.string,
+    department: PropTypes.string,
+    openedAt: PropTypes.string,
+  })),
 };
 
 export default Active;

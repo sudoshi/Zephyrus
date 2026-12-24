@@ -165,9 +165,7 @@ Route::middleware([SessionAuthMiddleware::class])
                 Route::get('/', [DashboardController::class, 'pdsaIndex'])->name('index');
                 Route::post('/', [DashboardController::class, 'pdsaStore'])->name('store');
                 // /create must precede /{id} so it isn't captured as a show param.
-                Route::get('/create', function () {
-                    return Inertia::render('Improvement/PDSA/Create');
-                })->name('create');
+                Route::get('/create', [DashboardController::class, 'pdsaCreate'])->name('create');
                 Route::get('/{id}', [DashboardController::class, 'pdsaShow'])->name('show');
             });
         });

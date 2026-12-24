@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Head, Link } from '@inertiajs/react';
 import axios from 'axios';
@@ -28,6 +28,8 @@ import {
 } from 'lucide-react';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
+import { OperationalDataError } from '@/Components/Operations/OperationalDataState';
+import { EmptyState } from '@/Components/system';
 import { formatDurationForUnit } from '@/lib/duration';
 
 const sectionDefinitions = {
@@ -35,10 +37,8 @@ const sectionDefinitions = {
         label: 'Intelligence Hub',
         href: '/analytics',
         icon: BarChart3,
-        status: 'active',
         headline: 'Hospital-wide signal fusion',
         summary: 'Capacity, flow, surgical throughput, transport, ED, and improvement work consolidated into one operating picture.',
-        cadence: '45 sec live refresh plus daily retrospectives',
         owner: 'Operations command team',
         horizon: 'Now / shift / 7 day',
         outputs: [
@@ -56,10 +56,8 @@ const sectionDefinitions = {
         label: 'Live Signals',
         href: '/analytics/live',
         icon: Activity,
-        status: 'active',
-        headline: 'Real-time operations watch',
-        summary: 'Current-state telemetry for demand, staffed capacity, patient movement, OR progression, transport load, and active barriers.',
-        cadence: 'Event stream plus 45 sec polling',
+        headline: 'Current operations watch',
+        summary: 'Current records of staffed capacity, pending admits, ED boarding, transport load, OR cases, and open barriers.',
         owner: 'House supervisor / command center',
         horizon: 'Now to next 8 hours',
         outputs: [
@@ -77,10 +75,8 @@ const sectionDefinitions = {
         label: 'Retrospective Review',
         href: '/analytics/retrospective',
         icon: TrendingUp,
-        status: 'planned',
         headline: 'Performance review and variation study',
         summary: 'Service-line, unit, provider, location, shift, weekday, seasonality, and cohort analysis across operational metrics.',
-        cadence: 'Daily close plus weekly/monthly reviews',
         owner: 'Service-line operations',
         horizon: '7 day / 30 day / 13 week / fiscal year',
         outputs: [
@@ -98,10 +94,8 @@ const sectionDefinitions = {
         label: 'Predictive Planning',
         href: '/analytics/predictive',
         icon: LineChart,
-        status: 'planned',
         headline: 'Forecast and early-warning engine',
-        summary: 'Demand, discharge, occupancy, staffing, transport, OR, and ancillary forecasts with confidence, back-tests, and action thresholds.',
-        cadence: 'Hourly refresh with daily model review',
+        summary: 'Demand, discharge, and bed need from today\'s RTDC predictions.',
         owner: 'Capacity management / analytics',
         horizon: '4 hour / 24 hour / 7 day',
         outputs: [
@@ -119,10 +113,8 @@ const sectionDefinitions = {
         label: 'Process Intelligence',
         href: '/analytics/process-intelligence',
         icon: Workflow,
-        status: 'planned',
         headline: 'Process mining and bottleneck causality',
         summary: 'Event-log analysis for ED-to-inpatient, discharge, bed placement, surgical flow, transport, and ancillary turnaround.',
-        cadence: 'Daily event-log build with live exception overlays',
         owner: 'Process improvement team',
         horizon: 'Event to cohort',
         outputs: [
@@ -140,10 +132,8 @@ const sectionDefinitions = {
         label: 'Opportunity Portfolio',
         href: '/analytics/opportunities',
         icon: AlertCircle,
-        status: 'planned',
         headline: 'Actionable improvement portfolio',
         summary: 'Prioritized opportunity management that converts analytic findings into owned experiments, playbooks, and measured impact.',
-        cadence: 'Live intake plus weekly governance',
         owner: 'Improvement governance council',
         horizon: 'Idea to sustained control',
         outputs: [
@@ -161,10 +151,8 @@ const sectionDefinitions = {
         label: 'Scenario Workbench',
         href: '/analytics/workbench',
         icon: Search,
-        status: 'planned',
         headline: 'What-if planning and constraint simulation',
         summary: 'Scenario modeling for staffing, capacity, discharge acceleration, elective volume, transport resources, and surge response.',
-        cadence: 'On demand plus scheduled planning cycles',
         owner: 'Operations planning',
         horizon: 'Shift to quarter',
         outputs: [
@@ -182,10 +170,8 @@ const sectionDefinitions = {
         label: 'Data Quality',
         href: '/analytics/data-quality',
         icon: Shield,
-        status: 'active',
         headline: 'Trust, lineage, and model governance',
         summary: 'Freshness, completeness, reconciliation, lineage, PHI boundaries, access controls, and model performance monitoring.',
-        cadence: 'Continuous checks plus release gates',
         owner: 'Analytics governance',
         horizon: 'Now to audit history',
         outputs: [
@@ -223,106 +209,7 @@ const sectionApiPaths = {
     'data-quality': '/api/analytics/data-quality',
 };
 
-const fallbackIntelligenceMetrics = [
-    {
-        label: 'Live Signal Coverage',
-        value: '7',
-        unit: 'domains',
-        status: 'success',
-        detail: 'RTDC, ED, OR, transport, outcomes, PDSA, data trust',
-    },
-    {
-        label: 'Decision Horizons',
-        value: '4',
-        unit: 'bands',
-        status: 'info',
-        detail: 'Now, shift, 24 hour, strategic retrospective',
-    },
-    {
-        label: 'Action Pathways',
-        value: '6',
-        unit: 'loops',
-        status: 'warning',
-        detail: 'Huddle, bed placement, discharge, OR, transport, PDSA',
-    },
-    {
-        label: 'Legacy Surgical Pages',
-        value: '5',
-        unit: 'kept',
-        status: 'neutral',
-        detail: 'Moved under Surgical Deep Dives',
-    },
-];
-
-const fallbackActionQueue = [
-    {
-        title: 'ED admit-to-bed delay cluster',
-        owner: 'Capacity huddle',
-        impact: 'High',
-        status: 'critical',
-        route: '/dashboard',
-    },
-    {
-        title: 'Discharge before noon reliability',
-        owner: 'RTDC unit huddles',
-        impact: 'Medium',
-        status: 'warning',
-        route: '/rtdc/unit-huddle',
-    },
-    {
-        title: 'Transport handoff SLA drift',
-        owner: 'Transport dispatch',
-        impact: 'Medium',
-        status: 'warning',
-        route: '/transport/analytics',
-    },
-    {
-        title: 'OR first-case late start variance',
-        owner: 'Perioperative operations',
-        impact: 'Medium',
-        status: 'info',
-        route: '/analytics/or-utilization',
-    },
-];
-
-const fallbackSourceMap = [
-    {
-        label: 'Command center payload',
-        source: 'CommandCenterDataService',
-        scope: 'capacity, flow, outcomes, forecast',
-        route: '/dashboard',
-    },
-    {
-        label: 'RTDC event loop',
-        source: 'rtdc_predictions, huddles, barriers',
-        scope: 'demand/capacity plans and reconciliation',
-        route: '/rtdc/global-huddle',
-    },
-    {
-        label: 'Patient flow evidence',
-        source: 'ed_visits, bed_requests, operational_events',
-        scope: 'admit, boarding, placement, discharge flow',
-        route: '/rtdc/bed-placement',
-    },
-    {
-        label: 'Surgical throughput',
-        source: 'or_cases, case_metrics, block_utilization',
-        scope: 'block, room, prime time, turnover',
-        route: '/analytics/block-utilization',
-    },
-    {
-        label: 'Transport operations',
-        source: 'transport_requests, transport_events',
-        scope: 'request, assignment, SLA, handoff',
-        route: '/transport/analytics',
-    },
-    {
-        label: 'Improvement work',
-        source: 'pdsa_cycles and process layouts',
-        scope: 'experiments, ownership, sustainment',
-        route: '/improvement/pdsa',
-    },
-];
+const NOT_RECORDED = 'Not recorded';
 
 const deepDiveLinks = [
     { label: 'Block Utilization', href: '/analytics/block-utilization', icon: BarChart3 },
@@ -374,7 +261,8 @@ function StatusPill({ status, children }) {
 }
 
 function MetricTile({ metric }) {
-    const durationDisplay = formatDurationForUnit(Number(metric.value), metric.unit);
+    const hasValue = metric.value !== null && metric.value !== undefined;
+    const durationDisplay = hasValue ? formatDurationForUnit(Number(metric.value), metric.unit) : null;
 
     return (
         <div className="rounded-lg border border-healthcare-border bg-healthcare-surface p-4 dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
@@ -384,17 +272,17 @@ function MetricTile({ metric }) {
                         {metric.label}
                     </p>
                     <div className="mt-2 flex items-baseline gap-2">
-                        <span className="text-3xl font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                            {durationDisplay ?? String(metric.value)}
+                        <span className="text-3xl font-semibold tabular-nums text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
+                            {hasValue ? durationDisplay ?? String(metric.value) : 'No data'}
                         </span>
-                        {durationDisplay === null && (
+                        {hasValue && durationDisplay === null && (
                             <span className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                                 {metric.unit}
                             </span>
                         )}
                     </div>
                 </div>
-                <StatusPill status={metric.status}>{metric.status}</StatusPill>
+                <StatusPill status={metric.status}>{metric.status === 'neutral' ? 'not rated' : metric.status}</StatusPill>
             </div>
             <p className="mt-3 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                 {metric.detail}
@@ -433,32 +321,31 @@ function SectionNav({ activeKey }) {
     );
 }
 
-function EngineStatusBanner({ isLoading, apiError, generatedAtIso }) {
-    const status = apiError ? 'warning' : 'success';
-    const label = apiError ? 'Fallback Shell' : 'Live API';
-    const detail = apiError
-        ? 'Live analytics payload could not be loaded; showing the design fallback.'
-        : generatedAtIso
-            ? `Generated ${new Date(generatedAtIso).toLocaleString()}`
-            : 'Connected to the operations analytics engine.';
-
+function EngineStatusBanner({ isLoading, generatedAtIso, onRefresh }) {
     return (
         <div className="flex flex-col gap-2 rounded-lg border border-healthcare-border bg-healthcare-surface px-4 py-3 text-sm dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                <RefreshCcw className={`h-4 w-4 text-healthcare-primary dark:text-healthcare-primary-dark ${isLoading ? 'animate-spin' : ''}`} />
-                <span className="font-medium">{isLoading ? 'Refreshing analytics engine' : label}</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                <span>{detail}</span>
-                <StatusPill status={isLoading ? 'info' : status}>{isLoading ? 'loading' : status}</StatusPill>
-            </div>
+            <p role="status" className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+                {isLoading
+                    ? 'Loading analytics…'
+                    : generatedAtIso
+                        ? `Loaded ${new Date(generatedAtIso).toLocaleString()}. Figures update only when you open or refresh this page.`
+                        : 'Analytics are not loaded.'}
+            </p>
+            <button
+                type="button"
+                disabled={isLoading}
+                onClick={onRefresh}
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-2 rounded-lg border border-healthcare-border px-3 py-2 text-sm font-medium text-healthcare-text-primary transition-colors hover:bg-healthcare-hover disabled:cursor-not-allowed disabled:opacity-60 dark:border-healthcare-border-dark dark:text-healthcare-text-primary-dark dark:hover:bg-healthcare-hover-dark"
+            >
+                <RefreshCcw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                Refresh
+            </button>
         </div>
     );
 }
 
 function DetailPanel({ section, sources }) {
     const Icon = section.icon;
-    const sourceAnchors = sources.length > 0 ? sources : fallbackSourceMap;
 
     return (
         <div className="rounded-lg border border-healthcare-border bg-healthcare-surface dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
@@ -472,15 +359,13 @@ function DetailPanel({ section, sources }) {
                             <h2 className="text-xl font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
                                 {section.headline}
                             </h2>
-                            <StatusPill status={section.status}>{section.status}</StatusPill>
                         </div>
                         <p className="mt-2 max-w-4xl text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                             {section.summary}
                         </p>
                     </div>
                 </div>
-                <div className="grid min-w-[260px] grid-cols-1 gap-2 text-sm sm:grid-cols-3 lg:grid-cols-1">
-                    <MetaLine label="Cadence" value={section.cadence} />
+                <div className="grid min-w-[260px] grid-cols-1 gap-2 text-sm sm:grid-cols-2 lg:grid-cols-1">
                     <MetaLine label="Owner" value={section.owner} />
                     <MetaLine label="Horizon" value={section.horizon} />
                 </div>
@@ -488,14 +373,17 @@ function DetailPanel({ section, sources }) {
 
             <div className="grid gap-5 p-5 xl:grid-cols-3">
                 <InsightList title="Decision Questions" icon={Target} items={section.decisions} />
-                <InsightList title="Engine Outputs" icon={ListChecks} items={section.outputs} />
+                <InsightList title="Intended Outputs" icon={ListChecks} items={section.outputs} />
                 <div>
                     <h3 className="flex items-center gap-2 text-sm font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
                         <Database className="h-4 w-4 text-healthcare-teal dark:text-healthcare-teal-dark" />
                         Source Anchors
                     </h3>
                     <div className="mt-3 space-y-2">
-                        {sourceAnchors.slice(0, 4).map((source) => (
+                        {sources.length === 0 && (
+                            <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">No sources to show.</p>
+                        )}
+                        {sources.slice(0, 4).map((source) => (
                             <Link
                                 key={source.label}
                                 href={source.route}
@@ -551,8 +439,6 @@ function InsightList({ title, icon: Icon, items }) {
 }
 
 function ActionQueue({ items }) {
-    const queue = items.length > 0 ? items : fallbackActionQueue;
-
     return (
         <div className="rounded-lg border border-healthcare-border bg-healthcare-surface p-4 dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
             <div className="flex items-center justify-between gap-3">
@@ -564,15 +450,22 @@ function ActionQueue({ items }) {
                     PDSA
                 </Link>
             </div>
+            {!items?.length && (
+                <p className="mt-4 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+                    {items
+                        ? 'No action items were returned. This does not show that every source is current; check the source map.'
+                        : 'This section does not provide an action queue. Open Live Signals for current items.'}
+                </p>
+            )}
             <div className="mt-4 divide-y divide-healthcare-border dark:divide-healthcare-border-dark">
-                {queue.map((item) => (
+                {(items ?? []).map((item) => (
                     <Link key={item.title} href={item.route} className="flex items-start justify-between gap-3 py-3">
                         <div>
                             <p className="text-sm font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
                                 {item.title}
                             </p>
                             <p className="mt-1 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                                {item.owner}
+                                {item.owner ?? 'Owner not recorded'}
                             </p>
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1">
@@ -602,13 +495,13 @@ function DataQualityAgentPanel({ agent }) {
                         {agent.label}
                     </h2>
                     <p className="mt-1 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                        {agent.mode} · LLM {agent.llmEnabled ? 'on' : 'off'} · {agent.summary?.checksEvaluated ?? 0} checks
+                        {agent.mode} · LLM {agent.llmEnabled ? 'on' : 'off'} · {agent.summary?.checksEvaluated ?? 'unknown'} checks
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <StatusPill status={agent.status}>{agent.status}</StatusPill>
-                    <StatusPill status={agent.summary?.critical > 0 ? 'critical' : agent.summary?.warning > 0 ? 'warning' : 'success'}>
-                        {agent.summary?.issuesOpen ?? 0} open
+                    <StatusPill status={!agent.summary ? 'neutral' : agent.summary.critical > 0 ? 'critical' : agent.summary.warning > 0 ? 'warning' : 'success'}>
+                        {agent.summary?.issuesOpen ?? 'unknown'} open
                     </StatusPill>
                 </div>
             </div>
@@ -665,7 +558,7 @@ function SimulationWorkbenchPanel({ simulation }) {
     }
 
     const baseline = simulation.baseline ?? {};
-    const summary = simulation.summary ?? {};
+    const bestRisk = simulation.summary?.bestRiskScore ?? null;
 
     const promoteScenario = async (scenario) => {
         setPendingScenario(scenario.scenarioId);
@@ -690,9 +583,9 @@ function SimulationWorkbenchPanel({ simulation }) {
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                    <StatusPill status="info">{summary.scenarioCount ?? simulation.scenarios.length} scenarios</StatusPill>
-                    <StatusPill status={(summary.bestRiskScore ?? 100) >= 70 ? 'critical' : (summary.bestRiskScore ?? 100) >= 45 ? 'warning' : 'success'}>
-                        best risk {summary.bestRiskScore ?? baseline.risk_score ?? 0}
+                    <StatusPill status="info">{simulation.scenarios.length} scenarios</StatusPill>
+                    <StatusPill status={bestRisk === null ? 'neutral' : bestRisk >= 70 ? 'critical' : bestRisk >= 45 ? 'warning' : 'success'}>
+                        {`best risk ${bestRisk ?? 'not recorded'}`}
                     </StatusPill>
                 </div>
             </div>
@@ -709,7 +602,10 @@ function SimulationWorkbenchPanel({ simulation }) {
                             {label}
                         </div>
                         <div className="mt-1 text-lg font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                            {value ?? 0} <span className="text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{unit}</span>
+                            {value ?? NOT_RECORDED}
+                            {value !== null && value !== undefined && (
+                                <span className="text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark"> {unit}</span>
+                            )}
                         </div>
                     </div>
                 ))}
@@ -799,7 +695,10 @@ function GraphRecommendationsPanel({ recommendations, summary, onLifecycleChange
                         Graph-Backed Recommendations
                     </h2>
                     <p className="mt-1 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                        {summary?.total ?? recommendations.length} draft recommendations · {summary?.pendingApprovals ?? 0} pending approvals
+                        {summary?.total ?? recommendations.length} recommendations · {summary?.pendingApprovals ?? 'unknown'} pending approvals
+                    </p>
+                    <p className="mt-1 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+                        Rule weight is a fixed value set for each rule and used for ranking. It is not a measured probability.
                     </p>
                 </div>
                 <StatusPill status={(summary?.critical ?? 0) > 0 ? 'critical' : (summary?.high ?? 0) > 0 ? 'warning' : 'info'}>
@@ -811,7 +710,7 @@ function GraphRecommendationsPanel({ recommendations, summary, onLifecycleChange
                 {recommendations.slice(0, 6).map((recommendation) => {
                     const action = recommendation.actions?.[0] ?? null;
                     const pendingApproval = action?.approvals?.find((approval) => approval.status === 'pending') ?? null;
-                    const owner = action?.ownerName ?? action?.payload?.owner ?? 'Operations command team';
+                    const owner = action?.ownerName ?? action?.payload?.owner ?? null;
                     const isBusy = pendingOperation?.startsWith(`${recommendation.recommendationUuid}:`);
 
                     return (
@@ -835,10 +734,14 @@ function GraphRecommendationsPanel({ recommendations, summary, onLifecycleChange
                                 </div>
                             </div>
                             <div className="mt-3 grid gap-2 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark sm:grid-cols-2">
-                                <span>Confidence {Math.round((recommendation.confidence ?? 0) * 100)}%</span>
+                                <span>
+                                    {typeof recommendation.confidence === 'number'
+                                        ? `Rule weight ${Math.round(recommendation.confidence * 100)}%`
+                                        : 'Rule weight not recorded'}
+                                </span>
                                 <span>{recommendation.evidence?.graph_nodes?.length ?? 0} graph nodes</span>
-                                <span>{owner}</span>
-                                <span>{pendingApproval?.status ?? action?.status ?? 'queued'} approval</span>
+                                <span>{owner ?? 'Owner not recorded'}</span>
+                                <span>{pendingApproval ? 'Approval pending' : action ? `Action ${action.status}` : 'No action recorded'}</span>
                             </div>
 
                             {action && (
@@ -874,7 +777,7 @@ function GraphRecommendationsPanel({ recommendations, summary, onLifecycleChange
                                     {action.status === 'approved' && (
                                         <button
                                             type="button"
-                                            disabled={isBusy}
+                                            disabled={isBusy || !owner}
                                             onClick={() => runLifecycleRequest(
                                                 `${recommendation.recommendationUuid}:assign`,
                                                 () => axios.post(`/api/ops/actions/${action.actionId}/assign`, { owner_name: owner }),
@@ -944,7 +847,7 @@ function ImpactAttributionPanel({ impact }) {
                     </p>
                 </div>
                 <StatusPill status={impact.summary?.confidenceLevel === 'high' ? 'success' : impact.summary?.confidenceLevel === 'medium' ? 'warning' : 'neutral'}>
-                    {impact.summary?.confidenceLevel ?? 'insufficient'}
+                    {impact.summary?.confidenceLevel ?? 'not recorded'}
                 </StatusPill>
             </div>
 
@@ -980,7 +883,7 @@ function ImpactAttributionPanel({ impact }) {
                     </div>
                     {interventions.map((intervention) => {
                         const primaryMetric = intervention.metrics?.find((metric) => metric.isPrimary) ?? intervention.metrics?.[0];
-                        const delta = primaryMetric?.deltaValue ?? 0;
+                        const delta = primaryMetric?.deltaValue ?? null;
 
                         return (
                             <div key={intervention.interventionUuid} className="grid grid-cols-[1.4fr_130px_130px_150px_1fr] items-center gap-3 border-t border-healthcare-border px-3 py-3 text-sm dark:border-healthcare-border-dark">
@@ -989,18 +892,18 @@ function ImpactAttributionPanel({ impact }) {
                                         {intervention.title}
                                     </p>
                                     <p className="mt-1 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                                        {intervention.ownerName ?? 'Operations'} · {intervention.pdsaTitle ?? intervention.type}
+                                        {intervention.ownerName ?? 'Owner not recorded'} · {intervention.pdsaTitle ?? intervention.type}
                                     </p>
                                 </div>
                                 <span className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                                    {primaryMetric?.label ?? 'Outcome'}
+                                    {primaryMetric?.label ?? NOT_RECORDED}
                                 </span>
                                 <span className="font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                                    {delta > 0 ? '+' : ''}{delta} {primaryMetric?.unit ?? ''}
+                                    {delta === null ? NOT_RECORDED : `${delta > 0 ? '+' : ''}${delta} ${primaryMetric.unit}`}
                                 </span>
                                 <span>
                                     <StatusPill status={intervention.confidenceLevel === 'high' ? 'success' : intervention.confidenceLevel === 'medium' ? 'warning' : 'neutral'}>
-                                        {intervention.confidenceLevel}
+                                        {intervention.confidenceLevel ?? 'not recorded'}
                                     </StatusPill>
                                 </span>
                                 <span className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
@@ -1076,8 +979,6 @@ function DeepDivePanel() {
 }
 
 function SourceMapPanel({ sources }) {
-    const sourceRows = sources.length > 0 ? sources : fallbackSourceMap;
-
     return (
         <div className="rounded-lg border border-healthcare-border bg-healthcare-surface p-4 dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
             <h2 className="flex items-center gap-2 text-base font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
@@ -1092,7 +993,12 @@ function SourceMapPanel({ sources }) {
                         <span>Operational Scope</span>
                         <span className="text-right">Status</span>
                     </div>
-                    {sourceRows.map((source) => (
+                    {sources.length === 0 && (
+                        <p className="border-t border-healthcare-border px-3 py-4 text-sm text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark">
+                            No sources were returned.
+                        </p>
+                    )}
+                    {sources.map((source) => (
                         <Link
                             key={source.label}
                             href={source.route}
@@ -1144,7 +1050,9 @@ export default function Analytics({ section = 'hub' }) {
         axios.get(sectionApiPaths[activeKey])
             .then((response) => {
                 if (!cancelled) {
-                    setEngineData(response.data?.data ?? null);
+                    // A response without a payload is a failure, not a quiet hospital.
+                    if (!response.data?.data) throw new Error('Analytics returned no payload.');
+                    setEngineData(response.data.data);
                 }
             })
             .catch((error) => {
@@ -1164,23 +1072,9 @@ export default function Analytics({ section = 'hub' }) {
         };
     }, [activeKey, refreshNonce]);
 
-    const metrics = useMemo(
-        () => (engineData?.metrics?.length ? engineData.metrics : fallbackIntelligenceMetrics),
-        [engineData],
-    );
-    const queue = useMemo(
-        () => (engineData?.actionQueue?.length ? engineData.actionQueue : fallbackActionQueue),
-        [engineData],
-    );
-    const sources = useMemo(
-        () => (engineData?.sourceMap?.length ? engineData.sourceMap : fallbackSourceMap),
-        [engineData],
-    );
-    const agent = engineData?.agent ?? null;
-    const recommendations = engineData?.recommendations ?? [];
-    const recommendationSummary = engineData?.recommendationSummary ?? null;
-    const simulation = engineData?.simulation ?? null;
-    const impact = engineData?.impact ?? null;
+    // The previous section stays in state while the next one loads; never show it here.
+    const current = engineData?.section === activeKey ? engineData : null;
+    const refresh = () => setRefreshNonce((value) => value + 1);
 
     return (
         <DashboardLayout>
@@ -1192,7 +1086,7 @@ export default function Analytics({ section = 'hub' }) {
                 title={activeKey === 'hub' ? 'Operations Intelligence' : activeSection.label}
                 subtitle={
                     activeKey === 'hub'
-                        ? 'Real-time, retrospective, predictive, and improvement analytics for hospital operations'
+                        ? 'Current, retrospective, predictive, and improvement analytics for hospital operations'
                         : activeSection.summary
                 }
                 headerContent={
@@ -1218,46 +1112,52 @@ export default function Analytics({ section = 'hub' }) {
                     <SectionNav activeKey={activeKey} />
                     <EngineStatusBanner
                         isLoading={isLoading}
-                        apiError={apiError}
-                        generatedAtIso={engineData?.generatedAtIso}
+                        generatedAtIso={current?.generatedAtIso}
+                        onRefresh={refresh}
                     />
 
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                        {metrics.map((metric) => (
-                            <MetricTile key={metric.label} metric={metric} />
-                        ))}
-                    </div>
-
-                    {activeKey === 'data-quality' && (
-                        <DataQualityAgentPanel agent={agent} />
+                    {apiError && (
+                        <OperationalDataError title="Operations analytics could not be loaded" error={apiError} onRetry={refresh} />
                     )}
 
-                    {activeKey === 'opportunities' && (
+                    {current && (current.metrics?.length ? (
+                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                            {current.metrics.map((metric) => (
+                                <MetricTile key={metric.label} metric={metric} />
+                            ))}
+                        </div>
+                    ) : (
+                        <EmptyState message="No metrics were returned for this section." />
+                    ))}
+
+                    {current && activeKey === 'data-quality' && (
+                        <DataQualityAgentPanel agent={current.agent} />
+                    )}
+
+                    {current && activeKey === 'opportunities' && (
                         <GraphRecommendationsPanel
-                            recommendations={recommendations}
-                            summary={recommendationSummary}
-                            onLifecycleChange={() => setRefreshNonce((value) => value + 1)}
+                            recommendations={current.recommendations}
+                            summary={current.recommendationSummary}
+                            onLifecycleChange={refresh}
                         />
                     )}
 
-                    {activeKey === 'workbench' && (
+                    {current && activeKey === 'workbench' && (
                         <div className="space-y-5">
-                            <ImpactAttributionPanel impact={impact} />
-                            <SimulationWorkbenchPanel
-                                simulation={simulation}
-                            />
+                            <ImpactAttributionPanel impact={current.impact} />
+                            <SimulationWorkbenchPanel simulation={current.simulation} />
                         </div>
                     )}
 
                     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-                        <DetailPanel section={activeSection} sources={sources} />
+                        <DetailPanel section={activeSection} sources={current?.sourceMap ?? []} />
                         <div className="space-y-5">
-                            <ActionQueue items={queue} />
+                            {current && <ActionQueue items={current.actionQueue} />}
                             <PhasePlan />
                         </div>
                     </div>
 
-                    <SourceMapPanel sources={sources} />
+                    {current && <SourceMapPanel sources={current.sourceMap ?? []} />}
                     <DeepDivePanel />
                 </div>
             </PageContentLayout>
@@ -1273,7 +1173,7 @@ StatusPill.propTypes = {
 MetricTile.propTypes = {
     metric: PropTypes.shape({
         label: PropTypes.string.isRequired,
-        value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
+        value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
         unit: PropTypes.string.isRequired,
         status: PropTypes.string.isRequired,
         detail: PropTypes.string.isRequired,
@@ -1286,18 +1186,16 @@ SectionNav.propTypes = {
 
 EngineStatusBanner.propTypes = {
     isLoading: PropTypes.bool.isRequired,
-    apiError: PropTypes.object,
     generatedAtIso: PropTypes.string,
+    onRefresh: PropTypes.func.isRequired,
 };
 
 DetailPanel.propTypes = {
     section: PropTypes.shape({
         label: PropTypes.string.isRequired,
         icon: PropTypes.elementType.isRequired,
-        status: PropTypes.string.isRequired,
         headline: PropTypes.string.isRequired,
         summary: PropTypes.string.isRequired,
-        cadence: PropTypes.string.isRequired,
         owner: PropTypes.string.isRequired,
         horizon: PropTypes.string.isRequired,
         outputs: PropTypes.arrayOf(PropTypes.string).isRequired,
@@ -1327,11 +1225,11 @@ InsightList.propTypes = {
 ActionQueue.propTypes = {
     items: PropTypes.arrayOf(PropTypes.shape({
         title: PropTypes.string.isRequired,
-        owner: PropTypes.string.isRequired,
+        owner: PropTypes.string,
         impact: PropTypes.string.isRequired,
         status: PropTypes.string.isRequired,
         route: PropTypes.string.isRequired,
-    })).isRequired,
+    })),
 };
 
 SourceMapPanel.propTypes = {
@@ -1364,7 +1262,7 @@ GraphRecommendationsPanel.propTypes = {
                 status: PropTypes.string.isRequired,
             })),
         })),
-    })).isRequired,
+    })),
     summary: PropTypes.shape({
         total: PropTypes.number,
         pendingApprovals: PropTypes.number,

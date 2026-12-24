@@ -15,6 +15,10 @@ use Illuminate\Support\Str;
 
 class OperationsAnalyticsService
 {
+    private const NO_CENSUS = 'No staffed beds are recorded in the unit census';
+
+    private const NO_PREDICTIONS = 'No RTDC predictions are recorded for today';
+
     public function __construct(
         private readonly MetricLineageService $lineage,
         private readonly DataQualityAgentService $dataQualityAgent,
@@ -29,6 +33,8 @@ class OperationsAnalyticsService
     {
         $live = $this->liveSummary();
         $forecast = $this->predictionSummary();
+        $hasCensus = $live['staffedBeds'] > 0;
+        $hasForecast = $hasCensus && $forecast['predictionCount'] > 0;
         $quality = $this->dataQualityPayload();
         $sources = $this->sourceMap();
         $sourceDomains = collect($sources)->where('recordCount', '>', 0)->count();
@@ -49,17 +55,21 @@ class OperationsAnalyticsService
                 ),
                 $this->metricTile(
                     'System Strain',
-                    $live['strainScore'],
+                    $hasCensus ? $live['strainScore'] : null,
                     '/100',
                     $this->bandHighBad($live['strainScore'], 75, 50),
-                    "{$live['occupancyPct']}% occupancy, {$live['edBoarding']} ED boarders, {$live['pendingAdmits']} pending admits"
+                    $hasCensus
+                        ? "{$live['occupancyPct']}% occupancy, {$live['edBoarding']} ED boarders, {$live['pendingAdmits']} pending admits"
+                        : self::NO_CENSUS
                 ),
                 $this->metricTile(
                     'Net Bed Forecast',
-                    $forecast['netBedForecast'],
+                    $hasForecast ? $forecast['netBedForecast'] : null,
                     'beds',
                     $forecast['netBedForecast'] < 0 ? 'critical' : ($forecast['netBedForecast'] <= 3 ? 'warning' : 'success'),
-                    "{$forecast['demandExpected']} expected demand minus {$forecast['weightedDischarges']} weighted discharges"
+                    $hasForecast
+                        ? "{$forecast['demandExpected']} expected demand minus {$forecast['weightedDischarges']} weighted discharges"
+                        : ($hasCensus ? self::NO_PREDICTIONS : self::NO_CENSUS)
                 ),
                 $this->metricTile(
                     'Data Trust',
@@ -81,13 +91,14 @@ class OperationsAnalyticsService
     {
         $live = $this->liveSummary();
         $forecast = $this->predictionSummary();
+        $hasCensus = $live['staffedBeds'] > 0;
 
         return [
             'generatedAtIso' => now()->toIso8601String(),
             'section' => 'live',
             'metrics' => [
-                $this->metricTile('House Occupancy', $live['occupancyPct'], '%', $this->bandHighBad($live['occupancyPct'], 92, 85), 'Staffed beds occupied from latest unit census snapshots'),
-                $this->metricTile('Net Bed Position', $live['netBeds'], 'beds', $live['netBeds'] < 0 ? 'critical' : ($live['netBeds'] <= 3 ? 'warning' : 'success'), 'Available staffed beds minus pending bed requests'),
+                $this->metricTile('House Occupancy', $hasCensus ? $live['occupancyPct'] : null, '%', $this->bandHighBad($live['occupancyPct'], 92, 85), $hasCensus ? 'Staffed beds occupied from latest unit census snapshots' : self::NO_CENSUS),
+                $this->metricTile('Net Bed Position', $hasCensus ? $live['netBeds'] : null, 'beds', $live['netBeds'] < 0 ? 'critical' : ($live['netBeds'] <= 3 ? 'warning' : 'success'), $hasCensus ? 'Available staffed beds minus pending bed requests' : self::NO_CENSUS),
                 $this->metricTile('ED Boarding', $live['edBoarding'], 'pts', $live['edBoarding'] >= 6 ? 'critical' : ($live['edBoarding'] > 0 ? 'warning' : 'success'), 'Admitted ED patients without an assigned inpatient bed'),
                 $this->metricTile('Transport At Risk', $live['transportAtRisk'], 'moves', $live['transportAtRisk'] > 0 ? 'warning' : 'success', 'Active stat or overdue transport requests'),
             ],
@@ -110,7 +121,7 @@ class OperationsAnalyticsService
             ->where('disposition', 'lwbs')
             ->where('is_deleted', false)
             ->count();
-        $lwbsPct = $edTotal > 0 ? round($lwbs / $edTotal * 100, 1) : 0.0;
+        $lwbsPct = $edTotal > 0 ? round($lwbs / $edTotal * 100, 1) : null;
         $doorToProvider = $this->medianMinutes(
             'SELECT percentile_cont(0.5) WITHIN GROUP (
                     ORDER BY EXTRACT(EPOCH FROM provider_seen_at - arrived_at) / 60
@@ -125,10 +136,11 @@ class OperationsAnalyticsService
             ->where('surgery_date', '>=', $start->toDateString())
             ->where('is_deleted', false)
             ->count();
-        $blockUtil = (int) round((float) (DB::table('prod.block_utilization')
+        $blockAverage = DB::table('prod.block_utilization')
             ->where('date', '>=', $start->toDateString())
             ->where('is_deleted', false)
-            ->avg('utilization_percentage') ?? 0));
+            ->avg('utilization_percentage');
+        $blockUtil = $blockAverage === null ? null : (int) round((float) $blockAverage);
         $completedPdsa = (int) DB::table('prod.pdsa_cycles')
             ->where('status', 'completed')
             ->where('completed_at', '>=', $start)
@@ -140,9 +152,9 @@ class OperationsAnalyticsService
             'section' => 'retrospective',
             'metrics' => [
                 $this->metricTile('ED Visits', $edTotal, '30d', 'info', 'Arrival volume in the last 30 days'),
-                $this->metricTile('LWBS Rate', $lwbsPct, '%', $this->bandHighBad($lwbsPct, 3, 2), 'Left-without-being-seen rate across the same window'),
-                $this->metricTile('Door to Provider', $doorToProvider, 'min', $this->bandHighBad($doorToProvider, 30, 20), 'Median provider delay for visits with complete timestamps'),
-                $this->metricTile('Block Utilization', $blockUtil, '%', $blockUtil >= 80 ? 'success' : ($blockUtil >= 70 ? 'warning' : 'critical'), "{$orCases} surgical cases in the 30 day review window"),
+                $this->metricTile('LWBS Rate', $lwbsPct, '%', $this->bandHighBad($lwbsPct ?? 0, 3, 2), $lwbsPct === null ? 'No ED visits are recorded in the last 30 days' : 'Left-without-being-seen rate across the same window'),
+                $this->metricTile('Door to Provider', $doorToProvider, 'min', $this->bandHighBad($doorToProvider ?? 0, 30, 20), $doorToProvider === null ? 'No visit in the last 30 days has a provider-seen time' : 'Median provider delay for visits with complete timestamps'),
+                $this->metricTile('Block Utilization', $blockUtil, '%', $blockUtil >= 80 ? 'success' : ($blockUtil >= 70 ? 'warning' : 'critical'), $blockUtil === null ? 'No block utilization is recorded in the last 30 days' : "{$orCases} surgical cases in the 30 day review window"),
             ],
             'trends' => [
                 'edArrivalsByWeek' => $this->weeklyCounts('prod.ed_visits', 'arrived_at', $start),
@@ -163,6 +175,8 @@ class OperationsAnalyticsService
     {
         $forecast = $this->predictionSummary();
         $live = $this->liveSummary();
+        $hasForecast = $forecast['predictionCount'] > 0;
+        $hasSurge = $hasForecast && $live['staffedBeds'] > 0;
         $surgeStatus = $forecast['bedNeed'] > 8 || $live['occupancyPct'] >= 92
             ? 'critical'
             : ($forecast['bedNeed'] > 0 || $live['occupancyPct'] >= 85 ? 'warning' : 'success');
@@ -171,10 +185,10 @@ class OperationsAnalyticsService
             'generatedAtIso' => now()->toIso8601String(),
             'section' => 'predictive',
             'metrics' => [
-                $this->metricTile('Expected Demand', $forecast['demandExpected'], 'beds', $forecast['demandExpected'] >= 20 ? 'warning' : 'info', 'RTDC demand forecast for the selected service date'),
-                $this->metricTile('Weighted Discharges', $forecast['weightedDischarges'], 'pts', 'info', 'Clinician-weighted definite, probable, and possible discharges'),
-                $this->metricTile('Bed Need', $forecast['bedNeed'], 'beds', $forecast['bedNeed'] > 8 ? 'critical' : ($forecast['bedNeed'] > 0 ? 'warning' : 'success'), 'Positive values indicate demand exceeds expected capacity relief'),
-                $this->metricTile('Surge Probability', $forecast['surgeProbability'], '%', $surgeStatus, 'Heuristic warning based on occupancy, bed need, ED boarding, and transport risk'),
+                $this->metricTile('Expected Demand', $hasForecast ? $forecast['demandExpected'] : null, 'beds', $forecast['demandExpected'] >= 20 ? 'warning' : 'info', $hasForecast ? 'RTDC demand forecast for the selected service date' : self::NO_PREDICTIONS),
+                $this->metricTile('Weighted Discharges', $hasForecast ? $forecast['weightedDischarges'] : null, 'pts', 'info', $hasForecast ? 'Clinician-weighted definite, probable, and possible discharges' : self::NO_PREDICTIONS),
+                $this->metricTile('Bed Need', $hasForecast ? $forecast['bedNeed'] : null, 'beds', $forecast['bedNeed'] > 8 ? 'critical' : ($forecast['bedNeed'] > 0 ? 'warning' : 'success'), $hasForecast ? 'Positive values indicate demand exceeds expected capacity relief' : self::NO_PREDICTIONS),
+                $this->metricTile('Surge Probability', $hasSurge ? $forecast['surgeProbability'] : null, '%', $surgeStatus, $hasSurge ? 'Rule-based score from occupancy, bed need and ED boarding; not a statistical probability' : ($hasForecast ? self::NO_CENSUS : self::NO_PREDICTIONS)),
             ],
             'forecast' => $forecast,
             'sourceMap' => $this->sourceMap(),
@@ -225,7 +239,7 @@ class OperationsAnalyticsService
             'section' => 'process-intelligence',
             'metrics' => [
                 $this->metricTile('Event Coverage', $eventTotal, '7d events', $eventTotal > 0 ? 'success' : 'warning', 'Canonical operational and transport events available for process mining'),
-                $this->metricTile('Placement Cycle', $placementMedian, 'min', $this->bandHighBad($placementMedian, 120, 60), 'Median bed request to placement decision interval'),
+                $this->metricTile('Placement Cycle', $placementMedian, 'min', $this->bandHighBad($placementMedian ?? 0, 120, 60), $placementMedian === null ? 'No placement decisions are recorded in the last 7 days' : 'Median bed request to placement decision interval'),
                 $this->metricTile('Process Variants', count($operationalEvents) + count($transportEvents), 'types', 'info', 'Distinct event types observed in the seven day event log'),
                 $this->metricTile('Open Barriers', $openBarriers, 'items', $openBarriers > 0 ? 'warning' : 'success', 'Active blockers available for causal follow-up'),
             ],
@@ -261,7 +275,6 @@ class OperationsAnalyticsService
                     $score = match ($item['status']) {
                         'critical' => 90,
                         'warning' => 70,
-                        'success' => 30,
                         default => 50,
                     };
 
@@ -269,7 +282,7 @@ class OperationsAnalyticsService
                         'title' => $item['title'],
                         'owner' => $item['owner'],
                         'impact' => $item['impact'],
-                        'confidence' => $item['status'] === 'success' ? 'medium' : 'high',
+                        'confidence' => 'high',
                         'score' => $score,
                         'route' => $item['route'],
                     ];
@@ -306,14 +319,15 @@ class OperationsAnalyticsService
         $simulation = $this->simulations->runCapacityWorkbench();
         $impact = $this->attribution->dashboard();
         $summary = $simulation['summary'];
+        $hasCensus = $this->houseCensus->houseTotals()['staffedBeds'] > 0;
 
         return [
             'generatedAtIso' => now()->toIso8601String(),
             'section' => 'workbench',
             'metrics' => [
                 $this->metricTile('Scenario Count', $summary['scenarioCount'], 'plans', 'info', 'Persisted deterministic scenarios calculated from live demand and capacity'),
-                $this->metricTile('Current Net Forecast', $summary['currentNetBeds'], 'beds', $summary['currentNetBeds'] < 0 ? 'critical' : ($summary['currentNetBeds'] <= 3 ? 'warning' : 'success'), 'Baseline before scenario intervention'),
-                $this->metricTile('Best Net Forecast', $summary['bestNetBeds'], 'beds', $summary['bestNetBeds'] < 0 ? 'warning' : 'success', 'Highest resulting bed position among modeled options'),
+                $this->metricTile('Current Net Forecast', $hasCensus ? $summary['currentNetBeds'] : null, 'beds', $summary['currentNetBeds'] < 0 ? 'critical' : ($summary['currentNetBeds'] <= 3 ? 'warning' : 'success'), $hasCensus ? 'Baseline before scenario intervention' : self::NO_CENSUS),
+                $this->metricTile('Best Net Forecast', $hasCensus ? $summary['bestNetBeds'] : null, 'beds', $summary['bestNetBeds'] < 0 ? 'warning' : 'success', $hasCensus ? 'Highest resulting bed position among modeled options' : self::NO_CENSUS),
                 $this->metricTile('Measured Interventions', $impact['summary']['totalInterventions'], 'records', $impact['summary']['totalInterventions'] > 0 ? 'success' : 'info', 'Completed actions and PDSA cycles with attribution windows'),
             ],
             'simulation' => $simulation,
@@ -547,16 +561,6 @@ class OperationsAnalyticsService
             ];
         }
 
-        if ($queue === []) {
-            $queue[] = [
-                'title' => 'No high-risk operating signals detected',
-                'owner' => 'Operations command team',
-                'impact' => 'Stable',
-                'status' => 'success',
-                'route' => '/dashboard',
-            ];
-        }
-
         return array_slice($queue, 0, 6);
     }
 
@@ -573,10 +577,10 @@ class OperationsAnalyticsService
             ->where('is_deleted', false)
             ->whereNotNull('provider_seen_at')
             ->count();
-        $edCompleteness = $edTotal > 0 ? (int) round($edWithProvider / $edTotal * 100) : 100;
+        $edCompleteness = $edTotal > 0 ? (int) round($edWithProvider / $edTotal * 100) : null;
         $activeTransport = $this->activeTransportQuery()->count();
         $transportWithNeed = $this->activeTransportQuery()->whereNotNull('needed_at')->count();
-        $transportCompleteness = $activeTransport > 0 ? (int) round($transportWithNeed / $activeTransport * 100) : 100;
+        $transportCompleteness = $activeTransport > 0 ? (int) round($transportWithNeed / $activeTransport * 100) : null;
         $latestBlock = $this->latestTimestamp('prod.block_utilization', 'date');
         $activePdsa = (int) DB::table('prod.pdsa_cycles')
             ->whereIn('status', ['planned', 'active'])
@@ -588,16 +592,16 @@ class OperationsAnalyticsService
             ->where('owner', '<>', '')
             ->where('is_deleted', false)
             ->count();
-        $pdsaOwnership = $activePdsa > 0 ? (int) round($ownedPdsa / $activePdsa * 100) : 100;
+        $pdsaOwnership = $activePdsa > 0 ? (int) round($ownedPdsa / $activePdsa * 100) : null;
         $latestEvent = $this->latestTimestamp('prod.operational_events', 'occurred_at');
 
         $checks = [
             $this->qualityCheck('Census freshness', $this->freshnessStatus($latestCensus, 120, 360), $this->freshnessLabel($latestCensus), 'prod.census_snapshots captured_at', 'capacity_census'),
             $this->qualityCheck('RTDC prediction presence', $predictionCount > 0 ? 'success' : 'warning', "{$predictionCount} predictions today", 'prod.rtdc_predictions service_date', 'rtdc_predictions'),
-            $this->qualityCheck('ED timestamp completeness', $this->completenessStatus($edCompleteness), "{$edCompleteness}% provider-seen coverage", 'prod.ed_visits provider_seen_at', 'ed_flow'),
-            $this->qualityCheck('Transport target completeness', $this->completenessStatus($transportCompleteness), "{$transportCompleteness}% active requests have needed_at", 'prod.transport_requests needed_at', 'transport_operations'),
+            $this->qualityCheck('ED timestamp completeness', $this->measuredCompletenessStatus($edCompleteness), $edCompleteness === null ? 'No ED visits in the last 24 hours to check' : "{$edCompleteness}% provider-seen coverage", 'prod.ed_visits provider_seen_at', 'ed_flow'),
+            $this->qualityCheck('Transport target completeness', $this->measuredCompletenessStatus($transportCompleteness), $transportCompleteness === null ? 'No active transport requests to check' : "{$transportCompleteness}% active requests have needed_at", 'prod.transport_requests needed_at', 'transport_operations'),
             $this->qualityCheck('OR utilization recency', $this->freshnessStatus($latestBlock, 60 * 24 * 30, 60 * 24 * 60), $this->freshnessLabel($latestBlock), 'prod.block_utilization date', 'surgical_throughput'),
-            $this->qualityCheck('PDSA ownership', $this->completenessStatus($pdsaOwnership), "{$pdsaOwnership}% active cycles have owners", 'prod.pdsa_cycles owner', 'improvement_work'),
+            $this->qualityCheck('PDSA ownership', $this->measuredCompletenessStatus($pdsaOwnership), $pdsaOwnership === null ? 'No planned or active cycles to check' : "{$pdsaOwnership}% active cycles have owners", 'prod.pdsa_cycles owner', 'improvement_work'),
             $this->qualityCheck('Event spine freshness', $this->freshnessStatus($latestEvent, 60 * 24, 60 * 24 * 7), $this->freshnessLabel($latestEvent), 'prod.operational_events occurred_at', 'process_events'),
         ];
         $summary = [
@@ -623,15 +627,25 @@ class OperationsAnalyticsService
             ->all();
     }
 
-    private function metricTile(string $label, int|float|string $value, string $unit, string $status, string $detail): array
+    /** A null value means nothing was measured, which has no good or bad status. */
+    private function metricTile(string $label, int|float|string|null $value, string $unit, string $status, string $detail): array
     {
-        return $this->lineage->enrichMetric([
+        $metric = $this->lineage->enrichMetric([
             'label' => $label,
-            'value' => is_float($value) ? rtrim(rtrim(number_format($value, 1), '0'), '.') : (string) $value,
+            'value' => match (true) {
+                $value === null => null,
+                is_float($value) => rtrim(rtrim(number_format($value, 1), '0'), '.'),
+                default => (string) $value,
+            },
             'unit' => $unit,
-            'status' => $status,
+            'status' => $value === null ? 'neutral' : $status,
             'detail' => $detail,
         ]);
+
+        // Zero from a source with no records is unknown, so it cannot be a pass.
+        return $metric['status'] === 'success' && ($metric['sourceTrust']['missingSourceCount'] ?? 0) > 0
+            ? ['status' => 'neutral'] + $metric
+            : $metric;
     }
 
     private function recommendationImpact(string $riskLevel): string
@@ -736,6 +750,12 @@ class OperationsAnalyticsService
     // exact legacy strings ('critical'/'warning'/'success'), so a tile that
     // is crit at A0 is crit in its A3 trend by construction.
 
+    /** Nothing to check is not a pass; it warns, as a source with no records does. */
+    private function measuredCompletenessStatus(?int $pct): string
+    {
+        return $pct === null ? 'warning' : $this->completenessStatus($pct);
+    }
+
     private function completenessStatus(int $pct): string
     {
         return $this->statusEngine->lowBad($pct, 90, 75)->canon();
@@ -746,11 +766,11 @@ class OperationsAnalyticsService
         return $this->statusEngine->highBad($value, $critical, $warning)->canon();
     }
 
-    private function medianMinutes(string $sql, array $bindings): int
+    private function medianMinutes(string $sql, array $bindings): ?int
     {
-        $row = DB::selectOne($sql, $bindings);
+        $median = DB::selectOne($sql, $bindings)?->med_min;
 
-        return (int) round((float) ($row->med_min ?? 0));
+        return $median === null ? null : (int) round((float) $median);
     }
 
     private function weeklyCounts(string $table, string $dateColumn, Carbon $start): array

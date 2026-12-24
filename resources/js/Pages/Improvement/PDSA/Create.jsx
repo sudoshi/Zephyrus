@@ -6,17 +6,22 @@ import { ArrowLeft, ClipboardList } from 'lucide-react';
 /**
  * Improvement › PDSA › Create
  *
- * The "New PDSA Cycle" flow (route `improvement.pdsa.create`). Three "New PDSA
- * Cycle" buttons across the Improvement surface link here. The form captures the
- * Plan phase; Do / Study / Act are populated as the cycle progresses. Submission
- * POSTs to `improvement.pdsa.store`, which persists the cycle and redirects to
- * its detail page.
+ * The "New PDSA Cycle" flow (route `improvement.pdsa.create`). The form captures the
+ * Plan phase. `prefill` is a draft from a barrier, root cause or opportunity link,
+ * already limited by the server; only submitting (POST `improvement.pdsa.store`)
+ * saves anything.
  */
-const Create = ({ auth }) => {
+const DRAFT_ORIGIN = {
+  sample_root_cause: 'This draft came from a sample root cause, not from recorded evidence.',
+  barrier: 'This draft came from a reported barrier.',
+  opportunity: 'This draft came from a recorded improvement opportunity.',
+};
+
+const Create = ({ prefill = null }) => {
   const { data, setData, post, processing, errors } = useForm({
-    title: '',
-    objective: '',
-    rationale: '',
+    title: prefill?.title ?? '',
+    objective: prefill?.objective ?? '',
+    rationale: prefill?.rationale ?? '',
     prediction: '',
     owner: '',
     dueDate: '',
@@ -52,11 +57,17 @@ const Create = ({ auth }) => {
             </div>
             <p className="mt-1 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
               Define the <span className="font-medium">Plan</span> — what you will test and what you
-              predict will happen. Do, Study and Act are recorded as the cycle runs.
+              predict will happen.
             </p>
           </div>
 
           <div className="p-6 space-y-5">
+            {prefill && (
+              <p role="note" className="rounded-md border border-healthcare-info/30 bg-healthcare-info/5 px-3 py-2 text-sm text-healthcare-text-secondary dark:border-healthcare-info-dark/30 dark:bg-healthcare-info-dark/10 dark:text-healthcare-text-secondary-dark">
+                {DRAFT_ORIGIN[prefill.source] ?? 'This draft came from a link.'}
+                {' '}Check and correct every field. Nothing is saved until you select “Create cycle”.
+              </p>
+            )}
             <Field label="Cycle title" htmlFor="title" error={errors.title}>
               <input id="title" type="text" value={data.title} onChange={set('title')}
                 placeholder="e.g. Reduce AM discharge order delays on 5-West"

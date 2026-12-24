@@ -1,10 +1,7 @@
 // resources/js/features/arena/reviewFixture.ts
 //
-// A single valid Flow-Review artifact so the movement renders real shapes before
-// the backend loop (FlowReviewService + /api/arena/review) ships. It is parsed
-// through arenaReviewResponseSchema exactly like a live response, so when the
-// endpoint lands, flipping USE_REVIEW_FIXTURE (FlowReviewMovement) to false is
-// the only change. Data mirrors the Summit Regional synthetic dataset.
+// A valid Flow-Review artifact for tests only. No page may import it: a sample
+// review looks exactly like a real one.
 import type { ArenaReviewResponse } from './reviewSchema';
 
 export const REVIEW_FIXTURE: ArenaReviewResponse = {

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ChangeWorkflowRequest;
+use App\Http\Requests\Improvement\PrefillPdsaCycleRequest;
 use App\Http\Requests\Improvement\StorePdsaCycleRequest;
 use App\Models\PdsaCycle;
 use App\Services\Dashboard\PerioperativeMetricsService;
@@ -11,7 +12,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -64,6 +64,7 @@ class DashboardController extends Controller
         return Inertia::render('Improvement/Bottlenecks', [
             'workflow' => auth()->user()->workflow_preference,
             'bottlenecks' => $this->dashboardService->getBottleneckStats(),
+            'sampleResources' => config('demo.enabled') ? $this->dashboardService->getSampleResourceUtilization() : [],
         ]);
     }
 
@@ -73,7 +74,8 @@ class DashboardController extends Controller
 
         return Inertia::render('Improvement/RootCause', [
             'workflow' => 'improvement',
-            'rootCauses' => $this->dashboardService->getRootCauses(),
+            'sampleEvidence' => (bool) config('demo.enabled'),
+            'rootCauses' => config('demo.enabled') ? $this->dashboardService->getRootCauses() : [],
         ]);
     }
 
@@ -99,24 +101,9 @@ class DashboardController extends Controller
     public function active(Request $request): InertiaResponse
     {
         return Inertia::render('Improvement/Active', [
-            'cycles' => $this->dashboardService->getActiveCycles(),
-            'reportedBarriers' => DB::table('prod.barriers as b')
-                ->leftJoin('prod.units as u', 'u.unit_id', '=', 'b.unit_id')
-                ->leftJoin('hosp_ref.ancillary_barrier_reasons as r', 'r.reason_code', '=', 'b.reason_code')
-                ->where('b.status', 'open')->where('b.is_deleted', false)
-                ->orderByDesc('b.opened_at')->limit(20)
-                ->get(['b.barrier_id', 'b.category', 'b.reason_code', 'b.description', 'b.owner', 'b.opened_at', 'u.name as unit_name', 'r.department', 'r.label as reason_label'])
-                ->map(fn (object $barrier): array => [
-                    'barrierId' => (int) $barrier->barrier_id,
-                    'category' => $barrier->category,
-                    'reasonCode' => $barrier->reason_code,
-                    'label' => $barrier->reason_label ?? 'Operational barrier',
-                    'description' => $barrier->description,
-                    'owner' => $barrier->owner,
-                    'unitLabel' => $barrier->unit_name,
-                    'department' => $barrier->department,
-                    'openedAt' => Carbon::parse($barrier->opened_at)->toAtomString(),
-                ])->all(),
+            'cycles' => $this->dashboardService->getPdsaCycles('active'),
+            'cycleCounts' => $this->dashboardService->getPdsaCycleCounts(),
+            'reportedBarriers' => $this->dashboardService->getOpenBarriers(),
         ]);
     }
 
@@ -132,11 +119,18 @@ class DashboardController extends Controller
         ]);
     }
 
-    public function pdsaShow(Request $request, $id): InertiaResponse
+    /** Opens the form, prefilled when a draft link was followed. Nothing is saved here. */
+    public function pdsaCreate(PrefillPdsaCycleRequest $request): InertiaResponse
     {
-        return Inertia::render('Improvement/PDSA/Show', [
-            'cycle' => $this->dashboardService->getPdsaCycle($id),
-        ]);
+        return Inertia::render('Improvement/PDSA/Create', ['prefill' => $request->prefill()]);
+    }
+
+    public function pdsaShow(Request $request, string $id): InertiaResponse
+    {
+        $cycle = $this->dashboardService->getPdsaCycle($id);
+        abort_if($cycle === null, 404);
+
+        return Inertia::render('Improvement/PDSA/Show', ['cycle' => $cycle]);
     }
 
     /**

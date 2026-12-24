@@ -133,8 +133,7 @@ export async function fetchArenaCapacity(): Promise<unknown> {
   return res.data;
 }
 
-// --- 48-Hour Flow Review (persisted artifact; the /review endpoint lands in the
-// backend loop phase — until then the FE renders a fixture, see reviewFixture.ts) ---
+// --- 48-Hour Flow Review (persisted artifact) ---
 
 export async function fetchArenaReview(windowRef?: string): Promise<unknown> {
   const res = await axios.get('/api/arena/review', {

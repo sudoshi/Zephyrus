@@ -49,7 +49,7 @@ class DashboardServiceTest extends TestCase
 
         $this->assertArrayHasKey('stats', $data);
         $this->assertArrayHasKey('active', $data['stats']);
-        $this->assertArrayHasKey('avgResolutionTime', $data['stats']);
+        $this->assertArrayNotHasKey('avgResolutionTime', $data['stats']);
         $this->assertArrayHasKey('patientImpact', $data['stats']);
     }
 
@@ -58,7 +58,6 @@ class DashboardServiceTest extends TestCase
         $data = $this->service->getBottleneckStats();
 
         $this->assertIsInt($data['stats']['active']);
-        $this->assertIsNumeric($data['stats']['avgResolutionTime']);
         $this->assertIsNumeric($data['stats']['patientImpact']);
     }
 
@@ -133,12 +132,7 @@ class DashboardServiceTest extends TestCase
         }
     }
 
-    public function test_active_cycles_returns_an_array(): void
-    {
-        $this->assertIsArray($this->service->getActiveCycles());
-    }
-
-    public function test_active_cycles_have_required_fields(): void
+    public function test_active_cycles_carry_the_recorded_status_and_no_derived_phase(): void
     {
         PdsaCycle::create([
             'title' => 'Reduce discharge order-to-departure time',
@@ -146,39 +140,17 @@ class DashboardServiceTest extends TestCase
             'started_at' => now(),
         ]);
 
-        $cycles = $this->service->getActiveCycles();
+        $cycles = $this->service->getPdsaCycles('active');
 
-        $this->assertNotEmpty($cycles);
-
-        foreach ($cycles as $cycle) {
-            $this->assertArrayHasKey('id', $cycle);
-            $this->assertArrayHasKey('title', $cycle);
-            $this->assertArrayHasKey('status', $cycle);
-            $this->assertArrayHasKey('currentPhase', $cycle);
-            $this->assertArrayHasKey('progress', $cycle);
-        }
+        $this->assertCount(1, $cycles);
+        $this->assertSame('active', $cycles[0]['status']);
+        $this->assertArrayNotHasKey('currentPhase', $cycles[0]);
+        $this->assertArrayNotHasKey('progress', $cycles[0]);
     }
 
-    public function test_active_cycles_have_valid_progress_values(): void
+    public function test_pdsa_cycle_is_null_when_not_found(): void
     {
-        PdsaCycle::create([
-            'title' => 'Reduce discharge order-to-departure time',
-            'status' => 'active',
-            'started_at' => now(),
-        ]);
-
-        foreach ($this->service->getActiveCycles() as $cycle) {
-            $this->assertGreaterThanOrEqual(0, $cycle['progress']);
-            $this->assertLessThanOrEqual(100, $cycle['progress']);
-        }
-    }
-
-    public function test_pdsa_cycle_echoes_the_requested_id_when_not_found(): void
-    {
-        $cycle = $this->service->getPdsaCycle('42');
-
-        $this->assertIsArray($cycle);
-        $this->assertSame('42', $cycle['id']);
+        $this->assertNull($this->service->getPdsaCycle('42'));
     }
 
     public function test_pdsa_cycle_maps_a_persisted_cycle_onto_the_show_shape(): void
@@ -194,9 +166,8 @@ class DashboardServiceTest extends TestCase
 
         $this->assertSame($persisted->pdsa_cycle_id, $cycle['id']);
         $this->assertSame($persisted->title, $cycle['title']);
-        $this->assertArrayHasKey('plan', $cycle);
-        $this->assertArrayHasKey('study', $cycle);
-        $this->assertContains($cycle['status'], ['Plan', 'Do', 'Study', 'Act']);
+        $this->assertSame($persisted->objective, $cycle['objective']);
+        $this->assertSame('active', $cycle['status']);
     }
 
     public function test_updates_user_workflow_preference(): void
