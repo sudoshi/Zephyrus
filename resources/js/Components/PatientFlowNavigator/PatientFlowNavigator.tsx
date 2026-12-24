@@ -1,3 +1,5 @@
+import HospitalGuide from './HospitalGuide';
+import type { Space, Visit } from './hospitalDirectory';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePage } from '@inertiajs/react';
 import {
@@ -325,6 +327,12 @@ export default function PatientFlowNavigator({
   const mountedAtMs = useMemo(() => Date.now(), []);
   const [nowMs, setNowMs] = useState(mountedAtMs);
   const nowMsRef = useRef(mountedAtMs);
+  const [spaces, setSpaces] = useState<Space[]>([]);
+  // Preserve operational deep links and the embedded ED dashboard.
+  const [visit, setVisit] = useState<Visit | null>(() =>
+    initialFloor === 'all' && typeof window !== 'undefined' && !window.location.search ? {} : null,
+  );
+  const visiting = !!visit && spaces.length > 0;
   const handoff = useMemo(() => parseHandoff(), []);
   const [timeWindow, setTimeWindow] = useState({
     start: mountedAtMs - LIVE_WINDOW_HALF_MS,
@@ -1442,7 +1450,8 @@ export default function PatientFlowNavigator({
       lastRoundsKeyRef.current = '';
       scene.loadModel(
         summary.model_url,
-        () => {
+        (modelSpaces) => {
+          setSpaces(modelSpaces.some((space) => space.category === 'floor') ? modelSpaces : []);
           lastBucketKeyRef.current = '';
           lastRoundsKeyRef.current = '';
           refreshScene();
@@ -1853,12 +1862,20 @@ export default function PatientFlowNavigator({
     sceneRef.current?.setCameraView(view.camera);
   }, [views]);
 
+  useEffect(() => {
+    sceneRef.current?.setVisit(spaces, visiting ? visit : null, setVisit);
+  }, [spaces, visit, visiting, sceneNonce]);
+
   // N-6/E-5: the ONE window keymap — H home, F focus selection (else active
   // patients), N now, ? shortcut sheet, Escape clear selection + close
   // panels. Typing contexts are left alone for every key, Escape included
   // (inside Find, Escape clears only the field via the input's own handler).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (visiting) {
+        if (event.key === 'Escape' && !(event.target instanceof HTMLSelectElement)) setVisit(null);
+        return;
+      }
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || target?.isContentEditable) return;
@@ -1893,7 +1910,7 @@ export default function PatientFlowNavigator({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [closeJourney, dismissIntro, focusActivePatients, handleScrub, historical]);
+  }, [visiting, closeJourney, dismissIntro, focusActivePatients, handleScrub, historical]);
 
   // E3: keep the ortho toggle in sync when Home/canonical views exit plan view
   // (resetCamera drops ortho; the toolbar toggle must reflect that).
@@ -2170,7 +2187,7 @@ export default function PatientFlowNavigator({
   }, [lens, occupancy, openEddyWithPrefill]);
 
   return (
-    <section ref={containerRef} className="patient-flow-shell" aria-label="Patient Flow 4D Navigator">
+    <section ref={containerRef} className={visiting ? 'patient-flow-shell is-visiting' : 'patient-flow-shell'} aria-label="Patient Flow 4D Navigator">
       <canvas ref={canvasRef} className="patient-flow-canvas" aria-label="Patient flow 3D navigator" />
 
       {error && (
@@ -2198,7 +2215,12 @@ export default function PatientFlowNavigator({
         </div>
       )}
 
+      {visiting && <HospitalGuide spaces={spaces} visit={visit} change={setVisit} />}
       <NavigatorToolbar
+        onExplore={spaces.length ? () => {
+          const level = spaces.find(s => s.category === 'floor' && String(s.floor) === filters.floor);
+          setVisit({ level });
+        } : undefined}
         summary={summary}
         ambient={ambient}
         lensTitle={lens ? lens.role_id.replaceAll('_', ' ') : null}
@@ -2393,7 +2415,7 @@ export default function PatientFlowNavigator({
         </div>
       )}
 
-      {introOpen && (
+      {introOpen && !visiting && (
         <NavigatorIntro
           stops={introStopList}
           index={introIndex}

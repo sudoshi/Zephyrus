@@ -108,12 +108,29 @@ test.describe('Patient Flow 4D Navigator — rendered scene (F5)', () => {
     expect(Number.isFinite(budget.frameP95)).toBe(true);
   });
 
+  test('visits a ward and individual rooms from the hospital directory', async ({ page }) => {
+    await page.goto('/rtdc/patient-flow-navigator');
+    test.skip(!(await waitForSceneReady(page)), 'WebGL unavailable');
+    const guide = page.getByRole('navigation', { name: 'Virtual hospital' });
+    await guide.getByLabel('Floor').selectOption('FLOOR-L4');
+    await guide.getByLabel('Department').selectOption('Adult Med/Surg A');
+    await guide.getByLabel('Room or space').selectOption('MS4A-R001');
+    await page.getByRole('button', { name: 'Eye level' }).click();
+    await guide.getByLabel('Next space').click();
+    await expect(guide.getByLabel('Room or space')).toHaveValue('MS4A-R002');
+    await guide.getByLabel('Previous space').click();
+    await expect(page.locator('.hospital-guide footer')).toContainText('MS4A-B001');
+    await page.getByRole('button', { name: 'Patient Flow 4D' }).click();
+    await expect(guide).toBeHidden();
+  });
+
   test('a layer rebuild keeps the scene rendering', async ({ page }) => {
     const response = await page.goto('/rtdc/patient-flow-navigator', { waitUntil: 'commit' });
     test.skip(response?.status() === 404, 'route unavailable');
     const ready = await waitForSceneReady(page);
     test.skip(!ready, 'scene did not boot');
 
+    await page.getByRole('button', { name: /Patient Flow 4D/ }).click();
     // Toggling the Census layer forces a bucketed heavy-layer rebuild.
     const census = page.getByRole('switch', { name: 'Census' });
     await expect(census).toBeVisible({ timeout: 10_000 });

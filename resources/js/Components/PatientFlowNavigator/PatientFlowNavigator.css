@@ -2447,3 +2447,62 @@
   box-shadow: 0 0 0 4px rgba(224, 163, 63, 0.15);
   pointer-events: none;
 }
+
+.patient-flow-shell.is-visiting > :not(.patient-flow-canvas,.hospital-guide,.patient-flow-context-lost,.patient-flow-error) {
+  display: none !important;
+}
+.hospital-guide {
+  position: absolute;
+  inset: 14px;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 8px;
+  font: 13px/1.4 system-ui, sans-serif;
+  color: white;
+}
+.hospital-guide header, .hospital-guide nav, .hospital-guide footer {
+  border-radius: 14px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgb(14 41 57 / 94%);
+  box-shadow: 0 5px 18px #1234;
+  max-width: 100%;
+}
+.hospital-guide header, .hospital-guide nav { pointer-events: auto; }
+.hospital-guide strong { padding: 0 10px; font-size: 15px; }
+.hospital-guide label { min-width: 0; font-size: 11px; color: #bfe6eb; }
+.hospital-guide select {
+  display: block;
+  width: 210px;
+  max-width: 100%;
+  border: 0;
+  padding: 5px 26px 5px 8px;
+  border-radius: 6px;
+  color: #0c3342;
+  background-color: #f6fafc;
+  font-size: 13px;
+}
+.hospital-guide button, .patient-flow-toolbar .hospital-entry {
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: white;
+  background: #096d72;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.hospital-guide button:hover,.patient-flow-toolbar .hospital-entry:hover { background: #088288; }
+.hospital-guide button:disabled { opacity: .45; }
+.hospital-guide nav div { display: flex; gap: 4px; }
+.hospital-guide footer { margin-top: auto; text-align: center; font-size: 12px; padding-inline: 18px; }
+.patient-flow-toolbar .hospital-entry { width: 100%; margin-bottom: 10px; font-size: 13px; }
+@media (max-width: 760px) {
+  .hospital-guide { inset: 6px; }
+  .hospital-guide header, .hospital-guide nav { flex-wrap: wrap; justify-content: center; }
+  .hospital-guide strong { order: -1; width: 100%; text-align: center; font-size: 13px; }
+  .hospital-guide label { flex: 1 1 80px; }
+  .hospital-guide nav div { flex-basis: 100%; justify-content: center; }
+}
