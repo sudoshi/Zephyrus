@@ -15,13 +15,12 @@ use Illuminate\Support\Facades\DB;
  * then by how long they have been waiting. KPI tiles summarise the queue;
  * supporting series describe the ESI mix and the longest current waits.
  *
- * Fields with no source system in prod.ed_visits — chief complaint, triage
- * room, and patient display name — are DETERMINISTICALLY enriched per
- * ed_visit_id (a stable CRC32 hash, never random) so the demo is stable across
- * page loads. Query idioms mirror App\Services\Dashboard\EdDashboardService.
+ * prod.ed_visits records no chief complaint, room or patient name. The first two
+ * come from SimulatedEdDetail (demo mode only, listed in `simulatedFields`); a
+ * name is never made up, so rows are identified by visit.
+ * Query idioms mirror App\Services\Dashboard\EdDashboardService.
  *
- * Deterministic and safe on empty tables: every accessor returns zeros / empty
- * arrays rather than throwing. is_deleted = false is enforced everywhere.
+ * Safe on empty tables: counts are zero and unobserved medians are null. is_deleted = false is enforced everywhere.
  */
 class TriageService
 {
@@ -42,32 +41,20 @@ class TriageService
         5 => ['label' => 'Non-Urgent', 'targetMinutes' => 120],
     ];
 
-    /**
-     * Deterministic chief-complaint pools keyed by ESI level. A stable hash of
-     * ed_visit_id selects one entry, so a given visit always shows the same
-     * clinically-plausible complaint for its acuity.
-     *
-     * @var array<int,list<string>>
-     */
-    private const COMPLAINTS = [
-        1 => ['Cardiac Arrest', 'Major Trauma', 'Respiratory Failure', 'Unresponsive'],
-        2 => ['Chest Pain', 'Stroke Symptoms', 'Severe Dyspnea', 'Sepsis', 'Altered Mental Status'],
-        3 => ['Abdominal Pain', 'Fever', 'Flank Pain', 'Severe Headache', 'Vomiting'],
-        4 => ['Laceration', 'Minor Injury', 'Back Pain', 'Sprain', 'Ear Pain'],
-        5 => ['Medication Refill', 'Suture Removal', 'Rash', 'Cold Symptoms', 'Dental Pain'],
-    ];
+    /** Arrival-to-triage target; applies until an ESI level sets its own target. */
+    private const TRIAGE_TARGET_MINUTES = 10;
 
-    /** Deterministic triage-room labels. */
-    private const TRIAGE_ROOMS = ['Triage A', 'Triage B', 'Triage C', 'Fast Track 1', 'Fast Track 2'];
+    public function __construct(private readonly SimulatedEdDetail $simulated) {}
 
     /**
      * Assemble the full Triage board payload.
      *
      * @return array{
-     *     kpis: array<string,int>,
+     *     kpis: array<string,int|null>,
      *     esiBreakdown: list<array{esi:int,label:string,count:int,targetMinutes:int,overTarget:int,medianWaitMinutes:?int}>,
      *     longestWaits: list<array<string,mixed>>,
      *     queue: list<array<string,mixed>>,
+     *     simulatedFields: list<string>,
      *     generatedAt: string
      * }
      */
@@ -85,6 +72,7 @@ class TriageService
             'esiBreakdown' => $esiBreakdown,
             'longestWaits' => $longestWaits,
             'queue' => $queue,
+            'simulatedFields' => $this->simulated->label(['chief complaint', 'room']),
             'generatedAt' => $now->toIso8601String(),
         ];
     }
@@ -126,18 +114,16 @@ class TriageService
     // -----------------------------------------------------------------------
 
     /**
-     * In-department cohort ordered by acuity then by descending wait, each row
-     * enriched with a deterministic chief complaint, triage room, and display
-     * name. Status is derived from real timestamps (triage / provider state).
+     * In-department cohort ordered by acuity then by descending wait. Status is
+     * derived from real timestamps (triage / provider state).
      *
      * @return list<array{
      *     id:string,
      *     patientRef:string,
-     *     patientName:string,
-     *     esi:int,
+     *     esi:int|null,
      *     esiLabel:string,
-     *     chiefComplaint:string,
-     *     triageRoom:string,
+     *     chiefComplaint:string|null,
+     *     triageRoom:string|null,
      *     arrivedAt:string,
      *     waitMinutes:int,
      *     doorToTriage:int|null,
@@ -164,38 +150,44 @@ class TriageService
         $queue = [];
         foreach ($rows as $row) {
             $id = (int) $row->ed_visit_id;
-            $esi = $row->esi_level === null ? 3 : max(1, min(5, (int) $row->esi_level));
-            $meta = self::ESI_META[$esi];
+            $esi = $row->esi_level === null ? null : max(1, min(5, (int) $row->esi_level));
+            $targetMinutes = match (true) {
+                $esi !== null => self::ESI_META[$esi]['targetMinutes'],
+                $row->triaged_at === null => self::TRIAGE_TARGET_MINUTES,
+                default => null,
+            };
 
             $arrived = Carbon::parse($row->arrived_at);
-            $waitMinutes = max(0, (int) round($arrived->diffInMinutes($now, false)));
+            // The wait is over once a provider sees the patient.
+            $waitUntil = $row->provider_seen_at === null ? $now : Carbon::parse($row->provider_seen_at);
+            $waitMinutes = max(0, (int) round($arrived->diffInMinutes($waitUntil, false)));
 
             $doorToTriage = $row->triaged_at !== null
                 ? max(0, (int) round($arrived->diffInMinutes(Carbon::parse($row->triaged_at), false)))
                 : null;
 
-            [$status, $statusTone] = $this->statusFor($row, $waitMinutes, $meta['targetMinutes']);
+            [$status, $statusTone] = $this->statusFor($row, $waitMinutes, $targetMinutes ?? 0);
 
             $queue[] = [
                 'id' => 'V'.str_pad((string) $id, 4, '0', STR_PAD_LEFT),
                 'patientRef' => (string) $row->patient_ref,
-                'patientName' => $this->patientName($id),
                 'esi' => $esi,
-                'esiLabel' => $meta['label'],
-                'chiefComplaint' => $this->chiefComplaint($id, $esi),
-                'triageRoom' => $this->triageRoom($id),
+                'esiLabel' => $esi === null ? 'No ESI recorded' : self::ESI_META[$esi]['label'],
+                'chiefComplaint' => $this->simulated->complaint($id, $esi),
+                'triageRoom' => $this->simulated->triageRoom($id),
                 'arrivedAt' => $arrived->toIso8601String(),
                 'waitMinutes' => $waitMinutes,
                 'doorToTriage' => $doorToTriage,
                 'status' => $status,
                 'statusTone' => $statusTone,
-                'overTarget' => $esi > 1 && $waitMinutes > $meta['targetMinutes'],
+                'overTarget' => $esi !== 1 && $targetMinutes !== null && $waitMinutes > $targetMinutes,
             ];
         }
 
-        // Acuity ascending (ESI-1 first), then longest wait first.
+        // Acuity ascending (ESI-1 first), then longest wait first. An unknown
+        // acuity could be anything, so it sorts ahead of the known ESI-3s.
         usort($queue, static function (array $a, array $b): int {
-            return $a['esi'] <=> $b['esi']
+            return ($a['esi'] ?? 2.5) <=> ($b['esi'] ?? 2.5)
                 ?: $b['waitMinutes'] <=> $a['waitMinutes'];
         });
 
@@ -211,19 +203,20 @@ class TriageService
      */
     private function statusFor(object $row, int $waitMinutes, int $targetMinutes): array
     {
+        // Direct bedding skips triage, so check for a provider first.
+        if ($row->provider_seen_at !== null) {
+            return ['In Treatment', 'success'];
+        }
+
         if ($row->triaged_at === null) {
             // Not yet triaged — the highest-priority queue state.
             return ['Awaiting Triage', 'critical'];
         }
 
-        if ($row->provider_seen_at === null) {
-            // Triaged, still waiting on a provider; escalate tone past target.
-            $tone = ($targetMinutes > 0 && $waitMinutes > $targetMinutes) ? 'warning' : 'info';
+        // Triaged, still waiting on a provider; escalate tone past target.
+        $tone = ($targetMinutes > 0 && $waitMinutes > $targetMinutes) ? 'warning' : 'info';
 
-            return ['Awaiting Provider', $tone];
-        }
-
-        return ['In Treatment', 'success'];
+        return ['Awaiting Provider', $tone];
     }
 
     // -----------------------------------------------------------------------
@@ -243,6 +236,9 @@ class TriageService
         $breaches = array_fill(1, 5, 0);
         $waits = array_fill(1, 5, []);
         foreach ($queue as $row) {
+            if ($row['esi'] === null) {
+                continue;
+            }
             $counts[$row['esi']]++;
             $waits[$row['esi']][] = (int) $row['waitMinutes'];
             if ($row['overTarget']) {
@@ -287,21 +283,20 @@ class TriageService
     }
 
     /**
-     * The five longest-waiting patients in the queue (already sorted by acuity
+     * The five patients who have waited longest for a provider (already sorted by acuity
      * then wait; here we re-rank purely by wait time for the watch-list).
      *
      * @param  list<array<string,mixed>>  $queue
-     * @return list<array{id:string,patientName:string,esi:int,esiLabel:string,chiefComplaint:string,waitMinutes:int,overTarget:bool}>
+     * @return list<array{id:string,esi:int|null,esiLabel:string,chiefComplaint:string|null,waitMinutes:int,overTarget:bool}>
      */
     private function longestWaits(array $queue): array
     {
-        $byWait = $queue;
+        $byWait = array_filter($queue, static fn (array $row): bool => $row['status'] !== 'In Treatment');
         usort($byWait, static fn (array $a, array $b): int => $b['waitMinutes'] <=> $a['waitMinutes']);
 
         return array_map(
             static fn (array $row): array => [
                 'id' => $row['id'],
-                'patientName' => $row['patientName'],
                 'esi' => $row['esi'],
                 'esiLabel' => $row['esiLabel'],
                 'chiefComplaint' => $row['chiefComplaint'],
@@ -325,8 +320,9 @@ class TriageService
      *     awaitingTriage:int,
      *     awaitingProvider:int,
      *     highAcuity:int,
+     *     withoutEsi:int,
      *     longestWaitMinutes:int,
-     *     medianDoorToTriage:int,
+     *     medianDoorToTriage:int|null,
      *     overTarget:int
      * }
      */
@@ -336,6 +332,7 @@ class TriageService
         $awaitingTriage = 0;
         $awaitingProvider = 0;
         $highAcuity = 0;
+        $withoutEsi = 0;
         $longestWait = 0;
         $overTarget = 0;
 
@@ -345,10 +342,12 @@ class TriageService
             } elseif ($row['status'] === 'Awaiting Provider') {
                 $awaitingProvider++;
             }
-            if ($row['esi'] <= 2) {
+            if ($row['esi'] === null) {
+                $withoutEsi++;
+            } elseif ($row['esi'] <= 2) {
                 $highAcuity++;
             }
-            if ($row['waitMinutes'] > $longestWait) {
+            if ($row['status'] !== 'In Treatment' && $row['waitMinutes'] > $longestWait) {
                 $longestWait = $row['waitMinutes'];
             }
             if ($row['overTarget']) {
@@ -361,6 +360,7 @@ class TriageService
             'awaitingTriage' => $awaitingTriage,
             'awaitingProvider' => $awaitingProvider,
             'highAcuity' => $highAcuity,
+            'withoutEsi' => $withoutEsi,
             'longestWaitMinutes' => $longestWait,
             'medianDoorToTriage' => $this->medianDoorToTriage($now),
             'overTarget' => $overTarget,
@@ -368,10 +368,10 @@ class TriageService
     }
 
     /**
-     * Median door-to-triage (minutes) over arrivals in the last 24h. Returns 0
-     * when no triaged visits exist in the window. Safe on empty tables.
+     * Median door-to-triage (minutes) over arrivals in the last 24h, or null when
+     * no visit in the window has been triaged.
      */
-    private function medianDoorToTriage(Carbon $now): int
+    private function medianDoorToTriage(Carbon $now): ?int
     {
         $window = $now->copy()->subHours(24);
 
@@ -386,47 +386,6 @@ class TriageService
             [$window->toDateTimeString(), $now->toDateTimeString()]
         );
 
-        return max(0, (int) ($median->d2t ?? 0));
-    }
-
-    // -----------------------------------------------------------------------
-    // Deterministic enrichment (stable per ed_visit_id, never random)
-    // -----------------------------------------------------------------------
-
-    /**
-     * Stable non-negative hash for a visit id, optionally salted so different
-     * attributes draw from independent but reproducible sequences.
-     */
-    private function hash(int $id, string $salt): int
-    {
-        return (int) (crc32($salt.':'.$id) & 0x7FFFFFFF);
-    }
-
-    /** Deterministic chief complaint plausible for the visit's acuity. */
-    private function chiefComplaint(int $id, int $esi): string
-    {
-        $pool = self::COMPLAINTS[$esi];
-
-        return $pool[$this->hash($id, 'complaint') % count($pool)];
-    }
-
-    /** Deterministic triage-room assignment. */
-    private function triageRoom(int $id): string
-    {
-        return self::TRIAGE_ROOMS[$this->hash($id, 'room') % count(self::TRIAGE_ROOMS)];
-    }
-
-    /**
-     * Deterministic, de-identified display name. ed_visits carries no PII, so a
-     * stable initial + masked id keeps the board human-readable without
-     * inventing real identities.
-     */
-    private function patientName(int $id): string
-    {
-        $initials = range('A', 'Z');
-        $first = $initials[$this->hash($id, 'first') % 26];
-        $last = $initials[$this->hash($id, 'last') % 26];
-
-        return sprintf('Patient %s.%s. #%04d', $first, $last, $id % 10000);
+        return $median?->d2t === null ? null : max(0, (int) $median->d2t);
     }
 }

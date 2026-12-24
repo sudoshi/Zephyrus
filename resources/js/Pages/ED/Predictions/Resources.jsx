@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
 import { Section, MetricGrid, Panel, EmptyState, metric } from '@/Components/system';
 import BarChart from '@/Components/Dashboard/Charts/BarChart';
+import { OperationalDataError } from '@/Components/Operations/OperationalDataState';
 import { Icon } from '@iconify/react';
 import { formatDurationHours } from '@/lib/duration';
 
@@ -13,50 +14,14 @@ import { formatDurationHours } from '@/lib/duration';
 // resource go? Rebuilt on the gold-standard design system: KPI wall is one
 // MetricGrid, the required-vs-available chart + allocation table + recommendation
 // /acuity lists live in Panels under Section headers (the resource-type toggle
-// lives in the Section `actions` slot). Values are computed live from
-// prod.ed_visits by ResourceOptimizationService; the authored demo literals keep
-// the page legible if it renders before props are wired.
-
-// --- demo fallbacks (used only when no live props arrive) -------------------
-const DEMO_AVAILABLE = { nurses: 6, providers: 3, beds: 40 };
+// lives in the Section `actions` slot). Values come from
+// ResourceOptimizationService; hours without a recorded roster are not compared.
 
 const formatRecommendationTime = (value) => {
   const match = String(value).match(/^Next\s+(\d+(?:\.\d+)?)h$/i);
 
   return match ? `Next ${formatDurationHours(Number(match[1]))}` : value;
 };
-
-const DEMO_FORECAST = [
-  { hour: '14:00', predictedArrivals: 7, weightedDemand: 16.4, requiredNurses: 6, requiredProviders: 3, requiredBeds: 11, availableNurses: 6, availableProviders: 3, availableBeds: 40, status: 'optimal' },
-  { hour: '15:00', predictedArrivals: 9, weightedDemand: 21.1, requiredNurses: 8, requiredProviders: 4, requiredBeds: 14, availableNurses: 6, availableProviders: 3, availableBeds: 40, status: 'critical' },
-  { hour: '16:00', predictedArrivals: 8, weightedDemand: 18.7, requiredNurses: 7, requiredProviders: 3, requiredBeds: 12, availableNurses: 6, availableProviders: 3, availableBeds: 40, status: 'warning' },
-  { hour: '17:00', predictedArrivals: 8, weightedDemand: 18.7, requiredNurses: 7, requiredProviders: 3, requiredBeds: 12, availableNurses: 6, availableProviders: 3, availableBeds: 40, status: 'warning' },
-  { hour: '18:00', predictedArrivals: 6, weightedDemand: 14.0, requiredNurses: 5, requiredProviders: 2, requiredBeds: 9, availableNurses: 6, availableProviders: 3, availableBeds: 40, status: 'optimal' },
-  { hour: '19:00', predictedArrivals: 5, weightedDemand: 11.7, requiredNurses: 4, requiredProviders: 2, requiredBeds: 8, availableNurses: 6, availableProviders: 3, availableBeds: 40, status: 'optimal' },
-  { hour: '20:00', predictedArrivals: 6, weightedDemand: 14.0, requiredNurses: 5, requiredProviders: 2, requiredBeds: 9, availableNurses: 6, availableProviders: 3, availableBeds: 40, status: 'optimal' },
-  { hour: '21:00', predictedArrivals: 5, weightedDemand: 11.7, requiredNurses: 4, requiredProviders: 2, requiredBeds: 8, availableNurses: 6, availableProviders: 3, availableBeds: 40, status: 'optimal' },
-];
-
-const DEMO_KPIS = {
-  peakArrivals: { value: 9, hour: '15:00', trend: 'up', trendValue: 9 },
-  nurseGap: { value: 2, hour: '15:00', trend: 'down', trendValue: 2 },
-  bedPressure: { value: 35, trend: 'up', trendValue: 35 },
-  highAcuityShare: { value: 23, trend: 'down', trendValue: 23 },
-};
-
-const DEMO_RECOMMENDATIONS = [
-  { id: 1, priority: 'critical', resource: 'Nursing', hour: '15:00', detail: 'Add 2 nurses for 9 predicted arrivals', delta: 2 },
-  { id: 2, priority: 'warning', resource: 'Nursing', hour: '16:00', detail: 'Add 1 nurse for 8 predicted arrivals', delta: 1 },
-  { id: 3, priority: 'warning', resource: 'Provider', hour: '15:00', detail: 'Add 1 provider to hold door-to-provider target', delta: 1 },
-];
-
-const DEMO_ACUITY_MIX = [
-  { label: 'Resuscitation', esi: 1, count: 0, pct: 3.0 },
-  { label: 'Emergent', esi: 2, count: 0, pct: 20.0 },
-  { label: 'Urgent', esi: 3, count: 0, pct: 48.0 },
-  { label: 'Semi-Urgent', esi: 4, count: 0, pct: 20.0 },
-  { label: 'Non-Urgent', esi: 5, count: 0, pct: 9.0 },
-];
 
 // --- status / priority → token helpers (healthcare-* only) ------------------
 const STATUS_TEXT = {
@@ -65,6 +30,7 @@ const STATUS_TEXT = {
   optimal: 'text-healthcare-success dark:text-healthcare-success-dark',
   success: 'text-healthcare-success dark:text-healthcare-success-dark',
   info: 'text-healthcare-info dark:text-healthcare-info-dark',
+  unknown: 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark',
 };
 
 const STATUS_DOT = {
@@ -72,19 +38,24 @@ const STATUS_DOT = {
   warning: 'bg-healthcare-warning dark:bg-healthcare-warning-dark',
   optimal: 'bg-healthcare-success dark:bg-healthcare-success-dark',
   info: 'bg-healthcare-info dark:bg-healthcare-info-dark',
+  unknown: 'border border-healthcare-border dark:border-healthcare-border-dark',
 };
+
+const NEUTRAL_TEXT = 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark';
 
 const STATUS_ICON = {
   critical: 'heroicons:exclamation-triangle',
   warning: 'heroicons:exclamation-circle',
   optimal: 'heroicons:check-circle',
   info: 'heroicons:information-circle',
+  unknown: 'heroicons:question-mark-circle',
 };
 
 const STATUS_LABEL = {
   critical: 'Understaffed',
   warning: 'Tight',
   optimal: 'Covered',
+  unknown: 'Not compared',
 };
 
 const PRIORITY_BADGE = {
@@ -132,19 +103,23 @@ const RESOURCE_VIEWS = {
   },
 };
 
+const AllocationCell = ({ required, available }) => (
+  <td className="px-4 py-3 text-right tabular-nums text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
+    <span className={available !== null && required > available ? STATUS_TEXT.critical : ''}>{required}</span>
+    <span className={NEUTRAL_TEXT}> / {available ?? 'unknown'}</span>
+  </td>
+);
+
 export default function Resources({
   kpis,
   forecast,
-  available,
-  recommendations,
-  acuityMix,
+  staffingRecorded = false,
+  arrivalsRecorded = false,
+  recommendations = [],
+  acuityMix = [],
   generatedAt = null,
 }) {
-  const k = kpis ?? DEMO_KPIS;
-  const rows = forecast && forecast.length > 0 ? forecast : DEMO_FORECAST;
-  const avail = available ?? DEMO_AVAILABLE;
-  const recs = recommendations && recommendations.length > 0 ? recommendations : DEMO_RECOMMENDATIONS;
-  const acuity = acuityMix && acuityMix.length > 0 ? acuityMix : DEMO_ACUITY_MIX;
+  const rows = useMemo(() => forecast ?? [], [forecast]);
 
   const [resourceView, setResourceView] = useState('nurses');
   const view = RESOURCE_VIEWS[resourceView];
@@ -184,68 +159,78 @@ export default function Resources({
   };
 
   const hasData = rows.length > 0;
-  const hoursAtRisk = rows.filter((r) => r.status !== 'optimal').length;
+  const hoursAtRisk = rows.filter((r) => r.status === 'critical' || r.status === 'warning').length;
+  const hoursNotCompared = rows.filter((r) => r.status === 'unknown').length;
   const totalPredicted = rows.reduce((acc, r) => acc + (r.predictedArrivals || 0), 0);
 
-  // KPI wall — pressure headline numbers. Status pairs the gap/pressure trend
-  // with tone; the label + value carry the meaning, never colour alone.
-  const kpiMetrics = [
-    metric({
-      key: 'peak-arrivals', label: 'Peak predicted arrivals', value: Number(k.peakArrivals.value),
-      status: 'info', caption: `Busiest hour at ${k.peakArrivals.hour}`,
-      definition: 'Highest predicted arrivals in any single hour of the horizon.',
-    }),
-    metric({
-      key: 'nurse-gap', label: 'Max nurse gap', value: Number(k.nurseGap.value),
-      status: k.nurseGap.value > 0 ? 'critical' : 'success', goodWhenDown: true,
-      caption: k.nurseGap.value > 0 ? `Shortfall at ${k.nurseGap.hour}` : 'Nursing fully covered',
-      definition: 'Largest shortfall of required vs available nurses across the horizon.',
-    }),
-    metric({
-      key: 'bed-pressure', label: 'Peak bed pressure', value: Number(k.bedPressure.value), unit: '%',
-      status: k.bedPressure.value >= 100 ? 'critical' : k.bedPressure.value >= 80 ? 'warning' : 'success',
-      target: 100, goodWhenDown: true, caption: 'Required vs available beds',
-      definition: 'Peak required beds as a share of available beds (100% = at capacity).',
-    }),
-    metric({
-      key: 'high-acuity-share', label: 'High-acuity share', value: Number(k.highAcuityShare.value), unit: '%',
-      status: k.highAcuityShare.value >= 25 ? 'warning' : 'success',
-      caption: 'ESI 1-2 of predicted mix',
-      definition: 'Predicted share of incoming patients triaged ESI 1-2.',
-    }),
-  ];
-
-  // Loading / unpopulated guard — render the skeleton if nothing resolved at all.
-  if (!hasData && !forecast) {
+  if (!kpis || !forecast) {
     return (
       <DashboardLayout>
         <Head title="Resource Optimization - Emergency" />
-        <PageContentLayout
-          title="Resource Optimization"
-          subtitle="Optimize resource allocation from predicted arrivals"
-        >
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              {[0, 1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="h-28 animate-pulse rounded-lg bg-healthcare-surface dark:bg-healthcare-surface-dark shadow-sm"
-                />
-              ))}
-            </div>
-            <div className="h-80 animate-pulse rounded-lg bg-healthcare-surface dark:bg-healthcare-surface-dark shadow-sm" />
-          </div>
+        <PageContentLayout title="Resource Optimization" subtitle="Staffing and bed allocation from predicted arrivals">
+          <OperationalDataError title="Resource forecast unavailable" onRetry={() => router.reload()} />
         </PageContentLayout>
       </DashboardLayout>
     );
   }
+
+  const { peakArrivals, nurseGap, bedPressure, highAcuityShare } = kpis;
+  // An unknown value shows a dash and no status; it is never scored as zero.
+  const known = (value, input) => (value === null
+    ? { value: 0, display: '—', status: 'neutral' }
+    : { value: Number(value), ...input });
+  const kpiMetrics = [
+    metric({
+      key: 'peak-arrivals', label: 'Peak predicted arrivals',
+      ...known(peakArrivals.value, { status: 'info' }),
+      caption: peakArrivals.value === null ? 'No arrival history' : `Busiest hour at ${peakArrivals.hour}`,
+      definition: 'Highest predicted arrivals in any single hour of the horizon.',
+    }),
+    metric({
+      key: 'nurse-gap', label: 'Max nurse gap', goodWhenDown: true,
+      ...known(nurseGap.value, { status: nurseGap.value > 0 ? 'critical' : hoursNotCompared > 0 ? 'neutral' : 'success' }),
+      caption: nurseGap.value === null
+        ? 'No roster to compare'
+        : nurseGap.value > 0
+          ? `Shortfall at ${nurseGap.hour}`
+          : hoursNotCompared > 0 ? 'No gap in the hours compared' : 'Scheduled nurses cover demand',
+      definition: 'Largest shortfall of scheduled nurses against predicted need, over hours with a recorded roster.',
+    }),
+    metric({
+      key: 'bed-pressure', label: 'Peak bed pressure', target: 100, goodWhenDown: true,
+      ...known(bedPressure.value, {
+        unit: '%', status: bedPressure.value >= 100 ? 'critical' : bedPressure.value >= 80 ? 'warning' : 'success',
+      }),
+      caption: bedPressure.value === null ? 'Beds or arrivals not recorded' : 'Required vs staffed beds',
+      definition: 'Peak required beds as a share of staffed beds (100% = at capacity).',
+    }),
+    metric({
+      key: 'high-acuity-share', label: 'High-acuity share',
+      ...known(highAcuityShare.value, { unit: '%', status: highAcuityShare.value >= 25 ? 'warning' : 'success' }),
+      caption: highAcuityShare.value === null ? 'No ESI recorded' : 'ESI 1-2 of recent arrivals',
+      definition: 'Share of recent arrivals triaged ESI 1-2, applied to the forecast.',
+    }),
+  ];
+
+  const headline = !arrivalsRecorded
+    ? 'No forecast'
+    : hoursAtRisk > 0
+      ? `${formatDurationHours(hoursAtRisk)} of ${formatDurationHours(rows.length)} under pressure`
+      : hoursNotCompared > 0
+        ? `${formatDurationHours(hoursNotCompared)} of ${formatDurationHours(rows.length)} not compared`
+        : 'Schedule covers all forecast hours';
+  const gaps = [
+    !arrivalsRecorded && 'No ED arrivals are recorded for the past 14 days, so there is no forecast.',
+    arrivalsRecorded && !staffingRecorded && 'No ED staffing plan is recorded for these hours, so staffing cannot be compared.',
+    arrivalsRecorded && acuityMix.length === 0 && 'No ESI is recorded for recent arrivals, so a typical acuity mix is assumed.',
+  ].filter(Boolean);
 
   return (
     <DashboardLayout>
       <Head title="Resource Optimization - Emergency" />
       <PageContentLayout
         title="Resource Optimization"
-        subtitle={`Recommended staffing & bed allocation for the next ${formatDurationHours(rows.length)}, from predicted arrivals and acuity`}
+        subtitle="Staffing and bed need for the next 8 hours, from recent arrivals and acuity"
         headerContent={
           <div className="flex items-center gap-2 rounded-md bg-healthcare-surface dark:bg-healthcare-surface-dark px-3 py-1.5 shadow-sm">
             <Icon
@@ -254,14 +239,17 @@ export default function Resources({
               aria-hidden="true"
             />
             <span className="text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-              {hoursAtRisk === 0
-                ? 'Roster covers all forecast hours'
-                : `${formatDurationHours(hoursAtRisk)} of ${formatDurationHours(rows.length)} under pressure`}
+              {headline}
             </span>
           </div>
         }
       >
         <div className="flex flex-col gap-5">
+          {gaps.length > 0 && (
+            <div role="note" className="space-y-1 rounded-md border border-healthcare-border bg-healthcare-surface px-3 py-2 text-sm text-healthcare-text-secondary dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark dark:text-healthcare-text-secondary-dark">
+              {gaps.map((gap) => <p key={gap}>{gap}</p>)}
+            </div>
+          )}
           {/* KPI wall */}
           <Section
             title="Resource pressure"
@@ -364,43 +352,22 @@ export default function Resources({
                           <td className="px-4 py-3 text-right tabular-nums text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
                             {r.predictedArrivals}
                           </td>
-                          <td className="px-4 py-3 text-right tabular-nums text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                            <span className={r.requiredNurses > r.availableNurses ? STATUS_TEXT.critical : ''}>
-                              {r.requiredNurses}
-                            </span>
-                            <span className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                              {' '}/ {r.availableNurses}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right tabular-nums text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                            <span className={r.requiredProviders > r.availableProviders ? STATUS_TEXT.critical : ''}>
-                              {r.requiredProviders}
-                            </span>
-                            <span className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                              {' '}/ {r.availableProviders}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right tabular-nums text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                            <span className={r.requiredBeds > r.availableBeds ? STATUS_TEXT.critical : ''}>
-                              {r.requiredBeds}
-                            </span>
-                            <span className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                              {' '}/ {r.availableBeds}
-                            </span>
-                          </td>
+                          <AllocationCell required={r.requiredNurses} available={r.availableNurses} />
+                          <AllocationCell required={r.requiredProviders} available={r.availableProviders} />
+                          <AllocationCell required={r.requiredBeds} available={r.availableBeds} />
                           <td className="px-4 py-3">
                             <span className="inline-flex items-center gap-1.5">
                               <span
-                                className={`h-2 w-2 rounded-full ${STATUS_DOT[r.status] ?? STATUS_DOT.info}`}
+                                className={`h-2 w-2 rounded-full ${STATUS_DOT[r.status] ?? STATUS_DOT.unknown}`}
                                 aria-hidden="true"
                               />
                               <Icon
-                                icon={STATUS_ICON[r.status] ?? STATUS_ICON.info}
-                                className={`h-4 w-4 ${STATUS_TEXT[r.status] ?? STATUS_TEXT.info}`}
+                                icon={STATUS_ICON[r.status] ?? STATUS_ICON.unknown}
+                                className={`h-4 w-4 ${STATUS_TEXT[r.status] ?? STATUS_TEXT.unknown}`}
                                 aria-hidden="true"
                               />
-                              <span className={`text-xs font-medium ${STATUS_TEXT[r.status] ?? STATUS_TEXT.info}`}>
-                                {STATUS_LABEL[r.status] ?? 'Covered'}
+                              <span className={`text-xs font-medium ${STATUS_TEXT[r.status] ?? STATUS_TEXT.unknown}`}>
+                                {STATUS_LABEL[r.status] ?? STATUS_LABEL.unknown}
                               </span>
                             </span>
                           </td>
@@ -427,7 +394,10 @@ export default function Resources({
                 summary="Prioritized by severity"
               >
                 <Panel className="space-y-3 p-4">
-                  {recs.map((rec) => (
+                  {recommendations.length === 0 && (
+                    <EmptyState icon="heroicons:clipboard-document-list" message="No forecast to base a recommendation on" />
+                  )}
+                  {recommendations.map((rec) => (
                     <div
                       key={rec.id}
                       className="flex items-start gap-3 rounded-md border border-healthcare-border dark:border-healthcare-border-dark p-3"
@@ -461,12 +431,15 @@ export default function Resources({
               </Section>
 
               <Section
-                title="Predicted acuity mix"
+                title="Recent acuity mix"
                 icon="heroicons:chart-pie"
                 summary="Drives the staffing weight per arrival"
               >
                 <Panel className="space-y-3 p-4">
-                  {acuity.map((a) => (
+                  {acuityMix.length === 0 && (
+                    <EmptyState icon="heroicons:chart-pie" message="No ESI recorded for recent arrivals" />
+                  )}
+                  {acuityMix.map((a) => (
                     <div key={a.esi} className="flex items-center gap-3">
                       <span
                         className={`inline-flex h-6 w-8 items-center justify-center rounded text-xs font-semibold tabular-nums ${ESI_BADGE[a.esi] ?? ESI_BADGE[3]}`}

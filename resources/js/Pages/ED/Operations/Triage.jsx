@@ -5,13 +5,14 @@ import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
 import { StudyLink } from '@/Components/Common/StudyLink';
 import { Section, MetricGrid, Panel, EmptyState, metric } from '@/Components/system';
+import { SimulatedFieldsNote } from '@/Components/Operations/OperationalDataState';
 import { formatDurationMinutes } from '@/lib/duration';
 
 // ED Triage rebuilt on the gold-standard design system: the KPI wall is one
 // MetricGrid of KpiTiles, the triage board and the acuity/longest-wait sidebars
 // live in Panels under Section headers. All values are server-computed from the
-// live `prod` schema (TriageService over seeded ed_visits); the page renders
-// empty states rather than fabricating data.
+// live `prod` schema (TriageService over ed_visits). Fields with no source read
+// "Not recorded" unless the server names them in `simulatedFields`.
 
 // ESI badge palette. Acuity is data-driven (a sanctioned, non-status use of the
 // scale) but still pairs the number with the tier label in the cell beside it.
@@ -64,10 +65,10 @@ const EsiBadge = ({ esi, label }) => (
     <span className="inline-flex items-center gap-1.5">
         <span
             className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
-                ESI_BADGE[esi] || ESI_BADGE[3]
+                ESI_BADGE[esi] ?? 'border border-healthcare-border text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark'
             }`}
         >
-            {esi}
+            {esi ?? <><span aria-hidden="true">?</span><span className="sr-only">{label ? '' : 'No ESI recorded'}</span></>}
         </span>
         {label && (
             <span className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
@@ -75,6 +76,10 @@ const EsiBadge = ({ esi, label }) => (
             </span>
         )}
     </span>
+);
+
+const NotRecorded = () => (
+    <span className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Not recorded</span>
 );
 
 const StatusBadge = ({ status, tone }) => {
@@ -145,6 +150,7 @@ export default function Triage({
     esiBreakdown = [],
     longestWaits = [],
     queue = [],
+    simulatedFields = [],
 }) {
     const k = {
         inQueue: 0,
@@ -152,10 +158,12 @@ export default function Triage({
         awaitingProvider: 0,
         highAcuity: 0,
         longestWaitMinutes: 0,
-        medianDoorToTriage: 0,
+        medianDoorToTriage: null,
         overTarget: 0,
+        withoutEsi: 0,
         ...kpis,
     };
+    const doorToTriage = k.medianDoorToTriage;
 
     const kpiMetrics = [
         metric({
@@ -165,8 +173,9 @@ export default function Triage({
         }),
         metric({
             key: 'high-acuity', label: 'High Acuity (ESI 1-2)', value: Number(k.highAcuity ?? 0),
-            status: (k.highAcuity ?? 0) > 0 ? 'critical' : 'success', goodWhenDown: true,
-            caption: 'Emergent / resuscitation',
+            // An unscored patient could be high acuity, so zero is not a clean result.
+            status: k.highAcuity > 0 ? 'critical' : k.withoutEsi > 0 ? 'neutral' : 'success', goodWhenDown: true,
+            caption: k.withoutEsi > 0 ? `Emergent / resuscitation · ${k.withoutEsi} without an ESI` : 'Emergent / resuscitation',
             definition: 'Patients triaged at ESI 1 or 2 — emergent / resuscitation acuity.',
         }),
         metric({
@@ -177,10 +186,10 @@ export default function Triage({
             definition: 'Current wait of the patient who has waited longest.',
         }),
         metric({
-            key: 'door-to-triage', label: 'Median Door-to-Triage', value: Number(k.medianDoorToTriage ?? 0),
-            display: formatWait(k.medianDoorToTriage ?? 0), target: 10, targetDisplay: formatWait(10), goodWhenDown: true,
-            status: (k.medianDoorToTriage ?? 0) <= 10 ? 'success' : 'warning',
-            caption: `Target: ${formatWait(10)}`,
+            key: 'door-to-triage', label: 'Median Door-to-Triage', value: Number(doorToTriage ?? 0),
+            display: doorToTriage === null ? '—' : formatWait(doorToTriage), target: 10, targetDisplay: formatWait(10), goodWhenDown: true,
+            status: doorToTriage === null ? 'neutral' : doorToTriage <= 10 ? 'success' : 'warning',
+            caption: doorToTriage === null ? 'No triaged arrivals in 24 h' : `Target: ${formatWait(10)}`,
             definition: `Median time from arrival to triage completion. Target ${formatWait(10)}.`,
         }),
     ];
@@ -194,6 +203,7 @@ export default function Triage({
                 headerContent={<StudyLink href="/ed/analytics/wait-time" label="View trends" />}
             >
                 <div className="flex flex-col gap-5">
+                    <SimulatedFieldsNote fields={simulatedFields} />
                     <Section title="Triage overview" icon="heroicons:user-group"
                              summary={`${k.inQueue ?? 0} in queue · ${k.highAcuity ?? 0} high acuity`}>
                         <MetricGrid metrics={kpiMetrics} />
@@ -226,7 +236,7 @@ export default function Triage({
                                                         className="transition-colors duration-150 hover:bg-healthcare-background dark:hover:bg-healthcare-background-dark"
                                                     >
                                                         <td className="px-4 py-3 text-sm text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                                                            <div className="font-medium">{p.patientName}</div>
+                                                            <div className="font-medium">Visit {p.id}</div>
                                                             <div className="text-xs tabular-nums text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                                                                 {p.patientRef}
                                                             </div>
@@ -234,9 +244,9 @@ export default function Triage({
                                                         <td className="px-4 py-3 text-sm">
                                                             <EsiBadge esi={p.esi} label={p.esiLabel} />
                                                         </td>
-                                                        <td className="px-4 py-3 text-sm text-healthcare-text-primary dark:text-healthcare-text-primary-dark">{p.chiefComplaint}</td>
+                                                        <td className="px-4 py-3 text-sm text-healthcare-text-primary dark:text-healthcare-text-primary-dark">{p.chiefComplaint ?? <NotRecorded />}</td>
                                                         <td className="px-4 py-3 whitespace-nowrap text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                                                            {p.triageRoom}
+                                                            {p.triageRoom ?? <NotRecorded />}
                                                         </td>
                                                         <td className="px-4 py-3 whitespace-nowrap text-sm tabular-nums text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                                                             {formatClock(p.arrivedAt)}
@@ -292,10 +302,10 @@ export default function Triage({
                                                         <EsiBadge esi={p.esi} />
                                                         <div className="min-w-0">
                                                             <div className="truncate text-sm font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                                                                {p.patientName}
+                                                                Visit {p.id}
                                                             </div>
                                                             <div className="truncate text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                                                                {p.chiefComplaint}
+                                                                {p.chiefComplaint ?? p.status}
                                                             </div>
                                                         </div>
                                                     </div>

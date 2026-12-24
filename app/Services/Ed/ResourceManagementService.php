@@ -11,17 +11,10 @@ use Illuminate\Support\Facades\DB;
  * Builds the ED Resource Management (Operations) page payload from the live
  * `prod` schema.
  *
- * Surfaces the ED's three resource classes — physical rooms/beds, clinical
- * staffing, and equipment — sized against the current in-department census.
- * Bed inventory and the latest census snapshot come from prod.beds /
- * prod.census_snapshots; census/demand come from prod.ed_visits. Fields with no
- * source system (per-care-area room labels, equipment inventory, staffing rota)
- * are DETERMINISTICALLY enriched: every synthesized figure is a pure function of
- * the live census + a stable per-resource seed, never random, so the demo is
- * reproducible across requests.
- *
- * Deterministic and safe on empty tables (returns zeros / empty arrays, never
- * throws). Query idioms mirror App\Services\Dashboard\EdDashboardService.
+ * Beds come from prod.beds / prod.census_snapshots, demand from prod.ed_visits
+ * and staffing from prod.staffing_plans. No source records beds per care area or
+ * equipment, so those rows exist only in demo mode and are listed in
+ * `simulatedFields`. Without a staffing plan, coverage is null, not 100%.
  *
  * @phpstan-type ResourceRow array{
  *     id:string,
@@ -39,6 +32,8 @@ class ResourceManagementService
 {
     /** ED unit identifier (prod.units: "Emergency Department", type 'ed'). */
     private const ED_UNIT_ID = 1;
+
+    public function __construct(private readonly EdStaffingPlan $staffingPlan) {}
 
     /** Utilization thresholds (percent) that drive the status pairing. */
     private const UTIL_CRITICAL = 90;
@@ -60,6 +55,12 @@ class ResourceManagementService
         'isolation' => ['label' => 'Isolation Rooms', 'share' => 0.09, 'icon' => 'heroicons:lock-closed'],
     ];
 
+    private const STAFF_ROLES = [
+        'provider' => ['Providers', 'heroicons:user'],
+        'rn' => ['Nurses', 'heroicons:user-group'],
+        'tech' => ['Technicians', 'heroicons:wrench-screwdriver'],
+    ];
+
     /**
      * Assemble the full Resource Management payload.
      *
@@ -67,7 +68,8 @@ class ResourceManagementService
      *     summary:array<string,mixed>,
      *     resources:list<ResourceRow>,
      *     capacityChart:array{labels:list<string>,capacity:list<int>,demand:list<int>},
-     *     staffing:array<string,mixed>,
+     *     simulatedFields:list<string>,
+     *     observedAt:string|null,
      *     generatedAt:string
      * }
      */
@@ -79,18 +81,20 @@ class ResourceManagementService
         $active = $this->activeVisits($now);
         $beds = $this->bedInventory($census, $active);
 
-        $roomRows = $this->roomResources($beds, $active);
-        $equipmentRows = $this->equipmentResources($beds, $active);
-        $staffing = $this->staffing($active);
-        $staffRows = $this->staffingResources($staffing);
+        $simulate = (bool) config('demo.enabled');
 
-        $resources = array_merge($roomRows, $staffRows, $equipmentRows);
+        $roomRows = $simulate
+            ? $this->roomResources($beds, $active)
+            : [$this->resourceRow('room-ed', 'ED beds', 'Rooms', 'heroicons:heart', $beds['total'], $beds['occupied'])];
+        $equipmentRows = $simulate ? $this->equipmentResources($beds, $active) : [];
+        $staffing = $this->staffingPlan->covering($now);
 
         return [
             'summary' => $this->summary($beds, $active, $staffing, $equipmentRows),
-            'resources' => $resources,
+            'resources' => [...$roomRows, ...$this->staffingResources($staffing), ...$equipmentRows],
             'capacityChart' => $this->capacityChart($beds, $staffing, $equipmentRows),
-            'staffing' => $staffing,
+            'simulatedFields' => $simulate ? ['care areas', 'equipment'] : [],
+            'observedAt' => $census['captured_at'],
             'generatedAt' => $now->toIso8601String(),
         ];
     }
@@ -102,20 +106,21 @@ class ResourceManagementService
     /**
      * Latest census snapshot for the ED unit.
      *
-     * @return array{staffed_beds:int,occupied:int,available:int,blocked:int}
+     * @return array{staffed_beds:int,occupied:int,available:int,blocked:int,captured_at:string|null}
      */
     private function edCensus(): array
     {
         $row = DB::table('prod.census_snapshots')
             ->where('unit_id', self::ED_UNIT_ID)
             ->orderByDesc('captured_at')
-            ->first(['staffed_beds', 'occupied', 'available', 'blocked']);
+            ->first(['staffed_beds', 'occupied', 'available', 'blocked', 'captured_at']);
 
         return [
             'staffed_beds' => (int) ($row->staffed_beds ?? 0),
             'occupied' => (int) ($row->occupied ?? 0),
             'available' => (int) ($row->available ?? 0),
             'blocked' => (int) ($row->blocked ?? 0),
+            'captured_at' => $row === null ? null : Carbon::parse($row->captured_at)->toIso8601String(),
         ];
     }
 
@@ -205,7 +210,7 @@ class ResourceManagementService
     }
 
     // -----------------------------------------------------------------------
-    // Room / care-area resources
+    // Care-area resources (demo mode only)
     // -----------------------------------------------------------------------
 
     /**
@@ -263,13 +268,12 @@ class ResourceManagementService
     }
 
     // -----------------------------------------------------------------------
-    // Equipment resources (inventory scaled to occupancy + acuity)
+    // Equipment resources (demo mode only)
     // -----------------------------------------------------------------------
 
     /**
-     * Deterministic equipment inventory sized off the staffed-bed total and the
-     * live acuity/occupancy load. Mirrors EdDashboardService::resources so both
-     * surfaces agree on equipment counts.
+     * Demonstration equipment inventory sized off beds and acuity. Mirrors
+     * EdDashboardService::resources so both surfaces agree on the counts.
      *
      * @param  array{total:int,occupied:int}  $beds
      * @param  array{count:int,critical:int}  $active
@@ -301,66 +305,23 @@ class ResourceManagementService
     }
 
     // -----------------------------------------------------------------------
-    // Staffing (census-driven demand model; no ED staffing rows are seeded)
+    // Staffing (recorded plan for the current shift)
     // -----------------------------------------------------------------------
 
     /**
-     * Deterministic staffing model anchored to the active census.
-     * Physicians ~1:9, nurses ~1:3, techs ~1:6 (ED rules of thumb). Mirrors
-     * EdDashboardService::staffing so the dashboards agree.
+     * Present staff against the required count; utilization reads as demand on
+     * the people who are actually there.
      *
-     * @param  array{count:int}  $active
-     * @return array{
-     *     physicians:array{scheduled:int,present:int,required:int},
-     *     nurses:array{scheduled:int,present:int,required:int},
-     *     techs:array{scheduled:int,present:int,required:int}
-     * }
-     */
-    private function staffing(array $active): array
-    {
-        $census = max(1, (int) $active['count']);
-
-        $phys = max(2, (int) ceil($census / 9));
-        $nurses = max(4, (int) ceil($census / 3));
-        $techs = max(2, (int) ceil($census / 6));
-
-        // Present can lag scheduled by at most one (deterministic, never random).
-        return [
-            'physicians' => ['scheduled' => $phys, 'present' => $phys, 'required' => $phys],
-            'nurses' => ['scheduled' => $nurses, 'present' => max(0, $nurses - ($census % 2)), 'required' => $nurses],
-            'techs' => ['scheduled' => $techs, 'present' => max(0, $techs - (($census + 1) % 2)), 'required' => $techs],
-        ];
-    }
-
-    /**
-     * Render the staffing model as resource rows. "In use" is the present count
-     * working against the required (demand) total, so utilization reads as
-     * coverage pressure (>=100% = understaffed against demand).
-     *
-     * @param  array<string,array{scheduled:int,present:int,required:int}>  $staffing
+     * @param  array<string,array{required:int,scheduled:int,present:int}>  $staffing
      * @return list<ResourceRow>
      */
     private function staffingResources(array $staffing): array
     {
-        $labels = [
-            'physicians' => ['Physicians', 'heroicons:user'],
-            'nurses' => ['Nurses', 'heroicons:user-group'],
-            'techs' => ['Technicians', 'heroicons:wrench-screwdriver'],
-        ];
-
         $rows = [];
-        foreach ($staffing as $key => $role) {
-            [$label, $icon] = $labels[$key] ?? [ucfirst($key), 'heroicons:user'];
-            // Capacity = present staff; demand = required. Utilization > 100 is
-            // clamped by resourceRow for display but flagged via status.
-            $rows[] = $this->resourceRow(
-                id: 'staff-'.$key,
-                name: $label,
-                category: 'Staffing',
-                icon: $icon,
-                total: max($role['present'], $role['required'], 1),
-                inUse: $role['required'],
-            );
+        foreach (self::STAFF_ROLES as $role => [$label, $icon]) {
+            if (isset($staffing[$role])) {
+                $rows[] = $this->resourceRow('staff-'.$role, $label, 'Staffing', $icon, $staffing[$role]['present'], $staffing[$role]['required']);
+            }
         }
 
         return $rows;
@@ -373,7 +334,7 @@ class ResourceManagementService
     /**
      * @param  array{total:int,occupied:int,available:int,cleaning:int,blocked:int}  $beds
      * @param  array{count:int,boarding:int,critical:int}  $active
-     * @param  array<string,array{scheduled:int,present:int,required:int}>  $staffing
+     * @param  array<string,array{required:int,scheduled:int,present:int}>  $staffing
      * @param  list<ResourceRow>  $equipment
      * @return array<string,mixed>
      */
@@ -383,13 +344,14 @@ class ResourceManagementService
         $occupied = min($beds['occupied'], $total);
         $occupancy = (int) round($occupied / $total * 100);
 
-        $nursePresent = (int) $staffing['nurses']['present'];
-        $nurseRequired = max(1, (int) $staffing['nurses']['required']);
-        $nurseCoverage = (int) round($nursePresent / $nurseRequired * 100);
+        $nurses = $staffing['rn'] ?? null;
+        $nurseCoverage = $nurses === null || $nurses['required'] === 0
+            ? null
+            : (int) round($nurses['present'] / $nurses['required'] * 100);
 
         $eqTotal = array_sum(array_column($equipment, 'total'));
         $eqInUse = array_sum(array_column($equipment, 'inUse'));
-        $eqUtil = $eqTotal > 0 ? (int) round($eqInUse / $eqTotal * 100) : 0;
+        $eqUtil = $eqTotal > 0 ? (int) round($eqInUse / $eqTotal * 100) : null;
 
         return [
             'occupancy' => [
@@ -405,14 +367,14 @@ class ResourceManagementService
                 // Fewer free beds is worse: invert for the threshold read.
                 'status' => $beds['available'] <= 2 ? 'critical' : ($beds['available'] <= 5 ? 'warning' : 'success'),
             ],
-            'nurseCoverage' => [
+            'nurseCoverage' => $nurseCoverage === null ? null : [
                 'value' => $nurseCoverage,
-                'present' => $nursePresent,
-                'required' => $staffing['nurses']['required'],
+                'present' => $nurses['present'],
+                'required' => $nurses['required'],
                 // Coverage below demand is worse.
                 'status' => $nurseCoverage >= 100 ? 'success' : ($nurseCoverage >= 85 ? 'warning' : 'critical'),
             ],
-            'equipmentUtilization' => [
+            'equipmentUtilization' => $eqUtil === null ? null : [
                 'value' => $eqUtil,
                 'inUse' => $eqInUse,
                 'total' => $eqTotal,
@@ -434,30 +396,29 @@ class ResourceManagementService
      * class, for @/Components/Dashboard/Charts/BarChart.
      *
      * @param  array{total:int,occupied:int}  $beds
-     * @param  array<string,array{scheduled:int,present:int,required:int}>  $staffing
+     * @param  array<string,array{required:int,scheduled:int,present:int}>  $staffing
      * @param  list<ResourceRow>  $equipment
      * @return array{labels:list<string>,capacity:list<int>,demand:list<int>}
      */
     private function capacityChart(array $beds, array $staffing, array $equipment): array
     {
-        $eqTotal = (int) array_sum(array_column($equipment, 'total'));
-        $eqInUse = (int) array_sum(array_column($equipment, 'inUse'));
+        $labels = ['Beds'];
+        $capacity = [$beds['total']];
+        $demand = [min($beds['occupied'], $beds['total'])];
 
-        $labels = ['Beds', 'Physicians', 'Nurses', 'Techs', 'Equipment'];
-        $capacity = [
-            $beds['total'],
-            (int) $staffing['physicians']['present'],
-            (int) $staffing['nurses']['present'],
-            (int) $staffing['techs']['present'],
-            $eqTotal,
-        ];
-        $demand = [
-            min($beds['occupied'], $beds['total']),
-            (int) $staffing['physicians']['required'],
-            (int) $staffing['nurses']['required'],
-            (int) $staffing['techs']['required'],
-            $eqInUse,
-        ];
+        foreach (self::STAFF_ROLES as $role => [$label]) {
+            if (isset($staffing[$role])) {
+                $labels[] = $label;
+                $capacity[] = $staffing[$role]['present'];
+                $demand[] = $staffing[$role]['required'];
+            }
+        }
+
+        if ($equipment !== []) {
+            $labels[] = 'Equipment';
+            $capacity[] = (int) array_sum(array_column($equipment, 'total'));
+            $demand[] = (int) array_sum(array_column($equipment, 'inUse'));
+        }
 
         return [
             'labels' => $labels,

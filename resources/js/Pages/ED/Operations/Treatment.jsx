@@ -5,13 +5,14 @@ import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
 import { Section, MetricGrid, Panel, EmptyState, metric } from '@/Components/system';
 import BarChart from '@/Components/Dashboard/Charts/BarChart';
+import { SimulatedFieldsNote } from '@/Components/Operations/OperationalDataState';
 import { formatDurationMinutes } from '@/lib/duration';
 
 // ED Treatment Board rebuilt on the gold-standard design system: the KPI wall is
 // one MetricGrid of KpiTiles, the acuity-mix chart and the active treatment
 // board live in Panels under Section headers. All values are server-computed
-// from the live `prod` schema (TreatmentService over seeded ed_visits); the page
-// renders empty states rather than fabricating data.
+// from the live `prod` schema (TreatmentService over ed_visits). Fields with no
+// source read "Not recorded" unless the server names them in `simulatedFields`.
 
 // Maps a status tone token from TreatmentService into a healthcare-* class set.
 // Status is never communicated by color alone — every badge carries an icon + label.
@@ -36,6 +37,9 @@ const STATUS_TONES = {
 
 // ESI badge palette (data-driven acuity, not status) — paired with the "ESI n" label.
 const esiBadgeClass = (level) => {
+    if (level == null) {
+        return 'border border-healthcare-border text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark';
+    }
     if (level <= 2) {
         return 'bg-healthcare-critical/15 text-healthcare-critical dark:text-healthcare-critical-dark';
     }
@@ -83,7 +87,11 @@ const ReadinessChip = ({ axis, countLabel }) => {
     return axis.drillHref ? <Link href={axis.drillHref} aria-label={label} className={className}>{content}</Link> : <span aria-label={label} className={className}>{content}</span>;
 };
 
-const Treatment = ({ kpis = {}, board = [], acuityMix = [], meta = {} }) => {
+const NotRecorded = () => (
+    <span className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Not recorded</span>
+);
+
+const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = [] }) => {
     const rows = Array.isArray(board) ? board : [];
     const hasPatients = rows.length > 0;
 
@@ -103,7 +111,7 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], meta = {} }) => {
     const inTreatment = kpis.inTreatment ?? { value: 0, trend: 'flat', context: '' };
     const awaitingDisposition = kpis.awaitingDisposition ?? { value: 0, trend: 'flat', context: '' };
     const boarding = kpis.boarding ?? { value: 0, trend: 'flat', context: '' };
-    const medianTreatment = kpis.medianTreatmentTime ?? { value: 0, trend: 'flat', context: '' };
+    const medianTreatment = kpis.medianTreatmentTime ?? { value: null, context: '' };
 
     const kpiMetrics = [
         metric({
@@ -125,7 +133,7 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], meta = {} }) => {
         }),
         metric({
             key: 'median-treatment', label: 'Median Treatment Time', value: Number(medianTreatment.value ?? 0),
-            display: formatElapsed(medianTreatment.value), goodWhenDown: true, status: 'neutral',
+            display: medianTreatment.value == null ? '—' : formatElapsed(medianTreatment.value), goodWhenDown: true, status: 'neutral',
             caption: medianTreatment.context || undefined,
             definition: 'Median time patients have spent in active treatment.',
         }),
@@ -164,6 +172,7 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], meta = {} }) => {
                 subtitle="Patients in active treatment — disposition tracking and care-team assignment"
             >
                 <div className="flex flex-col gap-5">
+                    <SimulatedFieldsNote fields={simulatedFields} />
                     <Section title="Treatment overview" icon="heroicons:user-group"
                              summary={mixSummary}>
                         <MetricGrid metrics={kpiMetrics} />
@@ -193,7 +202,7 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], meta = {} }) => {
                                         <thead>
                                             <tr>
                                                 {[
-                                                    ['Room', 'left'],
+                                                    ['Visit', 'left'],
                                                     ['Chief Complaint', 'left'],
                                                     ['ESI', 'left'],
                                                     ['In Treatment', 'right'],
@@ -219,10 +228,13 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], meta = {} }) => {
                                                     className="transition-colors duration-200 hover:bg-healthcare-background dark:hover:bg-healthcare-background-dark"
                                                 >
                                                     <td className="px-4 py-3 text-sm font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                                                        {patient.room}
+                                                        <div className="tabular-nums">{patient.id}</div>
+                                                        <div className="text-xs font-normal text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+                                                            {patient.room ?? 'Room not recorded'}
+                                                        </div>
                                                     </td>
                                                     <td className="px-4 py-3 text-sm text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                                                        {patient.chiefComplaint}
+                                                        {patient.chiefComplaint ?? <NotRecorded />}
                                                     </td>
                                                     <td className="px-4 py-3">
                                                         <span
@@ -230,7 +242,7 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], meta = {} }) => {
                                                                 patient.esiLevel
                                                             )}`}
                                                         >
-                                                            ESI {patient.esiLevel}
+                                                            {patient.esiLevel == null ? 'No ESI' : `ESI ${patient.esiLevel}`}
                                                         </span>
                                                     </td>
                                                     <td className="px-4 py-3 text-right text-sm tabular-nums text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
@@ -257,15 +269,17 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], meta = {} }) => {
                                                         />
                                                     </td>
                                                     <td className="px-4 py-3 text-sm text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                                                        <div className="flex flex-col">
-                                                            <span>{patient.provider}</span>
-                                                            <span className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                                                                {patient.nurse}
-                                                            </span>
-                                                        </div>
+                                                        {patient.provider || patient.nurse ? (
+                                                            <div className="flex flex-col">
+                                                                <span>{patient.provider ?? 'Provider not recorded'}</span>
+                                                                <span className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+                                                                    {patient.nurse ?? 'Nurse not recorded'}
+                                                                </span>
+                                                            </div>
+                                                        ) : <NotRecorded />}
                                                     </td>
                                                     <td className="px-4 py-3 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                                                        {patient.pendingOrders && patient.pendingOrders.length > 0 ? (
+                                                        {patient.pendingOrders == null ? <NotRecorded /> : patient.pendingOrders.length > 0 ? (
                                                             <div className="flex flex-wrap gap-1.5">
                                                                 {patient.pendingOrders.map((order) => (
                                                                     <span

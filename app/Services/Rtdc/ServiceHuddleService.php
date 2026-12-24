@@ -8,21 +8,14 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Builds the Service Huddle payload (per-unit / per-service inpatient roster +
- * metric tiles) from the live `prod` schema.
+ * Builds the Service Huddle payload (inpatient roster + metric tiles) from the
+ * live `prod` schema.
  *
- * The returned shape reproduces — exactly — what
- * resources/js/Pages/RTDC/ServiceHuddle.jsx consumes from its legacy mock
- * (resources/js/mock-data/rtdc-service-huddle.js → { metrics, patients }).
- * The page only reads a subset of each patient object; we populate that subset
- * plus the two nested keys its children require (careJourney for the journey
- * modal, dischargePlan.estimatedDischargeDate for CareJourneySummary). All
- * derived demographics (name, mrn, age, service, team, nurse, vitals) are
- * stable per encounter_id — prod.encounters stores no PII — so the roster is
- * deterministic across renders.
+ * prod.encounters holds the unit, bed, acuity tier and dates. It holds no name,
+ * vital signs, service line or care team. The last two are simulated in demo mode
+ * and listed in `simulatedFields`; identity and vital signs are never made up.
  *
- * Computation is safe on empty tables: every accessor returns zeros / empty
- * collections rather than throwing.
+ * Safe on empty tables: every accessor returns zeros / empty collections.
  */
 class ServiceHuddleService
 {
@@ -36,7 +29,7 @@ class ServiceHuddleService
         'med_surg' => 4.2,
     ];
 
-    /** Clinical service lines (deterministically assigned per encounter). */
+    /** Demonstration service lines. */
     private const SERVICES = [
         'Cardiology', 'Nephrology', 'Neurology', 'Oncology',
         'Internal Medicine', 'Orthopedics', 'Pulmonology', 'General Surgery',
@@ -46,24 +39,6 @@ class ServiceHuddleService
         'Infectious Disease', 'Pain Management', 'Psychiatry', 'Physical Therapy',
         'Occupational Therapy', 'Wound Care', 'Nutrition', 'Social Work',
     ];
-
-    private const FIRST_NAMES = [
-        'James', 'Mary', 'Robert', 'Patricia', 'John', 'Jennifer', 'Michael',
-        'Linda', 'William', 'Elizabeth', 'David', 'Barbara', 'Richard', 'Susan',
-        'Joseph', 'Jessica', 'Thomas', 'Karen', 'Charles', 'Nancy',
-    ];
-
-    private const LAST_NAMES = [
-        'Smith', 'Johnson', 'Williams', 'Brown', 'Jones', 'Garcia', 'Miller',
-        'Davis', 'Rodriguez', 'Martinez', 'Hernandez', 'Lopez', 'Wilson',
-        'Anderson', 'Thomas', 'Taylor', 'Moore', 'Jackson', 'Martin', 'Lee',
-    ];
-
-    private const MOBILITY = ['Ambulatory', 'With Assistance', 'Bed Rest'];
-
-    private const CARE_LEVEL = ['Routine', 'Intermediate', 'Critical'];
-
-    private const PHASE = ['Assessment', 'Treatment', 'Recovery'];
 
     /**
      * Primary-team pool, sourced from the hospital manifest's care teams.
@@ -97,13 +72,13 @@ class ServiceHuddleService
      *
      * @return array{
      *     patients: list<array<string,mixed>>,
+     *     simulatedFields: list<string>,
      *     metrics: array<string,array<string,int>>,
      *     amReadinessForecast: array<string,mixed>
      * }
      */
     public function build(): array
     {
-        $now = Carbon::now();
         $gmlos = $this->gmlosByUnitType();
         $rows = $this->activeInpatientEncounters();
 
@@ -111,11 +86,11 @@ class ServiceHuddleService
         $critical = 0;
         $guarded = 0;
         $stable = 0;
-        $isolation = 0;
-        $specialEquipment = 0;
+        $isolationCapable = 0;
+        $higherCareUnit = 0;
 
         foreach ($rows as $row) {
-            $patient = $this->buildPatient($row, $gmlos, $now);
+            $patient = $this->buildPatient($row, $gmlos);
             $patients[] = $patient;
 
             match ($patient['status']) {
@@ -125,11 +100,10 @@ class ServiceHuddleService
             };
 
             if (! empty($row->isolation_capable)) {
-                $isolation++;
+                $isolationCapable++;
             }
-            // ICU / step-down occupancy proxies higher-acuity special equipment.
             if (in_array((string) $row->unit_type, ['icu', 'step_down'], true)) {
-                $specialEquipment++;
+                $higherCareUnit++;
             }
         }
 
@@ -137,13 +111,12 @@ class ServiceHuddleService
 
         return [
             'patients' => $patients,
+            'simulatedFields' => config('demo.enabled') ? ['service line', 'care team'] : [],
             'metrics' => [
                 'unitMetrics' => $this->unitMetrics($total),
-                'careRequirements' => [
-                    'criticalCare' => $critical,
-                    'telemetry' => $guarded,
-                    'isolation' => $isolation,
-                    'specialEquipment' => $specialEquipment,
+                'careSetting' => [
+                    'higherCareUnit' => $higherCareUnit,
+                    'isolationCapableBed' => $isolationCapable,
                 ],
                 'acuityStatus' => [
                     'critical' => $critical,
@@ -238,85 +211,52 @@ class ServiceHuddleService
      * @param  array<string,float>  $gmlos
      * @return array<string,mixed>
      */
-    private function buildPatient(object $row, array $gmlos, Carbon $now): array
+    private function buildPatient(object $row, array $gmlos): array
     {
         $id = (int) $row->encounter_id;
         $seed = abs(crc32((string) ($row->patient_ref ?? $id)));
 
-        $admit = $row->admitted_at ? Carbon::parse($row->admitted_at) : $now->copy();
-        $unitType = (string) $row->unit_type;
-        $los = (float) ($gmlos[$unitType] ?? 4.0);
+        $admit = $row->admitted_at ? Carbon::parse($row->admitted_at) : null;
+        $los = (float) ($gmlos[(string) $row->unit_type] ?? 4.0);
 
-        // Estimated discharge: live expected_discharge_date when present, else
-        // admit + GMLOS (floor 1 day so CareJourneySummary never divides by 0).
+        // Recorded expected discharge, else admission + typical stay (at least a
+        // day). Neither exists for an encounter without an admission time.
         $estDischarge = $row->expected_discharge_date
             ? Carbon::parse($row->expected_discharge_date)->endOfDay()
-            : $admit->copy()->addDays(max(1, (int) ceil($los)));
+            : $admit?->copy()->addDays(max(1, (int) ceil($los)));
 
-        $status = $this->statusForTier((int) $row->acuity_tier);
+        $simulate = (bool) config('demo.enabled');
 
         return [
             'id' => $id,
+            'label' => "Encounter {$id}",
             'room' => $row->bed_label ? (string) $row->bed_label : 'Unassigned',
-            'name' => $this->patientName($seed),
-            'mrn' => 'MRN'.str_pad((string) (100000 + ($seed % 900000)), 6, '0', STR_PAD_LEFT),
-            'age' => 18 + ($seed % 78),
-            'admitDate' => $admit->toIso8601String(),
+            'admitDate' => $admit?->toIso8601String(),
             'unit' => (string) $row->unit_name,
-            'service' => self::SERVICES[$seed % count(self::SERVICES)],
-            'status' => $status,
-            'vitalSigns' => [
-                'bp' => $this->bloodPressure($seed),
-                'o2sat' => $this->oxygenSaturation($seed),
-            ],
-            'primaryTeam' => $this->primaryTeams[$seed % count($this->primaryTeams)],
-            'consultingServices' => $this->consultingServices($seed),
-            'assignedNurse' => $this->nurses[$seed % count($this->nurses)],
-            'careJourney' => [
-                'mobility' => self::MOBILITY[$seed % count(self::MOBILITY)],
-                'careLevel' => self::CARE_LEVEL[(int) $row->acuity_tier % count(self::CARE_LEVEL)],
-                'phase' => self::PHASE[$seed % count(self::PHASE)],
-            ],
-            'dischargePlan' => [
+            'acuityTier' => (int) $row->acuity_tier,
+            'status' => $this->statusForTier((int) $row->acuity_tier),
+            'service' => $simulate ? self::SERVICES[$seed % count(self::SERVICES)] : null,
+            'primaryTeam' => $simulate ? $this->primaryTeams[$seed % count($this->primaryTeams)] : null,
+            'consultingServices' => $simulate ? $this->consultingServices($seed) : null,
+            'assignedNurse' => $simulate ? $this->nurses[$seed % count($this->nurses)] : null,
+            'dischargePlan' => $estDischarge === null ? null : [
                 'estimatedDischargeDate' => $estDischarge->toIso8601String(),
+                'basis' => $row->expected_discharge_date ? 'recorded' : 'typical stay',
             ],
         ];
     }
 
     /**
-     * Map acuity tier (1 = highest) to the page's clinical-status vocabulary.
+     * Workload band for an acuity tier. Tier 4 is the heaviest, as AcuityService
+     * weights it.
      */
     private function statusForTier(int $tier): string
     {
         return match (max(1, min(4, $tier))) {
-            1 => 'Critical',
-            2 => 'Guarded',
+            4 => 'Critical',
+            3 => 'Guarded',
             default => 'Stable',
         };
-    }
-
-    private function patientName(int $seed): string
-    {
-        $first = self::FIRST_NAMES[$seed % count(self::FIRST_NAMES)];
-        $last = self::LAST_NAMES[intdiv($seed, count(self::FIRST_NAMES)) % count(self::LAST_NAMES)];
-
-        return "{$first} {$last}";
-    }
-
-    private function bloodPressure(int $seed): string
-    {
-        $systolic = 100 + ($seed % 60);
-        $diastolic = 60 + ($seed % 30);
-
-        return "{$systolic}/{$diastolic}";
-    }
-
-    private function oxygenSaturation(int $seed): string
-    {
-        $sat = 90 + ($seed % 10);
-        $support = ($seed % 4 === 0) ? '2L NC' : 'RA';
-
-        return "{$sat}% {$support}";
     }
 
     /**

@@ -192,7 +192,8 @@ class DrillBuilder
         $tables = [$this->edOvercrowdingTable()];
 
         foreach (array_slice($board['board'] ?? [], 0, 12) as $patient) {
-            $esi = (int) $patient['esiLevel'];
+            $esi = $patient['esiLevel'];
+            $bed = (string) ($patient['room'] ?? $patient['id']);
             // P8 WS-4b — the bed cell becomes a drill affordance to the A2P
             // patient lens when a patient_ref resolves to a context token; RBAC
             // is enforced at the destination (/cockpit/patient), so the opaque
@@ -200,15 +201,19 @@ class DrillBuilder
             $contextRef = $patients->contextRefFor($patient['patientRef'] ?? null);
             $rows[] = [
                 'room' => $contextRef !== null
-                    ? ['drill' => ['patientRef' => $contextRef, 'text' => (string) $patient['room'], 'strong' => true]]
-                    : ['v' => (string) $patient['room'], 'strong' => true],
-                'complaint' => (string) $patient['chiefComplaint'],
+                    ? ['drill' => ['patientRef' => $contextRef, 'text' => $bed, 'strong' => true]]
+                    : ['v' => $bed, 'strong' => true],
+                'complaint' => $patient['chiefComplaint'] ?? 'Not recorded',
                 'esi' => ['tag' => [
-                    'text' => 'ESI '.$esi,
-                    'status' => $esi <= 2 ? 'critical' : ($esi === 3 ? 'warning' : 'neutral'),
+                    'text' => $esi === null ? 'No ESI' : 'ESI '.$esi,
+                    'status' => match ($esi) {
+                        1, 2 => 'critical',
+                        3 => 'warning',
+                        default => 'neutral',
+                    },
                 ]],
                 'los' => ['v' => DurationFormatter::minutes((float) $patient['losMinutes']), 'status' => $patient['losMinutes'] > 240 ? 'warning' : 'neutral'],
-                'provider' => ['v' => (string) $patient['provider'], 'dim' => true],
+                'provider' => ['v' => $patient['provider'] ?? 'Not recorded', 'dim' => true],
                 'status' => ['tag' => ['text' => (string) $patient['status'], 'status' => (string) $patient['statusTone']]],
             ];
         }
@@ -219,9 +224,11 @@ class DrillBuilder
         ], $board['acuityMix'] ?? []);
 
         $tables[] = [
-            'caption' => 'Active track board',
+            'caption' => $board['simulatedFields'] === []
+                ? 'Active track board'
+                : 'Active track board (simulated: '.implode(', ', $board['simulatedFields']).')',
             'columns' => [
-                ['key' => 'room', 'header' => 'Bed', 'align' => 'left'],
+                ['key' => 'room', 'header' => 'Bed or visit', 'align' => 'left'],
                 ['key' => 'complaint', 'header' => 'Chief complaint', 'align' => 'left'],
                 ['key' => 'esi', 'header' => 'ESI', 'align' => 'left'],
                 ['key' => 'los', 'header' => 'LOS', 'align' => 'right'],
