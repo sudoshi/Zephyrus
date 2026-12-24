@@ -18,6 +18,7 @@ use App\Services\PatientFlow\PatientFlowScenarioRegistry;
 use App\Services\PatientFlow\PatientJourneyService;
 use App\Services\PatientFlow\PatientStateProjector;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -150,6 +151,14 @@ class PatientFlowController extends Controller
     public function events(Request $request): JsonResponse
     {
         try {
+            if ($request->boolean('trace')) {
+                try {
+                    return $this->patientJson($this->eventAccess->readPage($request, $this->filters($request)));
+                } catch (DecryptException) {
+                    return $this->patientJson(['error' => 'Invalid movement cursor'], 422);
+                }
+            }
+
             return $this->patientJson($this->eventAccess->rows($request, $this->filters($request)));
         } catch (InvalidArgumentException $exception) {
             return $this->invalidPatientFilter($exception);

@@ -96,14 +96,14 @@ export class HospitalWorld {
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
     if (!aspect || aspect === this.aspect) return;
     this.aspect = this.camera.aspect = aspect;
-    const sidebar = this.canvas.clientWidth > 960 ? 306 / this.canvas.clientWidth : 0;
-    const d = this.distance * Math.max(1.14, 1.32 / (aspect * (1 - sidebar)));
+
+    const d = this.distance * Math.max(1.14, 1.28 / aspect);
     if (this.scene.fog instanceof T.Fog) {
       this.scene.fog.near = d + 90;
       this.scene.fog.far = d + 310;
     }
     // Keep the centre of the model clear of the upper directory controls.
-    this.camera.setViewOffset(1, 1, sidebar / 2, 0.025, 1, 1);
+    this.camera.setViewOffset(1, 1, 0, -0.04, 1, 1);
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     this.camera.position.copy(this.controls.target).addScaledVector(this.direction, d);

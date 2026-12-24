@@ -5,6 +5,7 @@ namespace App\Services\PatientFlow;
 use App\Models\PatientFlow\FlowEvent;
 use App\Services\Flow\FlowLensService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use InvalidArgumentException;
 
 /**
@@ -27,14 +28,32 @@ class PatientFlowEventAccessService
      */
     public function rows(Request $request, array $filters = []): array
     {
+        return $this->readPage($request, $filters, false)['events'];
+    }
+
+    /** Page the source before redaction. An empty authorized page can still have a successor. */
+    public function readPage(Request $request, array $filters, bool $trace = true): array
+    {
         $patientContextRef = $this->patientFilter($request);
         unset($filters['patient']);
-
         $context = $this->context($request);
-        $rows = $this->events->serializeEvents($this->events->filteredEvents($filters));
+        if ($trace && $request->filled('cursor')) {
+            $filters['before'] = json_decode(Crypt::decryptString($request->string('cursor')->toString()), true);
+        }
+        $records = $this->events->filteredEvents($filters);
+        $demo = $trace && config('demo.enabled') && $context['depth'] === 'full';
+        if ($demo) {
+            $records->load('source');
+        }
+        $rows = $this->events->serializeEvents($records);
+        $next = null;
+        if ($trace && $records->isNotEmpty() && $records->count() >= min(20000, max(1, (int) ($filters['limit'] ?? 5000)))) {
+            $oldest = $records->first();
+            $next = Crypt::encryptString(json_encode([$oldest->occurred_at->toJSON(), $oldest->flow_event_id], JSON_THROW_ON_ERROR));
+        }
         $authorized = [];
 
-        foreach ($rows as $row) {
+        foreach ($rows as $i => $row) {
             if (! $this->eventKindAllowed($row, $context['lens'])
                 || ! $this->lens->canViewPatientRow(
                     $row,
@@ -58,10 +77,23 @@ class PatientFlowEventAccessService
                 continue;
             }
 
+            if ($trace) {
+                // Keep the replay cache free of clinical content and message metadata.
+                $redacted = array_intersect_key($redacted, array_flip([
+                    'event_id', 'event_type', 'event_category', 'patient_id', 'patient_display_id',
+                    'encounter_id', 'occurred_at', 'from_location', 'to_location', 'unit_code',
+                    'service_line', 'location_floor', 'fhir_encounter_status', 'cancellation_of_event_id',
+                ]));
+                if ($demo && $records[$i]->source?->source_key === 'synthetic-flow-ehr'
+                    && $records[$i]->source->environment === 'sandbox'
+                    && ! $records[$i]->source->phi_allowed) {
+                    $redacted['simulatedFields'] = ['Movement times', 'Care locations', 'Next steps'];
+                }
+            }
             $authorized[] = $redacted;
         }
 
-        return $authorized;
+        return ['events' => $authorized, 'next' => $next];
     }
 
     /** @return array<string, mixed>|null */

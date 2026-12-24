@@ -1,2455 +1,322 @@
 .patient-flow-shell {
+  --sheet: #f8fcfd;
+  --ink: #123445;
+  --muted: #486576;
+  --line: #cddfe5;
+  --accent: #066a6e;
+  --tint: #deeff0;
+  --watch: #895400;
+  --delay: #a82f28;
+  --ok: #166343;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 408px);
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: #dae8ec;
+  gap: 1px;
   position: relative;
-  height: calc(100vh - 64px);
-  min-height: 640px;
+  height: calc(100dvh - 68px);
+  min-height: 540px;
   overflow: hidden;
-  background: #121514;
-  color: #f3efe5;
+  color: var(--ink);
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  isolation: isolate;
 }
-
+.dark .patient-flow-shell {
+  --sheet: #102a3a;
+  --ink: #effaff;
+  --muted: #b0cbd7;
+  --line: #325161;
+  --accent: #71dcd4;
+  --tint: #194654;
+  --watch: #ffd494;
+  --delay: #ffaba0;
+  --ok: #9ee7b9;
+}
+.flow-stage {
+  position: relative;
+  overflow: hidden;
+}
 .patient-flow-canvas {
-  position: absolute;
-  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
-
-.patient-flow-toolbar,
-.patient-flow-inspector,
-.patient-flow-journey,
-.patient-flow-feed,
-.patient-flow-statusbar {
-  position: absolute;
-  z-index: 3;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  background: rgba(27, 31, 29, 0.92);
-  backdrop-filter: blur(14px);
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.3);
+.patient-flow-shell button,
+.patient-flow-shell select {
+  font: inherit;
+  cursor: pointer;
 }
-
-.patient-flow-toolbar {
-  top: 16px;
-  left: 16px;
-  width: min(350px, calc(100vw - 32px));
-  max-height: calc(100% - 88px);
-  overflow: auto;
-  padding: 14px;
+.patient-flow-shell button:disabled {
+  cursor: default;
 }
-
-.patient-flow-brand,
-.patient-flow-statusbar,
-.patient-flow-feed li,
-.patient-flow-control-row,
-.patient-flow-layer-grid legend,
-.patient-flow-checkbox-row,
-.patient-flow-inspector dl {
-  font-size: 12px;
+.patient-flow-shell button:focus-visible,
+.patient-flow-shell select:focus-visible {
+  outline: 3px solid #009bba;
+  outline-offset: -3px;
 }
-
-.patient-flow-brand {
+.hospital-panel,
+.hospital-clock {
+  background: var(--sheet);
+  color: var(--ink);
+}
+.hospital-panel {
+  grid-row: 1/3;
+  grid-column: 2;
   display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 0 32px #183e5124;
+  z-index: 1;
+}
+.hospital-panel header,
+.hospital-panel .flow-back,
+.hospital-clock > div,
+.hospital-clock footer,
+.flow-row,
+.flow-tabs,
+.hospital-stats,
+.flow-key,
+.flow-search {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-  color: #b9b2a6;
+  gap: 8px;
 }
-
-.patient-flow-brand strong {
-  color: #f3efe5;
-  font-size: 16px;
+.hospital-panel header {
+  padding: 20px 20px 12px;
 }
-
-.patient-flow-source-status {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 3px 8px;
-  margin-bottom: 10px;
-  border-left: 3px solid #64bfd0;
-  padding: 7px 9px;
-  background: rgba(100, 191, 208, 0.08);
-  color: #ddd6c7;
-  font-size: 11px;
+.hospital-panel header strong,
+.hospital-panel h2 {
+  font-size: 21px;
+  letter-spacing: -0.5px;
+  font-weight: 650;
+  margin: 0;
 }
-
-.patient-flow-source-status.stale {
-  border-left-color: #e0a33f;
-  background: rgba(224, 163, 63, 0.1);
-}
-
-.patient-flow-source-status.missing,
-.patient-flow-source-status.degraded {
-  border-left-color: #f06755;
-  background: rgba(240, 103, 85, 0.1);
-}
-
-.patient-flow-source-status strong {
-  color: #f3efe5;
+.hospital-panel header small,
+.flow-step b,
+.flow-row b {
   text-transform: capitalize;
 }
-
-.patient-flow-source-status span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.patient-flow-source-status small {
-  grid-column: 1 / -1;
-  color: #b9b2a6;
-}
-
-.patient-flow-time {
-  display: grid;
-  gap: 8px;
-}
-
-.patient-flow-time output {
-  min-height: 20px;
-  color: #ddd4c5;
-  font-size: 13px;
-}
-
-.patient-flow-time input[type='range'] {
-  width: 100%;
-  accent-color: #e0a33f;
-}
-
-/* --- 48h Chronobar (now−24h … now+24h) ---------------------------------- */
-
-.patient-flow-chronobar {
-  display: grid;
-  gap: 6px;
-}
-
-.patient-flow-chronobar-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.patient-flow-chronobar-head output {
-  flex: 1;
-  min-width: 0;
-}
-
-/* One-click return to the present (N-1) — gold, the now/focus accent. */
-.patient-flow-chronobar-now-button {
-  flex: 0 0 auto;
-  min-height: 24px;
-  border: 1px solid rgba(224, 163, 63, 0.55);
-  border-radius: 5px;
-  background: rgba(224, 163, 63, 0.12);
-  color: #ffd795;
-  font-size: 11px;
-  line-height: 1;
-  padding: 4px 9px;
-  cursor: pointer;
-}
-
-.patient-flow-chronobar-buttons {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-
-/* SC 2.5.7 (plan B5) — single-pointer stepping as the non-drag alternative;
-   neutral chrome so the gold Now button stays the emphasized action. */
-.patient-flow-chronobar-step {
-  flex: 0 0 auto;
-  min-height: 24px;
-  border: 1px solid rgba(239, 234, 220, 0.22);
-  border-radius: 5px;
-  background: rgba(27, 31, 29, 0.94);
-  color: #ddd6c7;
-  font-size: 11px;
-  line-height: 1;
-  padding: 4px 7px;
-  cursor: pointer;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Window presets (TN-6): the census-toggle radio-chip idiom, sized for the
-   chronobar head. Historical sources disable rather than mislead. */
-.patient-flow-chronobar-presets {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  height: 24px;
-  margin-top: 4px;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 5px;
-  overflow: hidden;
-  background: #202522;
-  font-size: 11px;
-}
-
-.patient-flow-chronobar-presets label {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  cursor: pointer;
-  user-select: none;
-  color: #b9b2a6;
-  font-variant-numeric: tabular-nums;
-}
-
-.patient-flow-chronobar-presets label.active {
-  background: rgba(224, 163, 63, 0.16);
-  color: #ffd795;
-}
-
-.patient-flow-chronobar-presets label:has(input:disabled) {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.patient-flow-chronobar-presets input[type='radio'] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.patient-flow-chronobar-presets label:has(input:focus-visible) {
-  outline: 2px solid #e0a33f;
-  outline-offset: -2px;
-}
-
-/* Scented scrubber (plan B5, TN-1): a quiet event-density row above the
-   track — intensity is opacity on one neutral ink, never a status color. */
-.patient-flow-chronobar-density {
-  display: flex;
-  gap: 1px;
-  height: 6px;
-  margin: 4px 0 2px;
-}
-
-.patient-flow-chronobar-density span {
-  flex: 1 1 0;
-  border-radius: 1px;
-  background: #ddd6c7;
-}
-
-.patient-flow-chronobar-now-button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.patient-flow-chronobar-now-button:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: 2px;
-}
-
-.patient-flow-chronobar output {
-  min-height: 20px;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  color: #ddd4c5;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.patient-flow-chronobar-rel {
-  color: #b9b2a6;
-}
-
-.patient-flow-chronobar-rel.future {
-  color: #7dd3fc;
-}
-
-/* No overflow clipping: the jump buttons extend past the 8px band to reach
-   a 24px hit target (WCAG 2.2 target size). Wash layers carry their own radii. */
-.patient-flow-chronobar-track {
-  position: relative;
-  height: 8px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-/* Past half: solid but dimmed until event coverage brightens it. */
-.patient-flow-chronobar-past {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: 4px 0 0 4px;
-  background: rgba(221, 212, 197, 0.14);
-}
-
-/* Future half: dashed ghost region. */
-.patient-flow-chronobar-future {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: 0 4px 4px 0;
-  background: repeating-linear-gradient(
-    90deg,
-    rgba(125, 211, 252, 0.28) 0 5px,
-    transparent 5px 10px
-  );
-}
-
-/* Replay-event coverage inside the past half. */
-.patient-flow-chronobar-coverage {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: 4px;
-  background: rgba(224, 163, 63, 0.45);
-}
-
-/* Shift-change detent — a jump button (N-2): 24×24 hit target extending
-   above/below the band, 1px visual line confined to the band. */
-.patient-flow-chronobar-detent {
-  position: absolute;
-  top: -8px;
-  bottom: -8px;
-  width: 24px;
-  margin-left: -12px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.patient-flow-chronobar-detent::after {
-  content: '';
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: 50%;
-  width: 1px;
-  margin-left: -0.5px;
-  background: rgba(239, 234, 220, 0.4);
-}
-
-.patient-flow-chronobar-detent:hover::after,
-.patient-flow-chronobar-detent:focus-visible::after {
-  width: 3px;
-  margin-left: -1.5px;
-  background: #e0a33f;
-}
-
-.patient-flow-chronobar-detent:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 1px rgba(224, 163, 63, 0.8);
-}
-
-.patient-flow-chronobar-now {
-  position: absolute;
-  top: -1px;
-  bottom: -1px;
-  width: 2px;
-  margin-left: -1px;
-  background: #e0a33f;
-}
-
-/* Open-barrier opened-at marker — also a jump button (N-2): 24×24 hit
-   target; amber notch visual, full-band amber on hover/focus. */
-.patient-flow-chronobar-barrier {
-  position: absolute;
-  top: -8px;
-  bottom: -8px;
-  width: 24px;
-  margin-left: -12px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-/* Selected-patient event ticks (plan B3/B5): the selection's own instants,
-   sky like the info family — never amber/coral (those are earned). */
-.patient-flow-chronobar-patient-tick {
-  position: absolute;
-  top: -8px;
-  bottom: -8px;
-  width: 24px;
-  margin-left: -12px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.patient-flow-chronobar-patient-tick::after {
-  content: '';
-  position: absolute;
-  bottom: 6px;
-  height: 5px;
-  left: 50%;
-  width: 2px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: #38bdf8;
-  box-shadow: 0 0 3px rgba(56, 189, 248, 0.7);
-}
-
-.patient-flow-chronobar-barrier::after {
-  content: '';
-  position: absolute;
-  top: 6px;
-  height: 5px;
-  left: 50%;
-  width: 2px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: #eaa640;
-  box-shadow: 0 0 3px rgba(234, 166, 64, 0.7);
-}
-
-.patient-flow-chronobar-barrier:hover::after,
-.patient-flow-chronobar-barrier:focus-visible::after {
-  top: 8px;
-  height: 8px;
-}
-
-.patient-flow-chronobar-barrier:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 1px rgba(234, 166, 64, 0.8);
-}
-
-.patient-flow-chronobar input[type='range'] {
-  width: 100%;
-  accent-color: #e0a33f;
-}
-
-.patient-flow-chronobar input[type='range']:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: 2px;
-}
-
-.patient-flow-chronobar-empty {
-  margin: 0;
-  color: #b9b2a6;
-  font-size: 12px;
-}
-
-.patient-flow-chronobar-extent {
-  margin: 0;
-  color: #a8d8df;
-  font-size: 11px;
-}
-
-.patient-flow-chronobar-extent.stale {
-  color: #ffd795;
-}
-
-/* Forecast HUD strip — aggregate projections at the scrubbed future time. */
-.patient-flow-forecast-hud {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  margin: 0;
-  font-size: 12px;
-  color: #b9b2a6;
-}
-
-.patient-flow-forecast-hud div {
-  display: flex;
-  gap: 5px;
-  align-items: baseline;
-}
-
-.patient-flow-forecast-hud dt {
-  color: #b9b2a6;
-}
-
-.patient-flow-forecast-hud dd {
-  margin: 0;
-  color: #7dd3fc;
-  font-variant-numeric: tabular-nums;
-}
-
-.patient-flow-forecast-hud small {
-  color: #b9b2a6;
-}
-
-.patient-flow-buttons {
-  display: grid;
-  grid-template-columns: repeat(5, 42px);
-  gap: 8px;
-  margin: 12px 0;
-}
-
-.patient-flow-icon-button {
-  width: 42px;
-  height: 38px;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 6px;
-  background: #2a2f2c;
-  color: #f3efe5;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.patient-flow-icon-button.active {
-  border-color: #e0a33f;
-  background: #3a2f1f;
-  color: #ffd795;
-}
-
-.patient-flow-icon-button svg {
-  width: 18px;
-  height: 18px;
-}
-
-.patient-flow-control-grid {
-  display: grid;
-  grid-template-columns: 58px 1fr;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.patient-flow-control-grid label,
-.patient-flow-control-caption,
-.patient-flow-layer-grid legend,
-.patient-flow-checkbox-row label,
-.patient-flow-feed,
-.patient-flow-inspector dl,
-.patient-flow-statusbar {
-  color: #b9b2a6;
-}
-
-.patient-flow-control-grid select,
-.patient-flow-control-grid input {
-  width: 100%;
-  min-width: 0;
-  height: 34px;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 6px;
-  background: #202522;
-  color: #f3efe5;
-  padding: 0 9px;
-  outline: none;
-}
-
-/* Gold focus per canon (audit F-9) — focus is the one gold-only semantic. */
-.patient-flow-control-grid select:focus,
-.patient-flow-control-grid input:focus,
-.patient-flow-icon-button:focus-visible {
-  border-color: #e0a33f;
-  box-shadow: 0 0 0 2px rgba(224, 163, 63, 0.25);
-}
-
-/* Census scope segmented control (B-2) — a filter, deliberately styled unlike
-   the layer switches so the two "barrier" concepts can't be confused. */
-/* E6 task mode — the one control that reshapes the rest (WN-6). Same radio-
-   chip idiom as the census toggle; sits at the top of the control column. */
-.patient-flow-task-mode {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  height: 30px;
-  margin-bottom: 10px;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 6px;
-  overflow: hidden;
-  background: #202522;
-  font-size: 11px;
-}
-
-.patient-flow-task-mode label {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  cursor: pointer;
-  user-select: none;
-  color: #b9b2a6;
-}
-
-.patient-flow-task-mode label.active {
-  background: rgba(224, 163, 63, 0.16);
-  color: #ffd795;
-}
-
-.patient-flow-task-mode input[type='radio'] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.patient-flow-task-mode label:has(input:focus-visible) {
-  outline: 2px solid #e0a33f;
-  outline-offset: -2px;
-}
-
-.patient-flow-census-toggle {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  height: 34px;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 6px;
-  overflow: hidden;
-  background: #202522;
-}
-
-.patient-flow-census-toggle label {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  cursor: pointer;
-  user-select: none;
-  color: #b9b2a6;
-}
-
-.patient-flow-census-toggle label.active {
-  background: rgba(224, 163, 63, 0.16);
-  color: #ffd795;
-}
-
-.patient-flow-control-grid .patient-flow-census-toggle input[type='radio'] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.patient-flow-census-toggle label:has(input:focus-visible) {
-  outline: 2px solid #e0a33f;
-  outline-offset: -2px;
-}
-
-/* Active-filter chip (B-3): the scene is scoped; say so, offer the exits. */
-.patient-flow-filter-chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  border: 1px solid rgba(224, 163, 63, 0.5);
-  border-radius: 6px;
-  background: rgba(224, 163, 63, 0.1);
-  color: #ffd795;
-  font-size: 12px;
-  padding: 5px 8px;
-}
-
-.patient-flow-filter-chip span {
-  flex: 1;
-  min-width: 0;
-}
-
-.patient-flow-filter-chip button {
-  flex: 0 0 auto;
-  border: 1px solid rgba(224, 163, 63, 0.55);
-  border-radius: 5px;
-  background: transparent;
-  color: #ffd795;
-  font-size: 11px;
-  line-height: 1.2;
-  padding: 2px 7px;
-  cursor: pointer;
-}
-
-.patient-flow-filter-chip button:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: 1px;
-}
-
-.patient-flow-layer-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 10px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.patient-flow-layer-grid legend {
-  grid-column: 1 / -1;
-  margin-bottom: 2px;
-  padding: 0;
-}
-
-.patient-flow-checkbox-row {
-  min-width: 0;
-  min-height: 26px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.patient-flow-checkbox-row label {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-  user-select: none;
-}
-
-/* Layer visibility toggles — standard switch controls (gold track = on).
-   !important overrides the app's global form-input resets (height/background)
-   so the switch renders consistently inside this scoped viewer overlay. */
-.patient-flow-checkbox-row input[type='checkbox'] {
-  appearance: none !important;
-  -webkit-appearance: none !important;
-  box-sizing: border-box !important;
-  position: relative;
-  flex: 0 0 auto;
-  width: 40px !important;
-  height: 24px !important;
-  min-height: 0 !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border-radius: 999px !important;
-  background: rgba(255, 255, 255, 0.14) !important;
-  border: 1px solid rgba(255, 255, 255, 0.2) !important;
-  box-shadow: none !important;
-  cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease;
-}
-
-.patient-flow-checkbox-row input[type='checkbox']::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #f4f5f7;
-  transform: translateY(-50%);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-  transition: left 0.18s ease;
-}
-
-.patient-flow-checkbox-row input[type='checkbox']:checked {
-  background: #e0a33f !important;
-  border-color: #e0a33f !important;
-}
-
-.patient-flow-checkbox-row input[type='checkbox']:checked::after {
-  left: calc(100% - 21px);
-}
-
-.patient-flow-checkbox-row input[type='checkbox']:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: 2px;
-}
-
-.patient-flow-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.patient-flow-metrics div {
-  min-height: 54px;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 6px;
-  padding: 8px;
-  background: rgba(255, 255, 255, 0.03);
-}
-
-/* 600 is the heaviest loaded Figtree weight (700 renders faux-bold);
-   tabular-nums stops live-update jitter (audit F-10). */
-.patient-flow-metrics span {
+.hospital-panel em {
+  font-style: normal;
+  color: var(--accent);
+}
+.hospital-panel small,
+.hospital-clock footer,
+.hospital-panel p {
   display: block;
-  font-size: 20px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.patient-flow-metrics small {
-  color: #b9b2a6;
+  color: var(--muted);
   font-size: 12px;
+  margin: 3px 0;
 }
-
-.patient-flow-occupancy-rollup {
-  display: grid;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.patient-flow-duration-risk {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 3px 8px;
-  border-left: 3px solid #e0a33f;
-  padding: 6px 8px;
-  background: rgba(224, 163, 63, 0.08);
-  color: #ddd6c7;
-  font-size: 11px;
-}
-
-.patient-flow-duration-risk span {
-  text-align: right;
-}
-
-.patient-flow-duration-risk small {
-  grid-column: 1 / -1;
-  color: #b9b2a6;
-}
-
-.patient-flow-rollup-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-}
-
-.patient-flow-rollup-grid div {
-  min-height: 48px;
-  border: 1px solid rgba(239, 234, 220, 0.16);
-  border-radius: 6px;
-  padding: 7px;
-  background: rgba(255, 255, 255, 0.035);
-}
-
-.patient-flow-rollup-grid span {
-  display: block;
-  color: #f3efe5;
-  font-size: 18px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.patient-flow-rollup-grid small,
-.patient-flow-service-rollup small,
-.patient-flow-barrier-rollup small {
-  color: #b9b2a6;
-  font-size: 11px;
-}
-
-.patient-flow-service-rollup,
-.patient-flow-barrier-rollup {
-  display: grid;
-  gap: 5px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: #b9b2a6;
+.hospital-panel h3 {
+  margin: 18px 0 6px;
   font-size: 12px;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 650;
 }
-
-.patient-flow-service-rollup li,
-.patient-flow-barrier-rollup li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 26px minmax(112px, auto);
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  padding-top: 5px;
-}
-
-.patient-flow-service-rollup span,
-.patient-flow-barrier-rollup span {
-  min-width: 0;
-  overflow: hidden;
-  color: #ddd6c7;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.patient-flow-service-rollup strong,
-.patient-flow-barrier-rollup strong {
-  color: #f3efe5;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.patient-flow-barrier-rollup li {
-  grid-template-columns: minmax(0, 0.8fr) 22px minmax(0, 1.2fr);
-}
-
-.patient-flow-barrier-rollup small {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.patient-flow-inspector {
-  right: 16px;
-  bottom: 48px;
-  width: min(390px, calc(100vw - 32px));
-  max-height: min(440px, calc(100% - 140px));
+.flow-scroll {
   overflow: auto;
-  padding: 14px;
-}
-
-.patient-flow-inspector strong {
-  display: block;
-  margin-bottom: 10px;
-  font-size: 15px;
-}
-
-.patient-flow-inspector dl {
-  display: grid;
-  grid-template-columns: minmax(96px, 0.45fr) 1fr;
-  gap: 6px 10px;
-  margin: 0;
-}
-
-.patient-flow-inspector dt {
-  color: #ddd6c7;
-}
-
-.patient-flow-inspector dd {
-  margin: 0;
-  min-width: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 0 18px 22px;
   overflow-wrap: anywhere;
 }
-
-.patient-flow-feed {
-  top: 16px;
-  right: 16px;
-  width: min(390px, calc(100vw - 32px));
-  max-height: 190px;
-  overflow: hidden;
-  padding: 12px;
-}
-
-.patient-flow-feed ol {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 5px;
-}
-
-.patient-flow-feed li {
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  padding-top: 5px;
-}
-
-.patient-flow-feed li,
-.patient-flow-feed-row {
-  display: grid;
-  grid-template-columns: 104px 1fr;
-  gap: 8px;
-}
-
-/* H1.2: feed rows double as a selection path — button chrome stays quiet. */
-.patient-flow-feed-row {
+.flow-row,
+.flow-step,
+.flow-focus {
   width: 100%;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
+  padding: 13px 4px;
   text-align: left;
-  padding: 0;
-  cursor: pointer;
+  border-bottom: 1px solid var(--line);
 }
-
-.patient-flow-feed-row:hover span {
-  color: #f3efe5;
+.flow-row > span + span {
+  font-size: 12px;
+  font-weight: 600;
+  flex: none;
 }
-
-.patient-flow-feed-row:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: 1px;
+.hospital-panel .ok,
+.flow-key span:first-child {
+  color: var(--ok);
 }
-
-.patient-flow-statusbar {
-  left: 16px;
-  right: 16px;
+.hospital-panel .watch,
+.flow-key span:nth-child(2) {
+  color: var(--watch);
+}
+.hospital-panel .delayed,
+.flow-key span:nth-child(3) {
+  color: var(--delay);
+}
+.flow-key {
+  position: absolute;
   bottom: 12px;
-  min-height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 10px;
-}
-
-/* --- Scene key (E-1) — rendered from sceneVocabulary ---------------------- */
-
-.patient-flow-legend {
-  position: absolute;
-  z-index: 3;
-  left: 16px;
-  bottom: 48px;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-start;
-  gap: 6px;
-}
-
-.patient-flow-legend-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 999px;
-  background: rgba(27, 31, 29, 0.92);
-  color: #ddd6c7;
-  font-size: 12px;
-  padding: 5px 11px;
-  cursor: pointer;
-}
-
-.patient-flow-legend-toggle svg {
-  width: 13px;
-  height: 13px;
-}
-
-.patient-flow-legend-toggle[aria-expanded='true'] {
-  border-color: #e0a33f;
-  color: #ffd795;
-}
-
-.patient-flow-legend-toggle:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: 2px;
-}
-
-.patient-flow-legend-panel {
-  width: min(270px, calc(100vw - 32px));
-  max-height: min(430px, calc(100vh - 220px));
-  overflow: auto;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  background: rgba(27, 31, 29, 0.94);
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.3);
-  padding: 10px 12px;
-}
-
-.patient-flow-legend-panel section + section {
-  margin-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  padding-top: 7px;
-}
-
-.patient-flow-legend-panel h3 {
-  margin: 0 0 5px;
-  color: #b9b2a6;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.patient-flow-legend-panel ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 5px;
-}
-
-.patient-flow-legend-panel li {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-  gap: 8px;
-  align-items: start;
-}
-
-.patient-flow-legend-panel li.legend-hidden {
-  opacity: 0.45;
-}
-
-.patient-flow-legend-glyph svg {
-  width: 16px;
-  height: 16px;
-  display: block;
-  margin-top: 1px;
-}
-
-.patient-flow-legend-text {
-  min-width: 0;
-  display: block;
-}
-
-.patient-flow-legend-text strong {
-  display: block;
-  color: #f3efe5;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.patient-flow-legend-text small {
-  color: #b9b2a6;
-  font-size: 11px;
-}
-
-/* --- Rounds HUD + tour (R-5/R-6a) — run state, never coral ---------------- */
-
-.patient-flow-rounds-hud {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.4);
-  border-radius: 6px;
-  background: rgba(148, 163, 184, 0.08);
-  padding: 6px 9px;
-  font-size: 11px;
-  color: #ddd6c7;
-}
-
-.patient-flow-rounds-hud.run-active {
-  border-color: rgba(45, 212, 191, 0.45);
-  background: rgba(45, 212, 191, 0.08);
-}
-
-.patient-flow-rounds-hud.run-paused {
-  border-color: rgba(234, 166, 64, 0.45);
-  background: rgba(234, 166, 64, 0.08);
-}
-
-.patient-flow-rounds-hud.run-completed {
-  opacity: 0.75;
-}
-
-.patient-flow-rounds-hud-text {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 1px;
-}
-
-.patient-flow-rounds-hud-text strong {
-  color: #f3efe5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.patient-flow-rounds-hud-text span {
-  color: #b9b2a6;
-  font-variant-numeric: tabular-nums;
-}
-
-.patient-flow-tour-controls {
-  display: flex;
-  gap: 4px;
-}
-
-.patient-flow-tour-controls button {
-  min-width: 26px;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 5px;
-  background: #2a2f2c;
-  color: #ddd6c7;
-  font-size: 11px;
-  line-height: 1;
-  padding: 4px 6px;
-  cursor: pointer;
-}
-
-.patient-flow-tour-controls button.active {
-  border-color: #e0a33f;
-  background: #3a2f1f;
-  color: #ffd795;
-}
-
-.patient-flow-tour-controls button:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: 1px;
-}
-
-/* --- Toast (R-1 fallback etc.) — transient, self-dismissing --------------- */
-
-.patient-flow-toast {
-  position: absolute;
-  z-index: 5;
-  left: 50%;
-  bottom: 56px;
-  transform: translateX(-50%);
-  max-width: min(420px, calc(100vw - 32px));
-  border: 1px solid rgba(234, 166, 64, 0.5);
-  border-radius: 6px;
-  background: rgba(27, 31, 29, 0.96);
-  color: #ffd795;
-  font-size: 12px;
+  left: 14px;
+  background: var(--sheet);
   padding: 7px 12px;
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.3);
-}
-
-/* --- Inspector deep-link action (R-2) ------------------------------------- */
-
-.patient-flow-inspector-action {
-  display: inline-block;
-  margin-top: 10px;
-  color: #7dd3fc;
+  border-radius: 12px;
   font-size: 12px;
-  text-decoration: none;
-}
-
-.patient-flow-inspector-action:hover {
-  text-decoration: underline;
-}
-
-.patient-flow-inspector-action:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: 2px;
-}
-
-/* --- Floor stepper rail (N-4) — right edge, top = highest floor ---------- */
-
-.patient-flow-floor-rail {
-  position: absolute;
-  z-index: 3;
-  /* Clear of the right-hand feed/inspector column (390px + margins) so a
-     tall inspector never sits under the rail's buttons. */
-  right: 422px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: min(70vh, 560px);
-  overflow: auto;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 7px;
-  background: rgba(27, 31, 29, 0.92);
-  padding: 4px;
-}
-
-.patient-flow-floor-rail button {
-  min-width: 30px;
-  min-height: 24px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: #b9b2a6;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  padding: 5px 6px;
-  cursor: pointer;
-}
-
-.patient-flow-floor-rail button:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: #f3efe5;
-}
-
-.patient-flow-floor-rail button.active {
-  background: rgba(224, 163, 63, 0.16);
-  color: #ffd795;
-}
-
-.patient-flow-floor-rail button:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: -2px;
-}
-
-.patient-flow-floor-all {
-  margin-top: 3px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 0 0 5px 5px;
-}
-
-/* --- Search match count (N-5) -------------------------------------------- */
-
-.patient-flow-search-count {
-  grid-column: 2;
-  color: #b9b2a6;
-  font-size: 11px;
-}
-
-/* --- Search-match selection list (H1.2) ----------------------------------- */
-
-.patient-flow-search-results {
-  grid-column: 2;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 2px;
-}
-
-.patient-flow-search-results button {
-  width: 100%;
-  border: 1px solid rgba(239, 234, 220, 0.14);
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #ddd6c7;
-  font-size: 11px;
-  text-align: left;
-  padding: 4px 8px;
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.patient-flow-search-results button:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #f3efe5;
-}
-
-.patient-flow-search-results button:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: -2px;
-}
-
-/* --- Action list (F-8): non-pointer selection of delayed locations + barriers,
-   below the feed. Same scoped overlay treatment as the other panels. --------- */
-
-/* E3 structure traversal — a collapsed disclosure at the bottom-left that
-   expands upward into a keyboard-walkable floor→unit→bed tree. Quiet chrome;
-   never a status color (structure is not an alarm). */
-.patient-flow-structure-nav {
-  position: absolute;
-  z-index: 3;
-  left: 200px;
-  bottom: 16px;
-  width: min(280px, calc(100vw - 216px));
-  display: flex;
-  flex-direction: column;
-}
-
-/* E1 minimap — the bottom-left floor plate; the structure nav sits to its
-   right. Both are desk affordances (hidden on wall/kiosk by the orchestrator). */
-.patient-flow-minimap {
-  position: absolute;
-  z-index: 3;
-  left: 16px;
-  bottom: 16px;
-  width: 176px;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 6px;
-  background: rgba(27, 31, 29, 0.94);
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.3);
-  overflow: hidden;
-}
-
-.patient-flow-minimap-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: #ddd6c7;
-  font-size: 11px;
-  padding: 5px 8px;
-  cursor: pointer;
-}
-
-.patient-flow-minimap-header:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: -2px;
-}
-
-.patient-flow-minimap-body {
-  padding: 0 4px 6px;
-}
-
-.patient-flow-minimap svg {
-  display: block;
-  width: 168px;
-  height: 168px;
-  cursor: crosshair;
-  background: rgba(18, 21, 20, 0.6);
-  border-radius: 4px;
-}
-
-.patient-flow-minimap-dot { fill: #6b6456; }
-
-/* Delay pips — triangle (shape first), amber watch / coral delayed. */
-.patient-flow-minimap-delay.status-watch { fill: #e0a33f; }
-.patient-flow-minimap-delay.status-delayed { fill: #f06755; }
-
-/* Deviation pip — a square (bracket echo), amber-capped per OQ-1. */
-.patient-flow-minimap-deviation {
-  fill: none;
-  stroke: #eaa640;
-  stroke-width: 1.4;
-}
-
-.patient-flow-minimap-look {
-  stroke: rgba(201, 162, 39, 0.5);
-  stroke-width: 1;
-  stroke-dasharray: 2 2;
-}
-
-.patient-flow-minimap-camera circle {
-  fill: none;
-  stroke: #c9a227;
-  stroke-width: 1.4;
-}
-
-.patient-flow-minimap-camera line {
-  stroke: #c9a227;
-  stroke-width: 1;
-}
-
-.patient-flow-minimap-selection {
-  fill: none;
-  stroke: #ffd795;
-  stroke-width: 2;
-}
-
-.patient-flow-minimap-fit {
-  width: 100%;
-  margin-top: 6px;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 5px;
-  background: rgba(27, 31, 29, 0.92);
-  color: #ddd6c7;
-  font-size: 11px;
-  padding: 4px 6px;
-  cursor: pointer;
-}
-
-.patient-flow-minimap-fit:hover {
-  background: rgba(224, 163, 63, 0.14);
-  color: #ffd795;
-}
-
-/* E4 small multiples — the hourly analysis strip, anchored above the minimap
-   in the bottom-left stack. Density is opacity on ONE neutral ink (aggregate
-   flow, never a status color). */
-.patient-flow-small-multiples {
-  position: absolute;
-  z-index: 3;
-  left: 16px;
-  bottom: 224px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.patient-flow-sm-toggle {
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 6px;
-  background: rgba(27, 31, 29, 0.92);
-  color: #ddd6c7;
-  font-size: 11px;
-  padding: 5px 9px;
-  cursor: pointer;
-}
-
-.patient-flow-sm-toggle:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: 2px;
-}
-
-.patient-flow-sm-body {
-  margin-top: 6px;
-  padding: 8px;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 6px;
-  background: rgba(27, 31, 29, 0.94);
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.3);
-}
-
-.patient-flow-sm-strip {
-  display: flex;
-  gap: 8px;
-}
-
-.patient-flow-sm-plate {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.patient-flow-sm-plate svg {
-  display: block;
-  border-radius: 3px;
-}
-
-.patient-flow-sm-bg { fill: rgba(18, 21, 20, 0.7); }
-.patient-flow-sm-cell { fill: #8fb8cc; }
-
-.patient-flow-sm-plate figcaption {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-top: 3px;
-  color: #b9b2a6;
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-}
-
-.patient-flow-sm-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 8px;
-  color: #b9b2a6;
-  font-size: 10px;
-}
-
-.patient-flow-sm-actions {
-  display: flex;
-  gap: 6px;
-  flex: 0 0 auto;
-}
-
-.patient-flow-sm-footer button {
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 5px;
-  background: rgba(27, 31, 29, 0.92);
-  color: #ddd6c7;
-  font-size: 10px;
-  padding: 3px 7px;
-  cursor: pointer;
-}
-
-.patient-flow-sm-footer button:hover {
-  background: rgba(224, 163, 63, 0.14);
-  color: #ffd795;
-}
-
-.patient-flow-sm-floor.active {
-  border-color: #e0a33f;
-  background: #3a2f1f;
-  color: #ffd795;
-}
-
-@media (max-width: 900px) {
-  .patient-flow-minimap,
-  .patient-flow-small-multiples { display: none; }
-  .patient-flow-structure-nav { left: 16px; }
-}
-
-.patient-flow-structure-toggle {
-  align-self: flex-start;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 6px;
-  background: rgba(27, 31, 29, 0.92);
-  color: #ddd6c7;
-  font-size: 11px;
-  padding: 5px 9px;
-  cursor: pointer;
-}
-
-.patient-flow-structure-toggle:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: 2px;
-}
-
-.patient-flow-structure-tree {
-  order: -1;
-  margin: 0 0 6px;
-  padding: 6px;
-  list-style: none;
-  max-height: min(46vh, 440px);
-  overflow: auto;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 6px;
-  background: rgba(27, 31, 29, 0.94);
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.3);
-}
-
-.patient-flow-structure-tree li {
-  margin: 0;
-}
-
-.patient-flow-structure-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: #ddd6c7;
-  font-size: 12px;
-  line-height: 1.3;
-  padding: 4px 6px;
-  cursor: pointer;
-  text-align: left;
-}
-
-.patient-flow-structure-row.kind-floor {
-  color: #f3efe5;
-  font-weight: 500;
-}
-
-.patient-flow-structure-row:hover,
-.patient-flow-structure-row:focus-visible {
-  background: rgba(224, 163, 63, 0.14);
-  color: #ffd795;
-  outline: none;
-}
-
-.patient-flow-structure-caret {
-  width: 10px;
-  flex: 0 0 auto;
-  color: #b9b2a6;
-}
-
-.patient-flow-structure-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.patient-flow-structure-count {
-  flex: 0 0 auto;
-  color: #b9b2a6;
-  font-variant-numeric: tabular-nums;
-}
-
-.patient-flow-action-list {
-  position: absolute;
-  z-index: 3;
-  top: 214px;
-  right: 16px;
-  width: min(390px, calc(100vw - 32px));
-  max-height: 32%;
-  overflow: auto;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  background: rgba(27, 31, 29, 0.92);
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.3);
-  padding: 10px 12px;
-}
-
-.patient-flow-action-list section + section {
-  margin-top: 10px;
-}
-
-.patient-flow-action-list-heading {
-  margin: 0 0 6px;
-  color: #b9b2a6;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.patient-flow-action-list ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 2px;
-}
-
-.patient-flow-action-row {
-  width: 100%;
-  min-height: 24px;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
-  align-items: baseline;
-  border: 1px solid rgba(239, 234, 220, 0.14);
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #ddd6c7;
-  font-size: 11px;
-  text-align: left;
-  padding: 4px 8px;
-  cursor: pointer;
-}
-
-.patient-flow-action-row-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.patient-flow-action-row-meta {
-  color: #b9b2a6;
-  white-space: nowrap;
-}
-
-.patient-flow-action-row:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #f3efe5;
-}
-
-.patient-flow-action-row:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: -2px;
-}
-
-/* --- Saved views (N-7) ---------------------------------------------------- */
-
-/* E2 canonical views — a 4-way segmented control matching the view-chip ink;
-   quiet chrome, no status color (a framing choice is not an alarm). */
-.patient-flow-canonical-views {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  margin-bottom: 8px;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 6px;
-  overflow: hidden;
-  background: #202522;
-}
-
-.patient-flow-canonical-views button {
-  border: 0;
-  border-left: 1px solid rgba(239, 234, 220, 0.14);
-  background: transparent;
-  color: #ddd6c7;
-  font-size: 11px;
-  line-height: 1;
-  padding: 6px 4px;
-  cursor: pointer;
-}
-
-.patient-flow-canonical-views button:first-child {
-  border-left: 0;
-}
-
-.patient-flow-canonical-views button:hover {
-  background: rgba(224, 163, 63, 0.14);
-  color: #ffd795;
-}
-
-.patient-flow-canonical-views button:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: -2px;
-}
-
-.patient-flow-views {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.patient-flow-view-chip {
-  display: flex;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 6px;
-  overflow: hidden;
-  background: #202522;
-}
-
-.patient-flow-view-chip button {
-  border: 0;
-  background: transparent;
-  color: #ddd6c7;
-  font-size: 11px;
-  line-height: 1.2;
-  padding: 5px 6px;
-  cursor: pointer;
-}
-
-.patient-flow-view-chip button:first-child {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.patient-flow-view-chip button:first-child:disabled {
-  color: rgba(185, 178, 166, 0.45);
-  cursor: default;
-}
-
-.patient-flow-view-chip button:last-child {
-  border-left: 1px solid rgba(239, 234, 220, 0.14);
-  color: #b9b2a6;
-}
-
-.patient-flow-view-chip button:last-child:hover {
-  color: #ffd795;
-}
-
-.patient-flow-view-chip button svg {
-  width: 12px;
-  height: 12px;
-  display: block;
-}
-
-.patient-flow-view-chip button:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: -2px;
-}
-
-/* --- Shortcut sheet (N-6) — legend chrome, centered ---------------------- */
-
-.patient-flow-shortcut-sheet {
-  position: absolute;
-  z-index: 5;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(330px, calc(100vw - 32px));
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  background: rgba(27, 31, 29, 0.96);
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.3);
-  padding: 14px;
-}
-
-.patient-flow-shortcut-sheet strong {
-  display: block;
-  margin-bottom: 10px;
-  color: #f3efe5;
+  gap: 16px;
+}
+.flow-search {
+  border: 1px solid var(--line);
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--muted);
   font-size: 13px;
 }
-
-.patient-flow-shortcut-sheet dl {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  font-size: 12px;
+.flow-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  padding: 10px 0;
 }
-
-.patient-flow-shortcut-sheet dl div {
-  display: grid;
-  grid-template-columns: 74px 1fr;
-  gap: 10px;
-  align-items: baseline;
+.flow-tabs,
+.hospital-panel .flow-back {
+  margin: 0 18px 14px;
+  padding: 4px;
+  background: var(--tint);
+  border-radius: 12px;
 }
-
-.patient-flow-shortcut-sheet dt {
-  color: #ffd795;
-  font-variant-numeric: tabular-nums;
-}
-
-.patient-flow-shortcut-sheet dd {
-  margin: 0;
-  color: #b9b2a6;
-}
-
-.patient-flow-shortcut-sheet:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: 2px;
-}
-
-.patient-flow-shortcut-close {
-  margin-top: 12px;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 5px;
-  background: #2a2f2c;
-  color: #ddd6c7;
-  font-size: 12px;
-  padding: 4px 12px;
-  cursor: pointer;
-}
-
-.patient-flow-shortcut-close:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: 2px;
-}
-
-/* --- Hover chip (E-4) — scene-owned element, textContent only ------------ */
-
-.patient-flow-hover-chip {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 4;
-  pointer-events: none;
-  will-change: transform;
-  max-width: 260px;
-  border: 1px solid rgba(239, 234, 220, 0.22);
-  border-radius: 5px;
-  background: rgba(27, 31, 29, 0.94);
-  color: #f3efe5;
-  font-size: 12px;
-  line-height: 1.3;
-  padding: 3px 8px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.patient-flow-error {
-  position: absolute;
-  z-index: 4;
-  inset: 88px auto auto 50%;
-  transform: translateX(-50%);
-  width: min(520px, calc(100vw - 32px));
-  border: 1px solid rgba(240, 103, 85, 0.55);
-  background: rgba(63, 25, 20, 0.94);
-  color: #ffe2dc;
-  padding: 14px;
+.flow-tabs button,
+.flow-back button,
+.hospital-clock button,
+.hospital-clock select,
+.hospital-stats button,
+.hospital-close {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
 }
-
-/* F1 — GPU context-lost card. Amber (a pause, not a breach — it self-heals),
-   scoped overlay palette per the F-9 exception. */
-.patient-flow-context-lost {
-  position: absolute;
-  z-index: 4;
-  inset: 88px auto auto 50%;
-  transform: translateX(-50%);
-  width: min(520px, calc(100vw - 32px));
-  border: 1px solid rgba(224, 163, 63, 0.55);
-  background: rgba(58, 47, 31, 0.94);
-  color: #ffe9c7;
-  padding: 14px;
-  display: flex;
+.flow-tabs button,
+.hospital-stats button {
+  flex: 1;
+  white-space: nowrap;
+}
+.flow-tabs button[aria-pressed='true'],
+.flow-back button[aria-pressed='true'] {
+  background: var(--sheet);
+  color: var(--accent);
+  box-shadow: 0 2px 5px #102d4224;
+}
+.hospital-stats {
+  margin-bottom: 14px;
+}
+.hospital-stats button {
   flex-direction: column;
-  gap: 4px;
+  gap: 1px;
+  border: 1px solid var(--line);
+  color: var(--muted);
 }
-
-.patient-flow-context-lost strong {
-  color: #ffd795;
+.hospital-stats button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.hospital-stats b {
+  font-size: 26px;
+  line-height: 1.2;
+}
+.hospital-panel button:not(:disabled):hover,
+.hospital-clock button:hover {
+  background: var(--tint);
+  color: var(--accent);
+}
+.hospital-panel .flow-more {
+  padding: 8px 0;
+  color: var(--accent);
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+}
+.flow-step {
+  display: grid;
+  border-left: 2px solid var(--line);
+  padding-left: 16px;
+}
+.flow-step.current,
+.flow-focus {
+  background: var(--tint);
+  border-left: 3px solid var(--accent);
+}
+.flow-step.upcoming {
+  border-left-style: dashed;
+}
+.flow-focus {
+  padding: 12px;
+  margin: 12px 0 6px;
+  border-radius: 10px;
+}
+.flow-focus strong {
+  font-size: 18px;
+}
+.hospital-clock {
+  padding: 12px 20px;
+  box-shadow: 0 -6px 26px #11365210;
+}
+.hospital-clock strong {
+  margin-right: auto;
   font-size: 14px;
 }
-
-.patient-flow-context-lost span {
-  font-size: 12px;
-  color: #e6ddc9;
+.hospital-clock select,
+.hospital-clock button {
+  background: var(--tint);
+  color: var(--ink);
+  border: 0;
+  min-height: 34px;
+  padding: 7px 10px;
 }
-
-/* DI-2 — the dead-navigator retry affordance; palette reuses the card's own
-   values (the overlay palette is the sanctioned F-9 exception). */
-.patient-flow-error-retry {
-  min-width: 64px;
-  min-height: 24px;
-  border: 1px solid rgba(239, 234, 220, 0.22);
-  border-radius: 5px;
-  background: rgba(27, 31, 29, 0.94);
-  color: #f3efe5;
-  font-size: 12px;
-  padding: 3px 12px;
+.hospital-clock select {
+  padding-right: 28px;
+}
+.hospital-clock .flow-now,
+.hospital-open {
+  background: #08696d;
+  color: white;
+}
+.hospital-clock input {
+  width: 100%;
+  accent-color: #09888b;
   cursor: pointer;
-}
-
-.patient-flow-error-retry:hover {
-  border-color: rgba(239, 234, 220, 0.55);
-}
-
-/* Patient Journey Drawer (plan §7.1, PJ-1) — the inspector's slot, promoted
-   to a story. Same overlay family; every value below already exists in this
-   file (the F-9-sanctioned scoped palette). */
-.patient-flow-journey {
-  right: 16px;
-  bottom: 48px;
-  width: min(390px, calc(100vw - 32px));
-  max-height: min(560px, calc(100% - 140px));
-  overflow: auto;
-  padding: 14px;
-  font-size: 12px;
-  color: #f3efe5;
-}
-
-.patient-flow-journey-num {
-  font-variant-numeric: tabular-nums;
-}
-
-.patient-flow-journey-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.patient-flow-journey-head strong {
   display: block;
-  font-size: 15px;
+  margin: 8px 0 3px;
 }
-
-.patient-flow-journey-loc,
-.patient-flow-journey-los {
-  display: block;
-  color: #ddd6c7;
-  margin-top: 2px;
-}
-
-.patient-flow-journey-close {
-  min-width: 24px;
-  min-height: 24px;
-  border: 1px solid rgba(239, 234, 220, 0.22);
-  border-radius: 5px;
-  background: rgba(27, 31, 29, 0.94);
-  color: #f3efe5;
-  font-size: 15px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.patient-flow-journey-controls {
+.hospital-clock footer {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.patient-flow-journey-align,
-.patient-flow-journey-actions {
-  display: flex;
-  gap: 6px;
-}
-
-.patient-flow-journey-align button,
-.patient-flow-journey-actions button {
-  min-height: 24px;
-  border: 1px solid rgba(239, 234, 220, 0.22);
-  border-radius: 5px;
-  background: rgba(27, 31, 29, 0.94);
-  color: #ddd6c7;
   font-size: 11px;
-  padding: 3px 8px;
-  cursor: pointer;
 }
-
-.patient-flow-journey-align button.active,
-.patient-flow-journey-actions button.active {
-  color: #f3efe5;
-  border-color: rgba(239, 234, 220, 0.55);
-}
-
-.patient-flow-journey-section {
-  margin: 0 0 10px;
-}
-
-.patient-flow-journey-section h3 {
-  margin: 0 0 4px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: #ddd6c7;
-}
-
-.patient-flow-journey-section ul,
-.patient-flow-journey-segments {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.patient-flow-journey-section li {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 2px 0;
-}
-
-.patient-flow-journey-segments li {
-  display: block;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 5px;
-  padding: 6px 8px;
-  margin-bottom: 6px;
-}
-
-.patient-flow-journey-segments li.open {
-  border-color: rgba(239, 234, 220, 0.55);
-}
-
-.patient-flow-journey-segment-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.patient-flow-journey-segment-sub {
-  color: #ddd6c7;
-  margin-top: 2px;
-}
-
-.patient-flow-journey-note {
-  margin: 0 0 8px;
-  color: #ddd6c7;
-}
-
-.patient-flow-journey-foot {
-  margin-top: 6px;
-  color: #ddd6c7;
-}
-
-/* Phase C adherence panel (§7.2) — every value below is a verbatim reuse of
-   this file's F-9-sanctioned overlay palette; amber (#e0a33f) is the earned
-   warning family, and nothing in this panel may escalate to coral (OQ-1). */
-.patient-flow-adherence {
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 5px;
-  padding: 6px 8px;
-  margin-bottom: 6px;
-}
-
-.patient-flow-adherence summary {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.patient-flow-adherence summary::-webkit-details-marker {
+.hospital-open,
+.hospital-panel .hospital-close {
   display: none;
 }
-
-.patient-flow-adherence-headline.deviant {
-  color: #e0a33f;
+.patient-flow-shell .flow-alert,
+.rehearsal .flow-key b {
+  padding: 8px;
+  background: #fff1cc;
+  color: #673e00;
 }
-
-.patient-flow-adherence-deviations {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
-}
-
-.patient-flow-adherence-deviations li {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 2px 0;
-}
-
-.patient-flow-adherence-deviations li small {
-  color: #ddd6c7;
-}
-
-.patient-flow-adherence-deviations button {
-  margin-left: auto;
-  min-height: 24px;
-  border: 1px solid rgba(239, 234, 220, 0.22);
-  border-radius: 5px;
-  background: rgba(27, 31, 29, 0.94);
-  color: #ddd6c7;
-  font-size: 11px;
-  padding: 3px 8px;
-  cursor: pointer;
-}
-
-.patient-flow-adherence-pattern {
-  flex: none;
-  border: 1px solid rgba(224, 163, 63, 0.55);
-  border-radius: 5px;
-  color: #e0a33f;
-  font-size: 11px;
-  padding: 0 5px;
-}
-
-.patient-flow-adherence-lanes {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
-}
-
-.patient-flow-adherence-lanes li {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 1px 0;
-  color: #ddd6c7;
-}
-
-.patient-flow-adherence-lanes li.observed {
-  color: #f3efe5;
-}
-
-.patient-flow-adherence-provenance {
-  margin: 6px 0 0;
-  color: #ddd6c7;
-  font-size: 11px;
-}
-
-.patient-flow-adherence-note {
-  margin-top: 6px;
-}
-
-.patient-flow-adherence-note button {
-  min-height: 24px;
-  border: 1px solid rgba(239, 234, 220, 0.22);
-  border-radius: 5px;
-  background: rgba(27, 31, 29, 0.94);
-  color: #ddd6c7;
-  font-size: 11px;
-  padding: 3px 8px;
-  cursor: pointer;
-}
-
-.patient-flow-adherence-note textarea {
-  width: 100%;
-  border: 1px solid rgba(239, 234, 220, 0.22);
-  border-radius: 5px;
-  background: rgba(27, 31, 29, 0.94);
-  color: #f3efe5;
-  font-size: 12px;
-  padding: 6px 8px;
-  resize: vertical;
-}
-
-.patient-flow-adherence-note-actions {
-  display: flex;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-/* Phase D (§8 D5) — governed-pathway progress. Reuses the sanctioned F-9
-   navigator overlay palette (dark-only wall instrument; do not migrate to
-   Tailwind tokens). Status is glyph + word, never colour alone. */
-.patient-flow-pathway-demo {
-  margin-left: 8px;
-  border: 1px solid rgba(224, 163, 63, 0.55);
-  border-radius: 5px;
-  color: #e0a33f;
-  font-size: 11px;
-  padding: 0 5px;
-  vertical-align: middle;
-}
-
-.patient-flow-pathway-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 4px;
-}
-
-.patient-flow-pathway-name {
-  color: #f3efe5;
-}
-
-.patient-flow-pathway-headline {
-  color: #ddd6c7;
-}
-
-.patient-flow-pathway-milestones {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
-}
-
-.patient-flow-pathway-milestone {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 2px 0;
-  color: #ddd6c7;
-}
-
-.patient-flow-pathway-glyph {
-  flex: none;
-  width: 14px;
+.flow-stage .flow-alert {
+  position: absolute;
+  top: 44%;
+  left: 20%;
+  right: 20%;
   text-align: center;
-  color: #ddd6c7;
 }
-
-.patient-flow-pathway-milestone.status-completed .patient-flow-pathway-glyph {
-  color: #f3efe5;
-}
-
-.patient-flow-pathway-milestone.status-current {
-  color: #f3efe5;
-}
-
-.patient-flow-pathway-milestone.status-current .patient-flow-pathway-glyph {
-  color: #e0a33f;
-}
-
-.patient-flow-pathway-milestone.status-delayed .patient-flow-pathway-glyph {
-  color: #e0a33f;
-}
-
-.patient-flow-pathway-title {
-  flex: 1 1 auto;
-}
-
-.patient-flow-pathway-meta {
-  flex: none;
-  color: #ddd6c7;
-  font-size: 11px;
-}
-
-.patient-flow-pathway-state {
-  text-transform: capitalize;
-}
-
-.patient-flow-journey-provenance {
-  margin: 6px 0 0;
-  color: #ddd6c7;
-  font-size: 11px;
-}
-
-/* F-6 pt 2 — the atomic-rebootstrap notice: quiet, informational, never an
-   alarm (the refresh is expected behavior on the 6h demo wall). */
-.patient-flow-rebuild-notice {
-  position: absolute;
-  z-index: 4;
-  inset: 88px auto auto 50%;
-  transform: translateX(-50%);
-  border: 1px solid rgba(239, 234, 220, 0.22);
-  border-radius: 5px;
-  background: rgba(27, 31, 29, 0.94);
-  color: #f3efe5;
-  font-size: 12px;
-  line-height: 1.3;
-  padding: 6px 12px;
-}
-
-@media (max-width: 760px) {
-  .patient-flow-shell {
-    height: calc(100vh - 56px);
-    min-height: 560px;
-  }
-
-  .patient-flow-toolbar {
-    top: 8px;
-    left: 8px;
-    right: 8px;
-    width: auto;
-    max-height: 64%;
-    padding: 10px;
-  }
-
-  .patient-flow-control-grid {
-    grid-template-columns: 54px 1fr;
-    gap: 6px;
-    margin-bottom: 8px;
-  }
-
-  .patient-flow-control-grid select,
-  .patient-flow-control-grid input {
-    height: 32px;
-  }
-
-  .patient-flow-buttons {
-    grid-template-columns: repeat(5, 38px);
-    margin: 10px 0;
-  }
-
-  .patient-flow-icon-button {
-    width: 38px;
-    height: 34px;
-  }
-
-  .patient-flow-feed {
-    display: none;
-  }
-
-  .patient-flow-metrics {
-    display: none;
-  }
-
-  .patient-flow-occupancy-rollup {
-    display: none;
-  }
-
-  .patient-flow-inspector {
-    left: 8px;
-    right: 8px;
-    bottom: 42px;
-    width: auto;
-    max-height: 24%;
-    padding: 10px;
-  }
-
-  .patient-flow-statusbar {
-    left: 8px;
-    right: 8px;
-    bottom: 8px;
-  }
-
-  .patient-flow-camera {
-    display: none;
-  }
-
-  /* Mobile is triage-level (plan S-3): the desktop-only navigation chrome
-     yields the viewport back to the scene. */
-  .patient-flow-floor-rail,
-  .patient-flow-legend,
-  .patient-flow-views {
-    display: none;
-  }
-}
-
-/* --- First-run intro tour (HFE closure H5.1) ------------------------------ */
-
-.patient-flow-shortcut-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.patient-flow-intro {
-  position: absolute;
-  z-index: 6;
-  left: 50%;
-  bottom: 88px;
-  transform: translateX(-50%);
-  width: min(360px, calc(100vw - 32px));
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  background: rgba(27, 31, 29, 0.96);
-  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.3);
-  padding: 14px;
-}
-
-.patient-flow-intro:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: 2px;
-}
-
-.patient-flow-intro strong {
-  display: block;
-  margin-bottom: 6px;
-  color: #f3efe5;
-  font-size: 13px;
-}
-
-.patient-flow-intro p {
-  margin: 0 0 12px;
-  color: #b9b2a6;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.patient-flow-intro-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.patient-flow-intro-count {
-  color: #b9b2a6;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.patient-flow-intro-buttons {
-  display: flex;
-  gap: 8px;
-}
-
-.patient-flow-intro-buttons button {
-  min-height: 24px;
-  border: 1px solid rgba(239, 234, 220, 0.18);
-  border-radius: 5px;
-  background: #2a2f2c;
-  color: #ddd6c7;
-  font-size: 12px;
-  padding: 4px 12px;
-  cursor: pointer;
-}
-
-.patient-flow-intro-buttons button:focus-visible {
-  outline: 2px solid #e0a33f;
-  outline-offset: 2px;
-}
-
-.patient-flow-intro-buttons .patient-flow-intro-primary {
-  border-color: rgba(224, 163, 63, 0.5);
-  background: rgba(224, 163, 63, 0.16);
-  color: #ffd795;
-}
-
-/* Anchor outline: the filter-chip "notice" gold tint — deliberately NOT a
-   status color, so the intro can never counterfeit urgency. */
-.patient-flow-intro-ring {
-  position: fixed;
-  z-index: 6;
-  border: 2px solid rgba(224, 163, 63, 0.75);
-  border-radius: 8px;
-  box-shadow: 0 0 0 4px rgba(224, 163, 63, 0.15);
-  pointer-events: none;
-}
-
-.patient-flow-shell.is-visiting > :not(.patient-flow-canvas,.hospital-guide,.hospital-open,.hospital-panel,.hospital-clock,.patient-flow-toast,.patient-flow-journey,.patient-flow-rebuild-notice,.patient-flow-context-lost,.patient-flow-error) {
-  display: none !important;
+.rehearsal {
+  outline: 3px solid #c28b25;
+  outline-offset: -3px;
 }
 .hospital-guide {
   position: absolute;
@@ -2459,10 +326,14 @@
   align-items: center;
   flex-direction: column;
   gap: 8px;
-  font: 13px/1.4 system-ui, sans-serif;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
   color: white;
 }
-.hospital-guide header, .hospital-guide nav, .hospital-guide footer {
+.hospital-guide header,
+.hospital-guide nav,
+.hospital-guide footer {
   border-radius: 14px;
   padding: 8px;
   display: flex;
@@ -2472,9 +343,19 @@
   box-shadow: 0 5px 18px #1234;
   max-width: 100%;
 }
-.hospital-guide header, .hospital-guide nav { pointer-events: auto; }
-.hospital-guide strong { padding: 0 10px; font-size: 15px; }
-.hospital-guide label { min-width: 0; font-size: 11px; color: #bfe6eb; }
+.hospital-guide header,
+.hospital-guide nav {
+  pointer-events: auto;
+}
+.hospital-guide strong {
+  padding: 0 10px;
+  font-size: 15px;
+}
+.hospital-guide label {
+  min-width: 0;
+  font-size: 11px;
+  color: #bfe6eb;
+}
 .hospital-guide select {
   display: block;
   width: 210px;
@@ -2486,7 +367,7 @@
   background-color: #f6fafc;
   font-size: 13px;
 }
-.hospital-guide button, .patient-flow-toolbar .hospital-entry {
+.hospital-guide button {
   border-radius: 8px;
   padding: 9px 12px;
   color: white;
@@ -2494,352 +375,172 @@
   white-space: nowrap;
   font-weight: 600;
 }
-.hospital-guide button:hover,.patient-flow-toolbar .hospital-entry:hover { background: #088288; }
-.hospital-guide button:disabled { opacity: .45; }
-.hospital-guide nav div { display: flex; gap: 4px; }
-.hospital-guide footer { margin-top: auto; text-align: center; font-size: 12px; padding-inline: 18px; }
-.patient-flow-toolbar .hospital-entry { width: 100%; margin-bottom: 10px; font-size: 13px; }
+.hospital-guide button:hover {
+  background: #088288;
+}
+.hospital-guide button:disabled {
+  opacity: 0.45;
+}
+.hospital-guide nav div {
+  display: flex;
+  gap: 4px;
+}
+.hospital-guide footer {
+  margin-top: auto;
+  text-align: center;
+  font-size: 12px;
+  padding-inline: 18px;
+}
 @media (max-width: 760px) {
-  .hospital-guide { inset: 6px; }
-  .hospital-guide header, .hospital-guide nav { flex-wrap: wrap; justify-content: center; }
-  .hospital-guide strong { order: -1; width: 100%; text-align: center; font-size: 13px; }
-  .hospital-guide label { flex: 1 1 80px; }
-  .hospital-guide nav div { flex-basis: 100%; justify-content: center; }
+  .hospital-guide {
+    inset: 6px;
+  }
+  .hospital-guide header,
+  .hospital-guide nav {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .hospital-guide strong {
+    order: -1;
+    width: 100%;
+    text-align: center;
+    font-size: 13px;
+  }
+  .hospital-guide label {
+    flex: 1 1 80px;
+  }
+  .hospital-guide nav div {
+    flex-basis: 100%;
+    justify-content: center;
+  }
 }
 
-/* The replay dock and operational panel sit outside the model's framing area. */
-.patient-flow-shell.is-visiting {
-  --flow-panel: rgb(14 41 57 / 96%);
-  --flow-muted: #bfd7df;
-  --flow-rule: #ffffff25;
-  --flow-gutter: 316px;
-  --flow-ink: #f5fcff;
+.hospital-guide footer {
+  align-self: flex-end;
 }
-.hospital-panel,
-.hospital-clock,
-.hospital-open {
-  position: absolute;
-  border-radius: 16px;
-  background: var(--flow-panel);
-  color: var(--flow-ink);
-  box-shadow: 0 6px 24px #1233;
-  font:
-    13px/1.45 system-ui,
-    sans-serif;
-  border: 1px solid var(--flow-rule);
-}
-.is-visiting .hospital-guide {
-  right: var(--flow-gutter);
-}
-.is-visiting .hospital-guide footer {
-  margin: 0;
-  padding: 3px 12px;
-  font-size: 11px;
-}
-.is-visiting .hospital-guide header {
-  padding: 5px 10px;
-  min-height: 34px;
-}
-.is-visiting .hospital-guide header button {
-  padding: 5px 9px;
-}
-.is-visiting .hospital-guide nav {
-  padding: 6px 10px;
-}
-.hospital-panel {
-  right: 14px;
-  top: 14px;
-  bottom: 14px;
-  width: 288px;
-  padding: 16px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.hospital-head,
-.hospital-row,
-.hospital-tabs,
-.hospital-stats,
-.hospital-transport,
-.hospital-toggle,
-.hospital-clock {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.hospital-head,
-.hospital-row {
-  justify-content: space-between;
-}
-.hospital-head strong {
-  font-size: 17px;
-}
-.hospital-source,
-.hospital-panel small,
-.hospital-panel p {
-  color: var(--flow-muted);
-  overflow-wrap: anywhere;
-}
-.hospital-source {
-  font-size: 12px;
-  text-transform: capitalize;
-}
-.hospital-panel small {
-  display: block;
-  font-size: 11px;
-  margin-top: 3px;
-}
-.hospital-panel h3 {
-  font-size: 14px;
-  font-weight: 650;
-  margin: 10px 0;
-}
-.hospital-panel p {
-  margin: 8px 0;
-}
-.hospital-head button,
-.hospital-transport button,
-.hospital-tabs button,
-.hospital-link,
-.hospital-open {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  gap: 4px;
-  background: #ffffff12;
-  border: 1px solid var(--flow-rule);
-  border-radius: 8px;
-  padding: 7px;
-  font-size: 12px;
-}
-.hospital-link,
-.hospital-transport button,
-.hospital-tabs button[aria-pressed="true"] {
-  background: #096d72;
-  color: white;
-}
-.hospital-tabs button {
-  flex: auto;
-}
-.hospital-panel button:not(:disabled):hover,
-.hospital-toggle:hover {
-  background: #ffffff21;
-}
-.hospital-panel button:disabled {
-  cursor: default;
-}
-.hospital-stats {
-  padding: 10px 0;
-  border-block: 1px solid var(--flow-rule);
-  font-size: 12px;
-}
-.hospital-stats div {
-  flex: 1;
-  text-align: center;
-}
-.hospital-stats b {
-  display: block;
-  font-size: 23px;
-  line-height: 1.25;
-  font-variant-numeric: tabular-nums;
-}
-.hospital-panel .ok {
-  color: #a3e69c;
-}
-.hospital-panel .watch {
-  color: #ffd795;
-}
-.hospital-panel .delayed {
-  color: #ff9e91;
-}
-.hospital-body {
-  overflow: auto;
-  scrollbar-width: thin;
-  min-height: 0;
-}
-.hospital-row,
-.hospital-toggle,
-.hospital-timer {
-  width: 100%;
-  text-align: left;
-  padding: 10px 3px;
-  border-bottom: 1px solid var(--flow-rule);
-  overflow-wrap: anywhere;
-}
-.hospital-row span + span {
-  text-align: right;
-  flex: none;
-}
-.hospital-find,
-.hospital-transport select {
-  border-radius: 8px;
-  border: 1px solid var(--flow-rule);
-  background-color: #173f53;
-  color: white;
-  font-size: 12px;
-}
-.hospital-panel .hospital-find {
-  width: 100%;
-  padding: 8px;
-  background: #ffffff10;
-  color: inherit;
-  border-color: var(--flow-rule);
-}
-.hospital-find::placeholder {
-  color: var(--flow-muted);
-}
-.hospital-link {
-  margin-top: 12px;
-}
-.hospital-clock {
-  bottom: 14px;
-  left: 14px;
-  right: var(--flow-gutter);
-  padding: 10px 16px;
-  gap: 16px;
-}
-.hospital-clock .patient-flow-chronobar {
-  flex: 1;
-  min-width: 0;
-  gap: 3px;
-}
-.hospital-clock .patient-flow-chronobar-presets {
-  justify-self: start;
-  width: 210px;
-}
-.hospital-clock .patient-flow-chronobar-density {
-  height: 12px;
-}
-.hospital-transport {
-  flex-direction: column;
-}
-.hospital-transport button {
-  width: 100%;
-  padding: 10px;
-}
-.hospital-transport button:disabled {
-  opacity: 0.5;
-}
-.hospital-transport select {
-  padding: 6px 28px 6px 8px;
-}
-.hospital-open,
-.hospital-head .hospital-close,
-.hospital-guide .hospital-mobile-analysis {
-  display: none;
-}
-.is-visiting .patient-flow-journey {
-  top: 14px;
-  right: 14px;
-  bottom: auto;
-  max-height: calc(100% - 28px);
-  border-radius: 16px;
-}
-.is-visiting .patient-flow-error {
-  z-index: 6;
-}
-@media (max-width: 960px) {
-  .patient-flow-shell.is-visiting {
-    --flow-gutter: 8px;
+@media (max-width: 1000px) {
+  .patient-flow-shell {
+    grid-template-columns: 100%;
+    min-height: 510px;
   }
   .hospital-panel {
     display: none;
   }
   .hospital-panel.expanded {
+    grid-area: auto;
     display: flex;
-    top: auto;
-    bottom: 8px;
-    right: 8px;
-    max-height: 76%;
-    width: min(360px, calc(100% - 16px));
-    z-index: 2;
+    position: absolute;
+    inset: 8px 8px 8px auto;
+    width: min(380px, calc(100% - 16px));
+    border-radius: 16px;
+    box-shadow: 0 0 0 100vw #0b213547;
   }
-  .hospital-open,
-  .hospital-head .hospital-close,
-  .hospital-guide .hospital-mobile-analysis {
-    display: flex;
-  }
-  .hospital-open {
+  .patient-flow-shell .hospital-open {
+    display: block;
+    position: absolute;
+    bottom: 10px;
     left: 50%;
     transform: translateX(-50%);
-    bottom: 169px;
+    border-radius: 16px;
+    padding: 10px 14px;
     white-space: nowrap;
-    background: var(--flow-panel);
+    font-size: 13px;
+  }
+  .hospital-panel .hospital-close {
+    display: flex;
+  }
+  .hospital-guide footer,
+  .flow-key {
+    display: none;
   }
   .hospital-clock {
-    bottom: 8px;
-    left: 8px;
-    padding: 9px;
-    gap: 8px;
+    padding: 9px 10px;
   }
-  .hospital-clock .patient-flow-chronobar-head {
+  .hospital-clock > div {
     flex-wrap: wrap;
-    gap: 3px;
+    gap: 4px;
   }
-  .hospital-clock .patient-flow-chronobar-head output {
+  .hospital-clock strong {
     flex-basis: 100%;
-    flex-wrap: wrap;
-    gap: 1px 8px;
   }
-  .hospital-clock .patient-flow-chronobar-density,
-  .hospital-clock .patient-flow-chronobar-presets {
-    display: none;
-  }
-  .hospital-clock .patient-flow-chronobar-extent {
-    font-size: 10px;
-  }
-  .hospital-clock .patient-flow-forecast-hud {
-    display: none;
-  }
-  .hospital-transport select {
-    max-width: 90px;
-    padding: 6px 3px;
+  .hospital-clock button,
+  .hospital-clock select {
+    padding: 7px 6px;
     background-image: none;
   }
-  .is-visiting .hospital-guide {
-    gap: 4px;
-  }
-  .is-visiting .hospital-guide strong {
-    font-size: 12px;
-  }
-  .is-visiting .hospital-guide header {
-    gap: 4px;
-  }
-  .is-visiting .hospital-guide footer {
+  .hospital-clock footer span:nth-child(2) {
     display: none;
   }
 }
-@media (max-height: 760px) {
-  .is-visiting .hospital-guide footer,
-  .hospital-clock .patient-flow-chronobar-density {
-    display: none;
+@media (min-width: 1001px) and (max-width: 1210px) {
+  .hospital-guide nav {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .hospital-guide label {
+    flex: 1 1 126px;
   }
 }
 
-.hospital-filter button {
+.hospital-clock .flow-axis {
+  position: relative;
+  display: block;
+}
+.flow-axis i {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--sheet);
+  background: var(--accent);
+  border-radius: 100%;
+  pointer-events: none;
+}
+.flow-axis i.future {
+  background: var(--watch);
+}
+.flow-axis i.boundary {
+  height: 18px;
+  width: 3px;
+  border: 0;
+  background: var(--ink);
+}
+.hospital-panel .flow-warning {
+  margin: 4px 16px 8px;
+  color: var(--watch);
+}
+.hospital-panel .flow-row span:first-child {
+  min-width: 0;
+}
+.hospital-panel .flow-row svg {
+  flex: none;
+}
+.hospital-panel [role='note'] {
+  margin: 0 16px;
+  padding: 6px 10px;
   font-size: 12px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  color: var(--flow-muted);
-  overflow-wrap: anywhere;
 }
-html:not(.dark) .hospital-panel {
-  --flow-panel: rgb(250 253 255 / 97%);
-  --flow-ink: #143344;
-  --flow-muted: #435f70;
-  --flow-rule: #14334428;
+@media (max-width: 410px) {
+  .hospital-clock button,
+  .hospital-clock select {
+    font-size: 11px;
+    padding: 6px 5px;
+  }
 }
-html:not(.dark) .hospital-panel .ok {
-  color: #24613e;
+
+.flow-outlook {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  background: #163649;
+  color: white;
+  padding: 7px 12px;
+  border-radius: 12px;
+  font-size: 12px;
 }
-html:not(.dark) .hospital-panel .watch {
-  color: #895000;
-}
-html:not(.dark) .hospital-panel .delayed {
-  color: #a02b21;
-}
-html:not(.dark) .hospital-panel button:not(:disabled):hover,
-html:not(.dark) .hospital-toggle:hover {
-  background: #d8edf2;
-  color: #143344;
+@media (max-width: 1000px) {
+  .flow-outlook {
+    bottom: 60px;
+  }
 }

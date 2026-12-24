@@ -8,7 +8,7 @@ export default function HospitalGuide({
 }: {
   spaces: Space[];
   visit: Visit;
-  change: (visit: Visit | null) => void;
+  change: (visit: Visit) => void;
 }) {
   const { level, department, room, bedside } = visit;
   const { levels, departments, rooms } = directory(spaces, visit);
@@ -19,7 +19,7 @@ export default function HospitalGuide({
       <header>
         {level && <button onClick={back}>← {room ? 'Department' : department ? 'Floor' : 'Exterior'}</button>}
         <strong aria-live="polite">{room?.name || department || level?.name || 'Virtual hospital'}</strong>
-        <button className="hospital-mobile-analysis" onClick={() => change(null)}>Analysis</button>
+        {level && <button onClick={() => change({})}>Hospital</button>}
       </header>
       <nav aria-label="Virtual hospital">
         <label>
@@ -103,9 +103,7 @@ export default function HospitalGuide({
           </div>
         )}
       </nav>
-      <footer>
-        Illustrative model · {room?.bed_code || 'Drag to orbit · Scroll to zoom'}
-      </footer>
+      <footer>Illustrative model · {room?.bed_code || 'Drag to orbit · Scroll to zoom'}</footer>
     </div>
   );
 }

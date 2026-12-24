@@ -1,3 +1,10 @@
+import {
+  journeys,
+  locationAt,
+  positionAt,
+  stepLabel,
+  seedJourneys,
+} from '@/Components/PatientFlowNavigator/journeys';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { hospitalFrame, indexHospital } from '@/Components/PatientFlowNavigator/hospitalFlow';
@@ -178,5 +185,84 @@ describe('hospital 4D', () => {
       Object.keys(input.layers).map((k) => [k, false]),
     ) as unknown as typeof input.layers;
     expect(hospitalFrame({ ...input, layers: off }).overlay.pins).toEqual([]);
+  });
+});
+
+describe('Movement history', () => {
+  const admit = { ...event, event_type: 'admit', from_location: null };
+  const move = {
+    ...event,
+    event_id: 'move',
+    occurred_at: new Date(time + 1000).toISOString(),
+    from_location: event.to_location,
+    to_location: 'MS4B-B001',
+  };
+  const cancel = {
+    ...event,
+    event_id: 'cancel',
+    event_type: 'cancel_transfer',
+    cancellation_of_event_id: 'move',
+    occurred_at: new Date(time + 2000).toISOString(),
+  };
+  it('replays corrections at the recorded time and keeps future moves out of census', () => {
+    const track = journeys([move, cancel, admit], [], index, time + 3000).get(token)!;
+    expect(locationAt(positionAt(track, time + 1500, time + 3000))).toBe(move.to_location);
+    expect(locationAt(positionAt(track, time + 2500, time + 3000))).toBe(admit.to_location);
+    expect(locationAt(positionAt(track, time + 1500, time))).toBe(admit.to_location);
+  });
+  it('keeps discharged patients searchable and avoids assigning a bed for conflicted locations', () => {
+    const track = journeys([admit, { ...move, occurred_at: admit.occurred_at }], [], index, time).get(token)!;
+    expect(locationAt(positionAt(track, time, time))).toBeNull();
+    const ended = journeys([admit, { ...move, event_type: 'discharge' }], [], index, time + 1000).get(token)!;
+    expect(ended.steps).toHaveLength(2);
+    expect(locationAt(positionAt(ended, time + 1000, time + 1000))).toBeNull();
+  });
+  it('matches projections by opaque reference only and preserves uncertainty', () => {
+    const p = {
+      patient_context_ref: token,
+      kind: 'expected_discharge',
+      label: 'Discharge',
+      t: new Date(time + 1000).toISOString(),
+      confidence: 'possible',
+    } as ProjectionItem;
+    const tracks = journeys(
+      [admit, { ...event, patient_id: 'raw' }],
+      [p, { ...p, patient_context_ref: null }],
+      index,
+      time,
+    );
+    expect(tracks.size).toBe(1);
+    expect(tracks.get(token)?.steps).toHaveLength(2);
+    expect(stepLabel(tracks.get(token)!.steps[1], time)).toBe('Estimate');
+  });
+  it('seeds all eligible incomplete synthetic journeys without collisions, changing records or filling live gaps', () => {
+    const input = Array.from({ length: 500 }, (_, i) => ({
+      ...admit,
+      event_category: 'order',
+      patient_id: 'ptok_' + String(i).padStart(24, '0'),
+      simulatedFields: ['Movement times'],
+    }));
+    const before = JSON.stringify(input);
+    const list = [...journeys([...input, admit], [], index, time).values()];
+    const simulated = seedJourneys(list, spaces, time);
+    expect(simulated.length).toBeGreaterThan(2000);
+    expect(simulated.every((e) => e.patient_id !== token && e.simulated)).toBe(true);
+    const intervals = new Map<string, number>();
+    const tracks = journeys(simulated, [], index, time);
+    expect(tracks.size).toBe(500);
+    for (const j of tracks.values()) {
+      expect(j.steps[0].title).toBe('register');
+      expect(j.steps.at(-1)?.title).toBe('discharge');
+      expect(j.issues).toEqual([]);
+    }
+    for (const e of simulated.sort((a, b) => Date.parse(a.occurred_at) - Date.parse(b.occurred_at))) {
+      if (e.from_location) intervals.delete(e.from_location);
+      if (e.to_location) {
+        expect(index.resolve(e.to_location)?.room).toBeTruthy();
+        expect(intervals.has(e.to_location)).toBe(false);
+        intervals.set(e.to_location, 1);
+      }
+    }
+    expect(JSON.stringify(input)).toEqual(before);
   });
 });

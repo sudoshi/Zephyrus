@@ -5,6 +5,7 @@ namespace Tests\Feature\PatientFlow;
 use App\Models\User;
 use App\Services\PatientFlow\FlowEventNormalizer;
 use App\Services\PatientFlow\FlowEventRepository;
+use App\Services\PatientFlow\SyntheticFlowImporter;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -296,6 +297,45 @@ class PatientFlowApiTest extends TestCase
     public function test_patient_flow_api_requires_authentication(): void
     {
         $this->getJson('/api/patient-flow/summary')->assertUnauthorized();
+    }
+
+    public function test_seeding_requires_demo_mode_and_a_sandbox_source(): void
+    {
+        $this->insertFlowEventAt('2026-07-05T01:00:00Z', 1);
+        $this->actingAs(User::factory()->create(['role' => 'bed_manager']));
+        $url = '/api/patient-flow/events?trace=1';
+        config(['demo.enabled' => true]);
+        $this->getJson($url)->assertOk()->assertJsonMissingPath('events.0.simulatedFields');
+        $path = tempnam(sys_get_temp_dir(), 'flow-test');
+        try {
+            $result = app(SyntheticFlowImporter::class)->import($path);
+        } finally {
+            unlink($path);
+        }
+        DB::table('flow_core.flow_events')->update(['source_id' => $result['source_id']]);
+        $this->getJson($url)->assertOk()->assertJsonCount(3, 'events.0.simulatedFields');
+        config(['demo.enabled' => false]);
+        $this->getJson($url)->assertOk()->assertJsonMissingPath('events.0.simulatedFields');
+    }
+
+    public function test_trace_pages_keep_equal_time_events_and_redact_every_page(): void
+    {
+        foreach ([1, 2, 3] as $id) {
+            $this->insertFlowEventAt('2026-07-05T01:00:00Z', $id);
+        }
+        $this->actingAs(User::factory()->create(['role' => 'bed_manager']));
+        $url = '/api/patient-flow/events?trace=1&limit=2';
+        $page = $this->getJson($url)->assertOk()->assertJsonCount(2, 'events')->json();
+        $last = $this->getJson($url.'&cursor='.urlencode($page['next']))->assertOk()->assertJsonCount(1, 'events')->json();
+        $this->assertNull($last['next']);
+        $rows = array_merge($page['events'], $last['events']);
+        $this->assertCount(3, array_unique(array_column($rows, 'event_id')));
+        foreach ($rows as $row) {
+            $this->assertStringStartsWith('ptok_', $row['patient_id']);
+            $this->assertArrayNotHasKey('metadata', $row);
+            $this->assertArrayNotHasKey('simulatedFields', $row);
+        }
+        $this->getJson($url.'&cursor=invalid')->assertStatus(422);
     }
 
     public function test_event_queries_return_the_latest_bounded_replay_in_chronological_order(): void

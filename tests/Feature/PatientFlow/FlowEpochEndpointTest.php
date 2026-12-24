@@ -27,6 +27,7 @@ class FlowEpochEndpointTest extends TestCase
         $user->username = 'epochtest';
         $user->password = bcrypt('secret-test-password');
         $user->role = 'admin';
+        $user->must_change_password = false;
         $user->save();
 
         return $user;
