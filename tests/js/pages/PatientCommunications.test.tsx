@@ -500,6 +500,54 @@ describe("Patient Communications workspace", () => {
         ).toBeInTheDocument();
     });
 
+    it("lets a read-only role read a conversation and offers no write", async () => {
+        vi.mocked(usePage).mockReturnValue({
+            props: {
+                auth: {
+                    user: null,
+                    can: { respond_patient_communications: false },
+                },
+            },
+        } as ReturnType<typeof usePage>);
+        const post = vi.spyOn(axios, "post");
+        vi.spyOn(axios, "get").mockResolvedValue(
+            envelope({
+                ...detail,
+                assigned_to_me: true,
+                ownership_state: "responded",
+            }),
+        );
+        render(
+            <PatientCommunicationsIndex
+                initialInbox={{ items: [workItem], count: 1 }}
+                endpoints={endpoints}
+                auth={{ user: null }}
+            />,
+        );
+        fireEvent.click(
+            screen.getByRole("button", { name: /Question for my care team/ }),
+        );
+
+        expect(
+            await screen.findByText(detail.messages[0].body),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(/Your role has read-only access/),
+        ).toBeInTheDocument();
+        expect(
+            screen
+                .getAllByRole("button")
+                .map((button) => button.textContent)
+                .filter((label) =>
+                    /assign|send|close|routing/i.test(label ?? ""),
+                ),
+        ).toEqual([]);
+        expect(
+            screen.queryByLabelText("Patient-visible response"),
+        ).not.toBeInTheDocument();
+        expect(post).not.toHaveBeenCalled();
+    });
+
     it("does not offer claim when the communication is assigned to another responder", async () => {
         const assignedElsewhere = {
             ...detail,
