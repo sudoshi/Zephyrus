@@ -23,7 +23,7 @@ const OpportunityMetricsCard = ({
   const getGapColor = (gap) => {
     if (gap == null) return 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark';
     if (gap <= 0) return 'text-healthcare-success dark:text-healthcare-success-dark';
-    if (gap <= 5) return 'text-healthcare-info dark:text-healthcare-info-dark';
+    if (gap <= 5) return 'text-healthcare-text-primary dark:text-healthcare-text-primary-dark';
     if (gap <= 10) return 'text-healthcare-warning dark:text-healthcare-warning-dark';
     return 'text-healthcare-critical dark:text-healthcare-critical-dark';
   };
@@ -69,7 +69,7 @@ const OpportunityMetricsCard = ({
               Potential Cases
             </span>
           </div>
-          <div className="text-2xl font-semibold text-healthcare-primary dark:text-healthcare-primary-dark">
+          <div className="text-2xl font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
             {potentialAdditionalCases ?? 'Not recorded'}
           </div>
           <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mt-1">

@@ -24,7 +24,7 @@ const EfficiencyMetricsCard = ({
   const getEfficiencyColor = (ratio) => {
     if (ratio == null) return 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark';
     if (ratio >= 85) return 'text-healthcare-success dark:text-healthcare-success-dark';
-    if (ratio >= 75) return 'text-healthcare-info dark:text-healthcare-info-dark';
+    if (ratio >= 75) return 'text-healthcare-text-primary dark:text-healthcare-text-primary-dark';
     if (ratio >= 65) return 'text-healthcare-warning dark:text-healthcare-warning-dark';
     return 'text-healthcare-critical dark:text-healthcare-critical-dark';
   };
@@ -65,7 +65,7 @@ const EfficiencyMetricsCard = ({
               Cases Per Day
             </span>
           </div>
-          <div className="text-2xl font-semibold text-healthcare-primary dark:text-healthcare-primary-dark">
+          <div className="text-2xl font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
             {formattedCasesPerDay}
           </div>
           <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mt-1">

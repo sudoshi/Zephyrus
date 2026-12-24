@@ -9,7 +9,7 @@ const formatPercent = (value) => (value === null || value === undefined ? 'Not r
 
 const LocationComparisonView = ({ filters, data }) => {
   // Extract filter values
-  const { selectedHospital, selectedLocation, selectedSpecialty, dateRange } = filters;
+  const { selectedHospital, selectedLocation, selectedSpecialty } = filters;
   const mockPrimetimeUtilization = data;
   const { isDarkMode } = useDarkMode();
   
@@ -31,7 +31,7 @@ const LocationComparisonView = ({ filters, data }) => {
       totalCases: data.totalCases,
       casesInNonPrimeTime: data.casesInNonPrimeTime
     }));
-  }, [selectedHospital, selectedLocation, selectedSpecialty, dateRange]);
+  }, [selectedHospital, selectedLocation, selectedSpecialty]);
   
   // Format pie chart data
   const pieChartData = useMemo(() => {

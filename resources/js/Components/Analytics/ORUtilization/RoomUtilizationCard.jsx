@@ -64,7 +64,7 @@ const RoomUtilizationCard = ({
   const getUtilizationColor = (utilization) => {
     if (utilization === null) return 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark';
     if (utilization >= 80) return 'text-healthcare-success dark:text-healthcare-success-dark';
-    if (utilization >= 70) return 'text-healthcare-info dark:text-healthcare-info-dark';
+    if (utilization >= 70) return 'text-healthcare-text-primary dark:text-healthcare-text-primary-dark';
     if (utilization >= 60) return 'text-healthcare-warning dark:text-healthcare-warning-dark';
     return 'text-healthcare-critical dark:text-healthcare-critical-dark';
   };

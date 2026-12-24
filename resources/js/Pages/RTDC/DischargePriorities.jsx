@@ -120,20 +120,20 @@ const DischargeBoard = (payload) => {
                 </div>
               </div>
               <div className="mt-2 flex items-center justify-between">
-                <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                <span className={`rounded-full border px-2 py-1 text-xs font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark ${
                   {
-                    'Rapid': 'bg-healthcare-success/10 text-healthcare-success dark:bg-healthcare-success/20 dark:text-healthcare-success-dark',
-                    'Steady': 'bg-healthcare-info/10 text-healthcare-info dark:bg-healthcare-info/20 dark:text-healthcare-info-dark',
-                    'Slow': 'bg-healthcare-warning/10 text-healthcare-warning dark:bg-healthcare-warning/20 dark:text-healthcare-warning-dark'
+                    'Rapid': 'border-healthcare-success/50 bg-healthcare-success/10 dark:border-healthcare-success-dark/50 dark:bg-healthcare-success/20',
+                    'Steady': 'border-healthcare-info/50 bg-healthcare-info/10 dark:border-healthcare-info-dark/50 dark:bg-healthcare-info/20',
+                    'Slow': 'border-healthcare-warning/50 bg-healthcare-warning/10 dark:border-healthcare-warning-dark/50 dark:bg-healthcare-warning/20'
                   }[patient.improvement]
                 }`}>
                   {READINESS_LABEL[patient.improvement] ?? 'Readiness not estimated'}
                 </span>
-                <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                <span className={`rounded-full border px-2 py-1 text-xs font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark ${
                   {
-                    'Low': 'bg-healthcare-success/10 text-healthcare-success dark:bg-healthcare-success/20 dark:text-healthcare-success-dark',
-                    'Medium': 'bg-healthcare-warning/10 text-healthcare-warning dark:bg-healthcare-warning/20 dark:text-healthcare-warning-dark',
-                    'High': 'bg-healthcare-critical/10 text-healthcare-critical dark:bg-healthcare-critical/20 dark:text-healthcare-critical-dark'
+                    'Low': 'border-healthcare-success/50 bg-healthcare-success/10 dark:border-healthcare-success-dark/50 dark:bg-healthcare-success/20',
+                    'Medium': 'border-healthcare-warning/50 bg-healthcare-warning/10 dark:border-healthcare-warning-dark/50 dark:bg-healthcare-warning/20',
+                    'High': 'border-healthcare-critical/50 bg-healthcare-critical/10 dark:border-healthcare-critical-dark/50 dark:bg-healthcare-critical/20'
                   }[patient.risk]
                 }`}>
                   {patient.risk} discharge risk

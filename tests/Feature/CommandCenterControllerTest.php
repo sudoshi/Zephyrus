@@ -32,6 +32,19 @@ class CommandCenterControllerTest extends TestCase
                 ->has('data.generatedAtIso'));
     }
 
+    public function test_a_wall_never_receives_a_drill_or_patient_address(): void
+    {
+        $this->withoutVite();
+        $user = User::factory()->make(['must_change_password' => false]);
+
+        $this->actingAs($user)
+            ->get('/dashboard?display=wall&scope=unit%3A5E&drill=ed&patient=ptok_abc123')
+            ->assertRedirect('/dashboard?display=wall&scope=unit%3A5E');
+
+        $this->actingAs($user)->get('/dashboard?display=wall')->assertOk();
+        $this->actingAs($user)->get('/dashboard?drill=ed&patient=ptok_abc123')->assertOk();
+    }
+
     public function test_command_center_drilldown_api_returns_ninety_day_detail(): void
     {
         $user = User::factory()->make(['must_change_password' => false]);

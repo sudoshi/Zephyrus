@@ -117,7 +117,7 @@ const UtilizationTrendsCard = ({
   // Determine color based on utilization change
   const getChangeColor = (change) => {
     if (change > 5) return 'text-healthcare-success dark:text-healthcare-success-dark';
-    if (change > 0) return 'text-healthcare-info dark:text-healthcare-info-dark';
+    if (change > 0) return 'text-healthcare-text-primary dark:text-healthcare-text-primary-dark';
     if (change > -5) return 'text-healthcare-warning dark:text-healthcare-warning-dark';
     return 'text-healthcare-critical dark:text-healthcare-critical-dark';
   };

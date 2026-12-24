@@ -1,7 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
-export async function loginAsTestUser(page: Page) {
-  const username = process.env.TEST_USERNAME;
+/** Signs in as the administrator, or as a staff account from E2eTestSeeder. */
+export async function loginAsTestUser(page: Page, account?: 'e2e_ed_nurse' | 'e2e_house_supervisor') {
+  const username = account ?? process.env.TEST_USERNAME;
   const password = process.env.TEST_PASSWORD;
 
   if (!username || !password) {

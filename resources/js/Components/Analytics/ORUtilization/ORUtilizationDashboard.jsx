@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 // NOTE: Explicit .js extension is required here for CI/CD build compatibility
 // This is an exception to our standard import pattern (no extensions)
 import { useORUtilizationData } from '@/Hooks/useORUtilizationData.js';
-import { useAnalytics } from '@/Contexts/AnalyticsContext';
 import HierarchicalFilters from '@/Components/Analytics/shared/HierarchicalFilters';
 import { motion, AnimatePresence } from 'framer-motion';
 import ErrorBoundary from '@/Components/ErrorBoundary';
@@ -19,9 +18,6 @@ import OpportunityAnalysisView from './Views/OpportunityAnalysisView';
  * Displays comprehensive OR utilization metrics and visualizations
  */
 const ORUtilizationDashboard = ({ activeView: initialActiveView, liveData = null }) => {
-  // Get analytics context
-  const { selectedLocation, dateRange } = useAnalytics();
-  
   // Use the provided activeView prop if available
   const [activeView, setActiveView] = useState(initialActiveView || 'overview');
   const [filtersVisible, setFiltersVisible] = useState(false);
@@ -31,23 +27,9 @@ const ORUtilizationDashboard = ({ activeView: initialActiveView, liveData = null
     selectedHospital: '',
     selectedLocation: '',
     selectedSpecialty: '',
-    selectedSurgeon: '',
-    dateRange,
-    showComparison: false,
-    comparisonDateRange: {
-      startDate: new Date(2024, 0, 1), // Jan 1, 2024
-      endDate: new Date(2024, 5, 30)   // Jun 30, 2024
-    }
+    selectedSurgeon: ''
   });
   
-  // Update filters when context changes
-  useEffect(() => {
-    setFilters(prev => ({
-      ...prev,
-      dateRange
-    }));
-  }, [dateRange]);
-
   // Update active view when initialActiveView prop changes
   useEffect(() => {
     if (initialActiveView) {

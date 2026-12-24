@@ -50,7 +50,7 @@ const OpportunityAnalysisView = ({ data, derivedMetrics }) => {
                   Current Utilization
                 </h3>
                 <div className="flex items-center justify-center h-24">
-                  <span className="text-2xl font-semibold text-healthcare-primary dark:text-healthcare-primary-dark tabular-nums">
+                  <span className="text-2xl font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark tabular-nums">
                     {pct(opportunityMetrics?.currentUtilization ?? locationData?.utilization)}
                   </span>
                 </div>

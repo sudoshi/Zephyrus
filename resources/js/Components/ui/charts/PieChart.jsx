@@ -17,6 +17,7 @@ import { useHealthcareColorSchemes } from '../NivoThemeProvider';
  * @param {boolean} [props.activeOuterRadiusOffset=8] - Offset of active arc
  * @param {Object} [props.legends] - Chart legends configuration
  * @param {string} [props.className] - Additional CSS classes
+ * @param {string} [props.ariaLabel] - Text alternative (Nivo's own pie chart takes none)
  * @returns {React.ReactElement} PieChart component
  */
 export function PieChart({
@@ -31,6 +32,7 @@ export function PieChart({
   activeOuterRadiusOffset = 8,
   legends,
   className = "",
+  ariaLabel,
   ...props
 }) {
   // Default legends configuration
@@ -67,7 +69,7 @@ export function PieChart({
   const colors = healthcareColorSchemes[colorScheme] || healthcareColorSchemes.mixed;
 
   return (
-    <div className={`h-80 w-full ${className}`}>
+    <div className={`h-80 w-full ${className}`} role="img" aria-label={ariaLabel ?? `Pie chart: ${data.map(({ label, id, value }) => `${label ?? id} ${value}`).join(', ')}`}>
       <ResponsivePie
         data={data}
         margin={margin}
@@ -87,6 +89,7 @@ export function PieChart({
         enableArcLabels={enableArcLabels}
         enableArcLinkLabels={enableArcLinkLabels}
         legends={legends || defaultLegends}
+        role="presentation"
         {...props}
       />
     </div>

@@ -72,7 +72,7 @@ const SpecialtyDistributionCard = ({
         </div>
         
         {/* Table */}
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Cases by specialty">
           <table className="w-full text-sm text-left text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
             <thead className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark uppercase bg-healthcare-surface-hover dark:bg-healthcare-surface-hover-dark">
               <tr>

@@ -8,7 +8,7 @@ import { formatDurationMinutes } from '@/lib/duration';
 
 const ServiceAnalysisView = ({ filters, data = null }) => {
   // Extract filter values
-  const { selectedHospital, selectedLocation, selectedSpecialty, dateRange } = filters;
+  const { selectedHospital, selectedLocation, selectedSpecialty } = filters;
   const [isDarkMode] = useDarkMode();
   const mockTurnoverTimes = data;
   
@@ -237,16 +237,7 @@ ServiceAnalysisView.propTypes = {
     selectedHospital: PropTypes.string,
     selectedLocation: PropTypes.string,
     selectedSpecialty: PropTypes.string,
-    selectedSurgeon: PropTypes.string,
-    dateRange: PropTypes.shape({
-      startDate: PropTypes.instanceOf(Date),
-      endDate: PropTypes.instanceOf(Date)
-    }),
-    showComparison: PropTypes.bool,
-    comparisonDateRange: PropTypes.shape({
-      startDate: PropTypes.instanceOf(Date),
-      endDate: PropTypes.instanceOf(Date)
-    })
+    selectedSurgeon: PropTypes.string
   }).isRequired
 };
 

@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Services\Cockpit\SnapshotBuilder;
 use App\Services\CommandCenterDrilldownService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -25,9 +26,17 @@ class CommandCenterController extends Controller
      * plus the additive §3.2 sections — via SnapshotBuilder::current(), so the
      * Inertia initial render, the TanStack refresh (/api/cockpit/snapshot),
      * the drills, and Eddy all read the same cached payload.
+     *
+     * A shared wall opens no drill or patient, so those parameters are dropped
+     * here: once the page loads, Inertia keeps its address in browser history and
+     * would show the patient token on the wall.
      */
-    public function index(Request $request): InertiaResponse
+    public function index(Request $request): InertiaResponse|RedirectResponse
     {
+        if ($request->query('display') === 'wall' && $request->hasAny(['drill', 'patient'])) {
+            return redirect()->route('dashboard', $request->except(['drill', 'patient']));
+        }
+
         $request->session()->put('workflow', 'superuser');
 
         return Inertia::render('Dashboard/CommandCenter', [
