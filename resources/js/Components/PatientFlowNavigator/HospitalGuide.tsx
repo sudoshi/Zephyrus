@@ -13,17 +13,13 @@ export default function HospitalGuide({
   const { level, department, room, bedside } = visit;
   const { levels, departments, rooms } = directory(spaces, visit);
   const index = room ? rooms.indexOf(room) : -1;
-  const back = () => change(room ? { level, department } : department ? { level } : level ? {} : null);
+  const back = () => change(room ? { level, department } : department ? { level } : {});
   return (
     <div className="hospital-guide">
       <header>
-        <button onClick={back}>
-          ← {room ? 'Department' : department ? 'Floor' : level ? 'Exterior' : 'Patient Flow 4D'}
-        </button>
-        <strong aria-live="polite">
-          {room?.name || department || level?.name || 'Summit Regional Medical Center'}
-        </strong>
-        {level && <button onClick={() => change(null)}>Patient Flow 4D</button>}
+        {level && <button onClick={back}>← {room ? 'Department' : department ? 'Floor' : 'Exterior'}</button>}
+        <strong aria-live="polite">{room?.name || department || level?.name || 'Virtual hospital'}</strong>
+        <button className="hospital-mobile-analysis" onClick={() => change(null)}>Analysis</button>
       </header>
       <nav aria-label="Virtual hospital">
         <label>
@@ -108,18 +104,7 @@ export default function HospitalGuide({
         )}
       </nav>
       <footer>
-        Drag to orbit · Pinch or scroll to zoom{' '}
-        {room
-          ? ''
-          : department
-            ? '· Select a room'
-            : level
-              ? departments.length
-                ? '· Select a department'
-                : ''
-              : '· Select a floor'}
-        <br />
-        Illustrative reconstruction {room?.bed_code && ' · ' + room.bed_code}
+        Illustrative model · {room?.bed_code || 'Drag to orbit · Scroll to zoom'}
       </footer>
     </div>
   );

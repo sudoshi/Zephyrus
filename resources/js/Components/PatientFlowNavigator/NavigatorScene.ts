@@ -717,6 +717,10 @@ export class NavigatorScene {
 
   private hospital?: HospitalWorld;
 
+  updateHospitalFlow(overlay: import('./hospitalFlow').HospitalOverlay): void {
+    this.hospital?.markers.update(overlay);
+  }
+
   setVisit(spaces: Space[], visit: Visit | null, navigate: (v: Visit) => void): void {
     this.hospital?.dispose();
     this.hospital = undefined;

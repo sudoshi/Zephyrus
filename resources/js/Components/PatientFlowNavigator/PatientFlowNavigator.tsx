@@ -1,3 +1,5 @@
+import { HospitalClock, HospitalPanel } from './HospitalPanel';
+import { hospitalFrame, indexHospital, type HospitalSnapshot } from './hospitalFlow';
 import HospitalGuide from './HospitalGuide';
 import type { Space, Visit } from './hospitalDirectory';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -27,6 +29,7 @@ import {
   parseTime,
   patientStatesAt,
   rebuildTracks,
+  visibleByFilters,
 } from '@/features/patientFlowNavigator/stateProjection';
 import {
   LIVE_WINDOW_HALF_MS,
@@ -312,12 +315,14 @@ function isBarrierOrDelay(insight: OccupancyInsight): boolean {
     || insight.timers.some((timer) => timer.status !== 'ok');
 }
 
+const EMPTY_UNITS: FlowUnitSummary[] = [];
+
 export default function PatientFlowNavigator({
   initialFloor = 'all',
   initialCategory = 'all',
   initialServiceLine = 'all',
   lens = null,
-  units = [],
+  units = EMPTY_UNITS,
 }: PatientFlowNavigatorProps) {
   // Fresh sources use the wall-clock 48h window. Stale sources move to an
   // explicit historical window after bootstrap so their replay stays usable.
@@ -328,12 +333,14 @@ export default function PatientFlowNavigator({
   const [nowMs, setNowMs] = useState(mountedAtMs);
   const nowMsRef = useRef(mountedAtMs);
   const [spaces, setSpaces] = useState<Space[]>([]);
-  // Preserve operational deep links and the embedded ED dashboard.
+  const handoff = useMemo(() => parseHandoff(), []);
+  // Exact analysis links retain their saved camera, selection and rounds focus.
   const [visit, setVisit] = useState<Visit | null>(() =>
-    initialFloor === 'all' && typeof window !== 'undefined' && !window.location.search ? {} : null,
+    handoff.wall || handoff.camera || handoff.selection || handoff.focusStop || handoff.patient ? null : {},
   );
   const visiting = !!visit && spaces.length > 0;
-  const handoff = useMemo(() => parseHandoff(), []);
+  const visitingRef = useRef(false);
+  const [snapshot, setSnapshot] = useState<HospitalSnapshot>({ insights: [], ready: false, server: false });
   const [timeWindow, setTimeWindow] = useState({
     start: mountedAtMs - LIVE_WINDOW_HALF_MS,
     end: mountedAtMs + LIVE_WINDOW_HALF_MS,
@@ -414,6 +421,7 @@ export default function PatientFlowNavigator({
   const [locations, setLocations] = useState<PatientFlowLocations>({});
   const [events, setEvents] = useState<PatientFlowEvent[]>([]);
   const [projections, setProjections] = useState<ProjectionItem[]>([]);
+  const [barrierReady, setBarrierReady] = useState(false);
   const [barriers, setBarriers] = useState<NavigatorBarrier[]>([]);
   const [roundStops, setRoundStops] = useState<RoundStop[]>([]);
   const [filters, setFilters] = useState<PatientFlowFilters>(filtersRef.current);
@@ -737,7 +745,7 @@ export default function PatientFlowNavigator({
     const serverOccupancy = serverOccupancyRef.current;
     const useServerOccupancy = Boolean(
       serverOccupancy
-        && Math.abs(serverOccupancy.asOfMs - timeMs) < 60_000
+        && Math.abs(serverOccupancy.asOfMs - timeMs) < (visitingRef.current ? 1 : 60_000)
         && serverOccupancy.filterKey === occupancyFilterKey(filtersRef.current)
         && filtersRef.current.search.trim() === '',
     );
@@ -757,6 +765,13 @@ export default function PatientFlowNavigator({
       : deviantLocations !== null
         ? occupancyInsights.filter((insight) => deviantLocations.has(insight.location))
         : occupancyInsights;
+    if (visitingRef.current) {
+      setSnapshot({
+        insights: visibleOccupancyInsights,
+        server: useServerOccupancy,
+        ready: useServerOccupancy || (patientDotsVisible && eventsRef.current.length > 0),
+      });
+    }
     lastVisibleStatesRef.current = states;
     lastOccupancyInsightsRef.current = occupancyInsights;
     // Only the visible disks are selectable in the scene; the list mirrors them.
@@ -779,7 +794,7 @@ export default function PatientFlowNavigator({
       setDeviantLocationCodes([]);
     }
     scene.setPathwayDeviations(deviationsRef.current, layersRef.current.pathway);
-    scene.updateTokens(
+    if (!visitingRef.current) scene.updateTokens(
       states,
       layersRef.current.tokens && dotsPolicy !== 'none',
       dotsPolicy !== null && dotsPolicy !== 'full',
@@ -805,15 +820,17 @@ export default function PatientFlowNavigator({
     if (bucketKey === lastBucketKeyRef.current) return;
     lastBucketKeyRef.current = bucketKey;
 
-    scene.setBaseVisibility(filtersRef.current.floor, layersRef.current.base);
-    scene.rebuildTrails(
+    // The architectural scene owns its own markers. Skip the analytical
+    // meshes during replay and refresh them on return to Analysis.
+    if (!visitingRef.current) scene.setBaseVisibility(filtersRef.current.floor, layersRef.current.base);
+    if (!visitingRef.current) scene.rebuildTrails(
       tracksRef.current,
       locationsRef.current,
       states,
       timeMs,
       layersRef.current.trails && patientDotsVisible,
     );
-    const occupied = scene.rebuildHeat(visibleOccupancyInsights, layersRef.current.heat);
+    const occupied = visitingRef.current ? 0 : scene.rebuildHeat(visibleOccupancyInsights, layersRef.current.heat);
 
     // Projection ghosts + forecast heat (the future half; §5 ghost grammar).
     const index = placementIndexRef.current;
@@ -971,7 +988,7 @@ export default function PatientFlowNavigator({
 
   useEffect(() => {
     const requestId = ++occupancyRequestRef.current;
-    if (!summary || !lens || filters.search.trim() !== '') return;
+    if (!summary || !lens || filters.search.trim() !== '' || currentTime > nowMsRef.current) return;
     const asOf = new Date(currentTime).toISOString();
     const filterKey = occupancyFilterKey(filters);
     const timer = window.setTimeout(() => {
@@ -1008,6 +1025,8 @@ export default function PatientFlowNavigator({
         .catch(() => {
           if (requestId !== occupancyRequestRef.current) return;
           serverOccupancyRef.current = null;
+          lastBucketKeyRef.current = '';
+          refreshScene();
         });
     }, playing ? 900 : 220);
 
@@ -1108,6 +1127,8 @@ export default function PatientFlowNavigator({
         const prepared = prepareReplay(summaryData, eventData, anchorMs, handoffTime);
         const { events: sortedEvents, timeline } = prepared;
         epochRef.current = summaryData.epoch?.epoch ?? epochRef.current;
+        serverOccupancyRef.current = null;
+        lastBucketKeyRef.current = '';
         setSummary(summaryData);
         setAmbient(ambientData);
         setLocations(locationData);
@@ -1183,10 +1204,10 @@ export default function PatientFlowNavigator({
       if (document.visibilityState === 'hidden') return;
       fetchPatientFlowBarriers()
         .then((payload) => {
-          if (!cancelled) setBarriers(payload.open_barriers);
+          if (!cancelled) { setBarriers(payload.open_barriers); setBarrierReady(true); }
         })
         .catch(() => {
-          if (!cancelled) setBarriers([]);
+          if (!cancelled) { setBarriers([]); setBarrierReady(false); }
         });
     };
 
@@ -1429,7 +1450,7 @@ export default function PatientFlowNavigator({
           if (wallNow - lastTimeEmitRef.current > 150) {
             lastTimeEmitRef.current = wallNow;
             setCurrentTime(bounded);
-          }
+          } else if (visitingRef.current) return;
           refreshScene();
         },
       });
@@ -1667,6 +1688,8 @@ export default function PatientFlowNavigator({
       journeyPatientRef.current = null;
       setJourneyState('idle');
       setAdherence(null);
+      if (visitingRef.current) setToastMessage(result.kind === 'forbidden'
+        ? 'Journey unavailable for this role' : 'Patient journey unavailable');
       setStatus(result.kind === 'forbidden'
         ? 'Journey not available for this persona'
         : 'Journey unavailable — inspector fallback');
@@ -1862,9 +1885,56 @@ export default function PatientFlowNavigator({
     sceneRef.current?.setCameraView(view.camera);
   }, [views]);
 
+  const hospitalIndex = useMemo(() => indexHospital(spaces, locations, units), [spaces, locations, units]);
+  const changeVisit = useCallback((next: Visit | null) => {
+    closeJourney();
+    setVisit(next);
+    if (next) {
+      const floor = String(next.level?.floor ?? 'all');
+      setFilters(prev => prev.floor === floor ? prev : { ...prev, floor });
+    } else {
+      fitToFloor(filtersRef.current.floor);
+    }
+  }, [closeJourney, fitToFloor]);
+
+  const initialVisitDone = useRef(false);
   useEffect(() => {
-    sceneRef.current?.setVisit(spaces, visiting ? visit : null, setVisit);
-  }, [spaces, visit, visiting, sceneNonce]);
+    if (!visiting || initialVisitDone.current) return;
+    const code = handoff.unitRef?.toLowerCase();
+    const unit = code && units.find(u => String(u.unit_id) === code || u.unit_code?.toLowerCase() === code);
+    const target = unit ? hospitalIndex.unitIds.get(unit.unit_id) : hospitalIndex.resolve(null, code);
+    const level = hospitalIndex.levels.find(l => String(l.floor) === filters.floor);
+    if (code && !target && !level) return;
+    initialVisitDone.current = true;
+    if (target || level) setVisit(target ?? { level });
+  }, [visiting, filters.floor, handoff.unitRef, hospitalIndex, units]);
+
+  useEffect(() => {
+    visitingRef.current = visiting;
+    lastBucketKeyRef.current = '';
+    refreshScene();
+  }, [visiting, refreshScene]);
+
+  useEffect(() => {
+    sceneRef.current?.setVisit(spaces, visiting ? visit : null, changeVisit);
+  }, [spaces, visit, visiting, sceneNonce, changeVisit]);
+
+  const movements = useMemo(() => {
+    if (!visiting || !patientDotsVisible || !layers.trails) return [];
+    const acrossFloors = { ...filters, floor: 'all' };
+    return events.filter(event => event.event_category === 'movement'
+      && event.from_location !== event.to_location && visibleByFilters(event, acrossFloors));
+  }, [events, filters, visiting, patientDotsVisible, layers.trails]);
+
+  const frame = useMemo(() => visiting && visit ? hospitalFrame({
+    index: hospitalIndex, movements, visit, snapshot, dots: dotsPolicy, layers, barriers, stops: roundStops,
+    forecast, projected: !historical && currentTime > nowMs, time: currentTime, deviations: deviantLocationCodes,
+  }) : null, [visiting, visit, hospitalIndex, movements, snapshot, dotsPolicy, layers, barriers, roundStops, forecast,
+    historical, currentTime, nowMs, deviantLocationCodes]);
+
+  useEffect(() => {
+    if (frame) sceneRef.current?.updateHospitalFlow(frame.overlay);
+  }, [frame, sceneNonce, changeVisit]);
 
   // N-6/E-5: the ONE window keymap — H home, F focus selection (else active
   // patients), N now, ? shortcut sheet, Escape clear selection + close
@@ -1873,7 +1943,10 @@ export default function PatientFlowNavigator({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (visiting) {
-        if (event.key === 'Escape' && !(event.target instanceof HTMLSelectElement)) setVisit(null);
+        if (event.key === 'Escape' && !(event.target instanceof HTMLSelectElement)) {
+          if (journeyState !== 'idle') closeJourney();
+          else if (visit?.level) changeVisit(visit.room ? { level: visit.level, department: visit.department } : visit.department ? { level: visit.level } : {});
+        }
         return;
       }
       const target = event.target as HTMLElement | null;
@@ -1910,7 +1983,7 @@ export default function PatientFlowNavigator({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [visiting, closeJourney, dismissIntro, focusActivePatients, handleScrub, historical]);
+  }, [visiting, visit, changeVisit, journeyState, closeJourney, dismissIntro, focusActivePatients, handleScrub, historical]);
 
   // E3: keep the ortho toggle in sync when Home/canonical views exit plan view
   // (resetCamera drops ortho; the toolbar toggle must reflect that).
@@ -1925,7 +1998,7 @@ export default function PatientFlowNavigator({
   // can see the building you can read its unit names; far ones fade out.
   useEffect(() => {
     const scene = sceneRef.current;
-    if (!scene) return;
+    if (!scene || visit) return;
     const floorFilter = filters.floor;
     const labels: Array<{ id: string; text: string; position: { x: number; y: number; z: number } }> = [];
     for (const [unitId, anchor] of placementIndex.unitAnchors) {
@@ -1938,7 +2011,7 @@ export default function PatientFlowNavigator({
       labels.push({ id: String(unitId), text, position: anchor });
     }
     scene.setUnitLabels(labels, layers.base);
-  }, [placementIndex, units, filters.floor, layers.base, sceneNonce]);
+  }, [visit, placementIndex, units, filters.floor, layers.base, sceneNonce]);
 
   // E4 — GSTC flatten on the 3D floor: the last 6 h of movement as flat density
   // tiles. Recomputed when toggled, the data, floor, or wall-now changes (a
@@ -1980,6 +2053,27 @@ export default function PatientFlowNavigator({
   useEffect(() => {
     sceneRef.current?.setFollowPatient(journeyFollow ? journeyPatientRef.current : null);
   }, [journeyData, journeyFollow, sceneNonce]);
+
+  // A journey is already authorized by the existing journey endpoint.
+  // Follow the selected token across floors without widening API scope.
+  const locateJourney = useCallback(() => {
+    const ref = journeyPatientRef.current;
+    if (!ref || !patientDotsVisible || !visit || currentTime > nowMs) return;
+    const track = tracks.get(ref);
+    if (!track) return;
+    const [state] = patientStatesAt(new Map([[ref, track]]), locations, currentTime,
+      { ...filters, floor: 'all' });
+    if (!state) return;
+    const dest = hospitalIndex.resolve(state.event.to_location, state.event.unit_code);
+    if (!dest || dest.room?.code === visit.room?.code && visit.department === dest.department) return;
+    setVisit({ ...dest, bedside: visit.bedside });
+    const floor = String(dest.level.floor);
+    if (filters.floor !== floor) setFilters(prev => ({ ...prev, floor }));
+  }, [tracks, filters, hospitalIndex, locations, currentTime, nowMs, patientDotsVisible, visit]);
+
+  useEffect(() => {
+    if (visiting && journeyFollow) locateJourney();
+  }, [visiting, journeyFollow, locateJourney]);
 
   // B4 — the ?patient= cross-surface pivot (PJ-3): once events are loaded,
   // select the patient and open their journey (one attempt per mount; the
@@ -2186,6 +2280,27 @@ export default function PatientFlowNavigator({
     );
   }, [lens, occupancy, openEddyWithPrefill]);
 
+  const chronobar = (
+    <NavigatorChronobar
+      windowStart={windowStart}
+      windowEnd={windowEnd}
+      nowMs={nowMs}
+      currentTime={currentTime}
+      dataStart={dataStart}
+      dataEnd={dataEnd}
+      historical={historical}
+      freshness={summary?.source.freshness ?? 'missing'}
+      forecast={forecast}
+      barrierTicks={barrierTicks}
+      densityBuckets={chronobarDensity}
+      patientTicks={chronobarPatientTicks}
+      replaying={live}
+      onScrub={visiting ? (ms) => { setPlaying(false); handleScrub(ms); } : handleScrub}
+      windowPreset={windowPreset}
+      onWindowPresetChange={applyWindowPreset}
+    />
+  );
+
   return (
     <section ref={containerRef} className={visiting ? 'patient-flow-shell is-visiting' : 'patient-flow-shell'} aria-label="Patient Flow 4D Navigator">
       <canvas ref={canvasRef} className="patient-flow-canvas" aria-label="Patient flow 3D navigator" />
@@ -2215,35 +2330,41 @@ export default function PatientFlowNavigator({
         </div>
       )}
 
-      {visiting && <HospitalGuide spaces={spaces} visit={visit} change={setVisit} />}
+      {visit && frame && summary && <>
+        <HospitalGuide spaces={spaces} visit={visit} change={changeVisit} />
+        <HospitalPanel key={visit.room?.code ?? visit.department ?? visit.level?.code ?? 'house'}
+          visit={visit} barrierReady={barrierReady} frame={frame} change={changeVisit} source={summary.source}
+          filters={[
+            filters.serviceLine !== 'all' && filters.serviceLine,
+            filters.category !== 'all' && filters.category,
+            filters.search.trim() && 'Search',
+            censusScope === 'deviations' && 'Deviations',
+            censusScope === 'delayed' && 'Priority',
+          ].filter((label): label is string => Boolean(label))}
+          reset={() => {
+            setCensusScope('all');
+            setFilters(prev => ({ ...prev, serviceLine: 'all', category: 'all', search: '' }));
+          }}
+          prioritize={() => setCensusScope('delayed')}
+          controls={layerControls} layers={layers}
+          toggle={key => setLayers(prev => ({ ...prev, [key]: !prev[key] }))}
+          onJourney={ref => { setPlaying(false); openJourneyForPatient(ref); }}
+          onAnalysis={() => changeVisit(null)} />
+        <HospitalClock playing={playing} speed={speed} setSpeed={setSpeed}
+          canPlay={patientDotsVisible && events.length > 0}
+          play={() => { disconnectLive(); applyTime(currentTimeRef.current); setPlaying(prev => !prev); }}>
+          {chronobar}
+        </HospitalClock>
+      </>}
       <NavigatorToolbar
         onExplore={spaces.length ? () => {
           const level = spaces.find(s => s.category === 'floor' && String(s.floor) === filters.floor);
-          setVisit({ level });
+          changeVisit({ level });
         } : undefined}
         summary={summary}
         ambient={ambient}
         lensTitle={lens ? lens.role_id.replaceAll('_', ' ') : null}
-        chronobar={(
-          <NavigatorChronobar
-            windowStart={windowStart}
-            windowEnd={windowEnd}
-            nowMs={nowMs}
-            currentTime={currentTime}
-            dataStart={dataStart}
-            dataEnd={dataEnd}
-            historical={historical}
-            freshness={summary?.source.freshness ?? 'missing'}
-            forecast={forecast}
-            barrierTicks={barrierTicks}
-            densityBuckets={chronobarDensity}
-            patientTicks={chronobarPatientTicks}
-            replaying={live}
-            onScrub={handleScrub}
-            windowPreset={windowPreset}
-            onWindowPresetChange={applyWindowPreset}
-          />
-        )}
+        chronobar={visiting ? null : chronobar}
         playing={playing}
         live={live}
         speed={speed}
@@ -2351,6 +2472,7 @@ export default function PatientFlowNavigator({
           onAlignChange={setJourneyAlign}
           onClose={closeJourney}
           onFocus={() => {
+            if (visiting) return locateJourney();
             if (!sceneRef.current?.focusTrace()) focusActivePatients();
           }}
           followEnabled={journeyFollow}
@@ -2415,7 +2537,7 @@ export default function PatientFlowNavigator({
         </div>
       )}
 
-      {introOpen && !visiting && (
+      {introOpen && visit === null && (
         <NavigatorIntro
           stops={introStopList}
           index={introIndex}
