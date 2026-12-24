@@ -1,4 +1,5 @@
 // resources/js/Components/CommandCenter/RoleSwitcher.tsx
+import { CommandButton } from './CommandButton';
 import { useRef, type KeyboardEvent } from 'react';
 import { useCommandCenterStore, type CommandRole } from '@/stores/commandCenterStore';
 
@@ -42,27 +43,21 @@ export function RoleSwitcher() {
 
   return (
     <div role="tablist" aria-label="Dashboard view" onKeyDown={onKeyDown}
-         className="z-segments inline-flex rounded-md p-0.5
-                    bg-healthcare-background dark:bg-healthcare-background-dark
-                    border border-healthcare-border dark:border-healthcare-border-dark
-                    transition-colors duration-300">
+         className="z-segments z-view-switcher inline-flex border">
       {ROLES.map((r, i) => {
         const active = r.value === role;
         return (
-          <button key={r.value} type="button" role="tab"
-                  ref={(el) => { tabsRef.current[i] = el; }}
-                  aria-selected={active}
-                  // Roving tabindex: only the active tab is in the tab order.
-                  tabIndex={active ? 0 : -1}
-                  onClick={() => setRole(r.value)}
-                  className={[
-                    'rounded px-3 py-1 text-xs transition-colors duration-300',
-                    active
-                      ? 'bg-healthcare-surface dark:bg-healthcare-surface-dark shadow-sm font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark'
-                      : 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark hover:text-healthcare-text-primary dark:hover:text-healthcare-text-primary-dark',
-                  ].join(' ')}>
+          <CommandButton
+            key={r.value}
+            role="tab"
+            variant={active ? 'inset' : 'flat'}
+            ref={(el) => { tabsRef.current[i] = el; }}
+            aria-selected={active}
+            tabIndex={active ? 0 : -1}
+            onClick={() => setRole(r.value)}
+          >
             {r.label}
-          </button>
+          </CommandButton>
         );
       })}
     </div>

@@ -38,8 +38,10 @@ describe('RoleSwitcher', () => {
     const tablist = screen.getByRole('tablist');
     fireEvent.keyDown(tablist, { key: 'ArrowRight' });
     expect(useCommandCenterStore.getState().role).toBe('executive');
+    expect(screen.getByRole('tab', { name: 'Executive' })).toHaveFocus();
     // ArrowRight again wraps back to command.
     fireEvent.keyDown(tablist, { key: 'ArrowRight' });
     expect(useCommandCenterStore.getState().role).toBe('command');
+    expect(screen.getByRole('tab', { name: 'Command' })).toHaveFocus();
   });
 });
