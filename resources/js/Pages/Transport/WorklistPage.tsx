@@ -1,4 +1,5 @@
 import TransportLayout from './TransportLayout';
+import { EncounterFilterNotice } from '@/Components/Operations/EncounterFilterNotice';
 import { OperationalDataError, SourceFreshnessBanner } from '@/Components/Operations/OperationalDataState';
 import { EmptyTransportState, MetricTile, sampleRequest, TransportRequestRow, typeLabels } from './components';
 import {
@@ -13,6 +14,7 @@ import {
   useUpdateTransportStatus,
 } from '@/features/transport/hooks';
 import type { CompleteTransportHandoffInput, TransportOption, TransportRequest, TransportRequestType, TransportStatus } from '@/features/transport/types';
+import { linkedId } from '@/lib/linkFilter';
 import type { ReactNode } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 
@@ -48,7 +50,8 @@ function isDispatchable(row: TransportRequest): boolean {
 }
 
 export default function WorklistPage({ title, subtitle, current, requestType, mode = 'default', children }: WorklistPageProps) {
-  const requestsQuery = useTransportRequests(requestType, mode === 'dispatch' ? 'dispatch' : 'active');
+  const encounterId = linkedId('encounterId');
+  const requestsQuery = useTransportRequests(requestType, mode === 'dispatch' ? 'dispatch' : 'active', encounterId);
   const overviewQuery = useTransportOverview();
   const createRequest = useCreateTransportRequest();
   const assignRequest = useAssignTransportRequest();
@@ -115,6 +118,7 @@ export default function WorklistPage({ title, subtitle, current, requestType, mo
       ) : (
         <>
       {overviewQuery.data ? <SourceFreshnessBanner source={overviewQuery.data.source} onRetry={() => void overviewQuery.refetch()} /> : null}
+      <EncounterFilterNotice encounterId={encounterId} found={rows.length > 0} missing="this transport worklist" allHref={current} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetricTile label={isDispatch ? 'In Queue' : 'Visible Requests'} value={rows.length} />
         {isDispatch ? (
@@ -161,7 +165,7 @@ export default function WorklistPage({ title, subtitle, current, requestType, mo
 
       <div className="space-y-3">
         {rows.length === 0 ? (
-          isDispatch ? (
+          encounterId !== null ? null : isDispatch ? (
             <div className="rounded-md border border-healthcare-border bg-healthcare-surface p-6 text-center dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
               <CheckCircle2 className="mx-auto h-8 w-8 text-healthcare-success dark:text-healthcare-success-dark" />
               <h3 className="mt-3 text-lg/[22px] font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">

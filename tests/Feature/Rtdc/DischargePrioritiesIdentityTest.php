@@ -3,10 +3,12 @@
 namespace Tests\Feature\Rtdc;
 
 use App\Models\Encounter;
+use App\Models\Transport\TransportRequest;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Rtdc\DischargePrioritiesService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -66,6 +68,34 @@ final class DischargePrioritiesIdentityTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('encounterId', 999999)
                 ->where('totals', [1 => 0, 2 => 0, 3 => 0, 4 => 0]));
+    }
+
+    public function test_transport_is_linked_only_when_the_request_names_the_encounter(): void
+    {
+        [$linked, $unlinked] = $this->encounters(2);
+        $user = User::factory()->create();
+        $transport = fn (array $overrides): TransportRequest => TransportRequest::create([
+            'request_uuid' => (string) Str::uuid(), 'request_type' => 'discharge', 'priority' => 'routine', 'status' => 'assigned',
+            'patient_ref' => 'sim-1', 'origin' => '5 East', 'destination' => 'Lobby', 'transport_mode' => 'wheelchair',
+            'requested_at' => now(), 'needed_at' => now()->addHour(), ...$overrides,
+        ]);
+        $request = $transport(['encounter_ref' => (string) $linked->encounter_id]);
+        $transport(['encounter_ref' => null]);
+        $transport(['encounter_ref' => (string) $unlinked->encounter_id, 'status' => 'completed']);
+
+        $rows = array_column($this->rows(app(DischargePrioritiesService::class)->build()), null, 'id');
+
+        $this->assertSame(
+            ['status' => 'assigned', 'href' => "/transport/discharge?encounterId={$linked->encounter_id}"],
+            $rows[$linked->encounter_id]['transport'],
+        );
+        $this->assertNull($rows[$unlinked->encounter_id]['transport']);
+        $this->assertSame("/staffing?unitId={$linked->unit_id}", $rows[$linked->encounter_id]['staffingHref']);
+
+        $this->actingAs($user)
+            ->getJson("/api/transport/requests?request_type=discharge&scope=active&encounter_ref={$linked->encounter_id}")
+            ->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.transport_request_id', $request->transport_request_id);
     }
 
     /** @return list<Encounter> */

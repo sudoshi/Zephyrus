@@ -31,13 +31,18 @@ export function useTransportOverview() {
   return useQuery({ queryKey: ['transport', 'overview'], queryFn: fetchTransportOverview });
 }
 
-export function useTransportRequests(requestType?: TransportRequestType, scope: 'active' | 'dispatch' | 'history' = 'active') {
+export function useTransportRequests(
+  requestType?: TransportRequestType,
+  scope: 'active' | 'dispatch' | 'history' = 'active',
+  encounterId: number | null = null,
+) {
   return useInfiniteQuery({
-    queryKey: ['transport', 'requests', requestType ?? 'all', scope],
+    queryKey: ['transport', 'requests', requestType ?? 'all', scope, encounterId],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => fetchTransportRequests({
       request_type: requestType,
       scope,
+      encounter_ref: encounterId === null ? undefined : String(encounterId),
       cursor: pageParam,
     }),
     getNextPageParam: (lastPage) => lastPage.meta.next_cursor ?? undefined,

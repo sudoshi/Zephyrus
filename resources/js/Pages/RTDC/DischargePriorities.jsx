@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Icon } from '@iconify/react';
 import RTDCPageLayout from '@/Components/RTDC/RTDCPageLayout';
 import { EncounterFilterNotice } from '@/Components/Operations/EncounterFilterNotice';
@@ -7,6 +7,7 @@ import { OperationalDataError } from '@/Components/Operations/OperationalDataSta
 import { formatDurationHours } from '@/lib/duration';
 import { ReadinessVector } from '@/Components/Ancillary';
 
+const OWNER_LINK = 'text-healthcare-primary underline underline-offset-2 dark:text-healthcare-primary-dark';
 const PAGE_HEADING = {
   title: 'Discharge Priorities',
   subtitle: 'Ranking estimated from length of stay, open barriers and acuity. It is not a clinical assessment.',
@@ -143,6 +144,16 @@ const DischargeBoard = (payload) => {
                   <ReadinessVector axes={Array.isArray(patient.readiness) ? patient.readiness : [patient.imaging, patient.lab].filter(Boolean)} variant="compact" onDrill={(href) => router.visit(href)} />
                 </div>
               ) : null}
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                {patient.transport ? (
+                  <Link href={patient.transport.href} className={OWNER_LINK}>
+                    Discharge transport: {patient.transport.status.replaceAll('_', ' ')}
+                  </Link>
+                ) : null}
+                {patient.staffingHref ? (
+                  <Link href={patient.staffingHref} className={OWNER_LINK}>{patient.unit} staffing</Link>
+                ) : null}
+              </div>
             </div>
           ))}
         </div>

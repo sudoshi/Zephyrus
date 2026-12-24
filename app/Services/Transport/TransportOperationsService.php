@@ -69,6 +69,7 @@ class TransportOperationsService
             ->forType($filters['request_type'] ?? null)
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($filters['priority'] ?? null, fn ($query, $priority) => $query->where('priority', $priority))
+            ->when($filters['encounter_ref'] ?? null, fn ($query, $encounterRef) => $query->where('encounter_ref', $encounterRef))
             ->when(($filters['scope'] ?? null) === 'active', fn ($query) => $query->whereIn('status', self::ACTIVE_STATUSES))
             ->when(($filters['scope'] ?? null) === 'dispatch', fn ($query) => $query->whereIn('status', self::DISPATCH_STATUSES))
             ->when(($filters['scope'] ?? null) === 'history', fn ($query) => $query->whereIn('status', self::TERMINAL_STATUSES))

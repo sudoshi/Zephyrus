@@ -34,6 +34,7 @@ class TransportRequestController extends Controller
             'status' => ['nullable', Rule::in(array_keys(TransportLifecycleService::TRANSITIONS))],
             'priority' => ['nullable', Rule::in(['routine', 'urgent', 'stat'])],
             'scope' => ['nullable', Rule::in(['active', 'dispatch', 'history'])],
+            'encounter_ref' => ['nullable', 'string', 'max:100'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
             'cursor' => ['nullable', 'string', 'max:1000'],
         ]);

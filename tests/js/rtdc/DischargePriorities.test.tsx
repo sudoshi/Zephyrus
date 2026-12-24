@@ -56,6 +56,16 @@ describe('Discharge Priorities', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Encounter 42 is not on the active inpatient list.');
   });
 
+  it('links the transport that names this encounter, and the staffing of its unit', () => {
+    const linked = { ...patient, transport: { status: 'arrived_pickup', href: '/transport/discharge?encounterId=42' }, staffingHref: '/staffing?unitId=5' };
+    const { rerender } = render(<DischargePriorities {...payload} priority1={[linked]} />);
+    expect(screen.getByRole('link', { name: 'Discharge transport: arrived pickup' })).toHaveAttribute('href', '/transport/discharge?encounterId=42');
+    expect(screen.getByRole('link', { name: '5 East staffing' })).toHaveAttribute('href', '/staffing?unitId=5');
+
+    rerender(<DischargePriorities {...payload} priority1={[{ ...linked, transport: null }]} />);
+    expect(screen.queryByText(/transport/i)).not.toBeInTheDocument();
+  });
+
   it('reports a missing payload as unavailable', () => {
     render(<DischargePriorities />);
     expect(screen.getByRole('alert')).toHaveTextContent('Discharge priorities unavailable');

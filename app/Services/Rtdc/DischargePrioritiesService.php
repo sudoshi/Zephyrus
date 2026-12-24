@@ -2,7 +2,9 @@
 
 namespace App\Services\Rtdc;
 
+use App\Models\Transport\TransportRequest;
 use App\Services\Ancillary\AncillaryReadinessService;
+use App\Services\Transport\TransportOperationsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -91,6 +93,8 @@ class DischargePrioritiesService
             'rtdc',
         );
 
+        $transportByEncounter = $this->openDischargeTransport();
+
         foreach ($encounters as $row) {
             $unitType = (string) $row->unit_type;
             $unitName = (string) $row->unit_name;
@@ -129,6 +133,8 @@ class DischargePrioritiesService
                     'imaging' => $imaging,
                     'lab' => $lab,
                     'medication' => $medication,
+                    'transport' => $transportByEncounter[(string) $row->encounter_id] ?? null,
+                    'staffingHref' => '/staffing?'.http_build_query(['unitId' => (int) $row->unit_id]),
                     'readiness' => collect([$imaging, $lab, $medication])->filter()->values()->all(),
                 ],
                 'sort' => $ratio,
@@ -151,6 +157,29 @@ class DischargePrioritiesService
     // -----------------------------------------------------------------------
     // Source queries
     // -----------------------------------------------------------------------
+
+    /**
+     * Open discharge transport that names its encounter. Requests may be created
+     * without one, so an encounter missing here is unlinked, not unbooked.
+     *
+     * @return array<string, array{status: string, href: string}>
+     */
+    private function openDischargeTransport(): array
+    {
+        return TransportRequest::query()
+            ->where('is_deleted', false)
+            ->forType('discharge')
+            ->whereIn('status', TransportOperationsService::ACTIVE_STATUSES)
+            ->whereNotNull('encounter_ref')
+            ->orderByDesc('needed_at_sort')
+            ->orderBy('transport_request_id')
+            ->get(['encounter_ref', 'status'])
+            ->mapWithKeys(fn (TransportRequest $request): array => [(string) $request->encounter_ref => [
+                'status' => (string) $request->status,
+                'href' => '/transport/discharge?'.http_build_query(['encounterId' => $request->encounter_ref]),
+            ]])
+            ->all();
+    }
 
     /**
      * Active, non-ED inpatient encounters joined to their unit.

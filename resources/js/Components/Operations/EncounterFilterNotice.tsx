@@ -1,6 +1,18 @@
 import { Link } from '@inertiajs/react';
+import type { ReactNode } from 'react';
 
-/** Says that a link narrowed this list to one encounter, and how to widen it. */
+/** Says that a link narrowed this page, and how to widen it. */
+export function LinkFilterNotice({ children, allHref, allLabel }: { children: ReactNode; allHref: string; allLabel: string }) {
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-healthcare-info/30 bg-healthcare-info/5 px-3 py-2 text-sm dark:border-healthcare-info/30 dark:bg-healthcare-info/10">
+      <span>{children}</span>
+      <Link href={allHref} className="font-medium text-healthcare-primary underline underline-offset-2 dark:text-healthcare-primary-dark">
+        {allLabel}
+      </Link>
+    </div>
+  );
+}
+
 export function EncounterFilterNotice({
   encounterId,
   found,
@@ -16,11 +28,8 @@ export function EncounterFilterNotice({
   if (!encounterId) return null;
 
   return (
-    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-healthcare-info/30 bg-healthcare-info/5 px-3 py-2 text-sm dark:border-healthcare-info/30 dark:bg-healthcare-info/10">
-      <span>{found ? `Showing encounter ${encounterId} only.` : `Encounter ${encounterId} is not on ${missing}.`}</span>
-      <Link href={allHref} className="font-medium text-healthcare-primary underline underline-offset-2 dark:text-healthcare-primary-dark">
-        Show all encounters
-      </Link>
-    </div>
+    <LinkFilterNotice allHref={allHref} allLabel="Show all encounters">
+      {found ? `Showing encounter ${encounterId} only.` : `Encounter ${encounterId} is not on ${missing}.`}
+    </LinkFilterNotice>
   );
 }
