@@ -13,7 +13,7 @@ class CensusController extends Controller
 
     public function units(): JsonResponse
     {
-        $units = Unit::with('beds')->where('is_deleted', false)->get()->map(function (Unit $unit) {
+        $units = Unit::with('beds')->where('is_deleted', false)->orderBy('unit_id')->get()->map(function (Unit $unit) {
             $beds = $unit->beds;
 
             return [

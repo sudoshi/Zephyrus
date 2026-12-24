@@ -5,7 +5,9 @@ export const horizonSchema = z.enum(['by_2pm', 'by_midnight']);
 export const unitCensusSchema = z.object({
   unit_id: z.number(),
   name: z.string(),
-  type: z.enum(['ed', 'med_surg', 'icu', 'step_down']),
+  // Open set: hospital manifests add types such as 'periop', and an enum would
+  // reject the whole house over one unit.
+  type: z.string(),
   staffed_bed_count: z.number(),
   census: z.object({
     occupied: z.number(),

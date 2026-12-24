@@ -87,6 +87,52 @@ final class NavigationRouteParityTest extends TestCase
         ));
     }
 
+    /** Shared feature name => the settings that turn it on. */
+    private const FLAGS = [
+        'virtual_rounds' => ['rounds.enabled'],
+        'home_hospital' => ['home_hospital.enabled'],
+        'arena' => ['services.arena.enabled'],
+        'care_pathways_demo' => ['care-pathways.demo.enabled'],
+        'care_pathways_catalog' => ['care-pathways.governance_enabled'],
+        'patient_communications' => ['nightingale.staff_messaging.enabled'],
+    ];
+
+    #[DataProvider('flags')]
+    public function test_a_flag_on_alone_opens_only_its_own_destinations(string $feature): void
+    {
+        config(array_fill_keys(array_merge(...array_values(self::FLAGS)), false));
+        config(array_fill_keys(self::FLAGS[$feature], true));
+
+        $this->assertFeatureIsIndependent($feature, on: true);
+    }
+
+    #[DataProvider('flags')]
+    public function test_a_flag_off_alone_closes_only_its_own_destinations(string $feature): void
+    {
+        config(array_fill_keys(self::FLAGS[$feature], false));
+
+        $this->assertFeatureIsIndependent($feature, on: false);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function flags(): array
+    {
+        return array_combine(array_keys(self::FLAGS), array_map(fn (string $feature): array => [$feature], array_keys(self::FLAGS)));
+    }
+
+    private function assertFeatureIsIndependent(string $feature, bool $on): void
+    {
+        $gated = array_filter($this->destinations(), fn (array $destination): bool => $destination['features'] !== []);
+        $own = array_filter($gated, fn (array $destination): bool => in_array($feature, $destination['features'], true));
+        $this->assertNotEmpty($own, "No destination depends on {$feature}.");
+
+        $this->assertMenuMatchesServer('super_admin', $gated);
+
+        $open = array_column(array_filter($gated, fn (array $destination): bool => $this->get($destination['href'])->status() < 400), 'href');
+        $expected = array_column($on ? $own : array_diff_key($gated, $own), 'href');
+        $this->assertSame($expected, $open);
+    }
+
     /** @param  array<array-key, array<string, mixed>>  $destinations */
     private function assertMenuMatchesServer(string $role, array $destinations): void
     {
