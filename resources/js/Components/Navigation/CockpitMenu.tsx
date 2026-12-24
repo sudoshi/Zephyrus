@@ -31,7 +31,7 @@ export function CockpitMenu({ active, scopeToken }: CockpitMenuProps) {
       <Popover.Panel
         anchor={{ to: 'bottom start', gap: 8 }}
         transition
-        className="z-[70] w-64 origin-top rounded-lg border border-healthcare-border bg-healthcare-surface p-3 shadow-xl transition duration-100 ease-out data-[closed]:scale-95 data-[closed]:opacity-0 dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark"
+        className="z-glass z-sheet z-[70] w-64 origin-top rounded-lg border border-healthcare-border bg-healthcare-surface p-3 shadow-xl transition duration-100 ease-out data-[closed]:scale-95 data-[closed]:opacity-0 dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark"
       >
         <p className="text-xs font-semibold uppercase tracking-wide text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
           Cockpit views

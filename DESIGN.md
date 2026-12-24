@@ -274,6 +274,12 @@ drop shadow contest.
 ## 6. Do's and Don'ts
 
 ### Do:
+- **Use Liquid Glass for controls.** The desktop command center and shared
+  navigation use the material in `resources/css/command-glass.css` on the
+  navigation bar, floating menus, search, scope picker and facility controls.
+  Keep measurement panels, charts, status text and wall surfaces opaque.
+  Preserve solid fallbacks for reduced transparency and increased contrast.
+  See the [desktop rollout](docs/plans/persona-glass-2026-12-23.md).
 - **Do** keep the blue/slate operational palette as the working surface and use
   **one** interactive blue for clickable primary actions (`#2563EB` / `#3B82F6`).
 - **Do** ration status color — teal/amber/coral/sky — and always pair it with an
@@ -300,8 +306,6 @@ drop shadow contest.
   there it must be backed by an arrow, label, and matching data-color.
 - **Don't** use gradient text (`background-clip: text`) — emphasis comes from weight
   and size, in a single solid color.
-- **Don't** use glassmorphism on dashboards. Blur/glass tokens exist **only** for
-  the auth atmosphere and true overlays; working surfaces stay solid.
 - **Don't** promote crimson to an operational primary or let new screens drift
   between the two color systems (the Two-System Rule).
 - **Don't** put uppercase tracked labels above sections as decorative eyebrows —

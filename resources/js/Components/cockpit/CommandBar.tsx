@@ -86,7 +86,7 @@ export function CommandBar({
   ].filter(Boolean).join(' · ');
 
   return (
-    <Surface className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" data-testid="cockpit-command-bar">
+    <Surface className="z-facility flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" data-testid="cockpit-command-bar">
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="truncate text-base font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
           {facility.name}
@@ -110,7 +110,7 @@ export function CommandBar({
         </span>
       </span>
 
-      <span className="ml-auto flex shrink-0 items-center gap-3">
+      <span className="z-feed ml-auto flex shrink-0 items-center gap-3">
         {onOpenInbox && (
           <button
             type="button"

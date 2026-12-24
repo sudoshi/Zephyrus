@@ -3,9 +3,7 @@ import { Link } from '@inertiajs/react';
 import { ArrowUpRight } from 'lucide-react';
 import {
   isDomainActive,
-  isDomainVisible,
-  isLeafVisible,
-  type NavDomain,
+  projectDomains,
   type NavigationAccess,
   type NavSection,
 } from '@/config/navigationConfig';
@@ -22,7 +20,7 @@ export function SectionMenuPanel({ section, access, url, onNavigate }: SectionMe
   // but keep this projection defensive so a feature-gated domain can never be
   // reached via keyboard navigation when this panel is used on its own.
   const domains = useMemo(
-    () => section.domains.filter((domain) => isDomainVisible(domain, access)),
+    () => projectDomains(section.domains, access),
     [access, section.domains],
   );
   const initialDomain = useMemo(
@@ -65,12 +63,7 @@ export function SectionMenuPanel({ section, access, url, onNavigate }: SectionMe
     }
   };
 
-  const visibleGroups = selected.groups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => isLeafVisible(item, access)),
-    }))
-    .filter((group) => group.items.length > 0);
+  const visibleGroups = selected.groups;
   // A domain landing page can also be its first task leaf. Render that
   // destination once with the descriptive leaf label on every projection.
   const dashboardDuplicatesLeaf = visibleGroups.some((group) =>
@@ -78,12 +71,13 @@ export function SectionMenuPanel({ section, access, url, onNavigate }: SectionMe
   );
 
   return (
-    <div className="flex max-h-[min(70vh,42rem)] w-[min(58rem,calc(100vw-2rem))] overflow-hidden rounded-md border border-healthcare-border bg-healthcare-surface shadow-xl dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
+    <div className="z-glass z-sheet flex max-h-[min(70vh,42rem)] w-[min(58rem,calc(100vw-2rem))] overflow-hidden rounded-md border border-healthcare-border bg-healthcare-surface shadow-xl dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
       <div
         role="tablist"
         aria-label={`${section.title} navigation`}
         onKeyDown={handleTabKeyDown}
-        className="w-52 flex-shrink-0 border-r border-healthcare-border bg-healthcare-background/60 p-2 dark:border-healthcare-border-dark dark:bg-healthcare-background-dark/60"
+        aria-orientation="vertical"
+        className="overflow-y-auto w-52 flex-shrink-0 border-r border-healthcare-border bg-healthcare-background/60 p-2 dark:border-healthcare-border-dark dark:bg-healthcare-background-dark/60"
       >
         {domains.map((domain, index) => {
           const Icon = domain.icon;

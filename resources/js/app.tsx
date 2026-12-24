@@ -1,5 +1,6 @@
 import './bootstrap';
 import '../css/app.css';
+import '../css/command-glass.css';
 
 import { createRoot } from 'react-dom/client';
 import { createInertiaApp } from '@inertiajs/react';
@@ -16,7 +17,7 @@ interface InertiaAppProps {
 }
 
 createInertiaApp({
-    title: (title: string) => `${title} - OR Analytics Platform`,
+    title: (title: string) => title.endsWith('Zephyrus') ? title : `${title} · Zephyrus`,
     resolve: (name: string) => {
         const pages = import.meta.glob('./Pages/**/*.{jsx,tsx}');
         const tsx = pages[`./Pages/${name}.tsx`];

@@ -8,6 +8,7 @@ import {
   visibleDomains,
   visibleSections,
   flattenNavigation,
+  priorityTasks,
   navigationOwners,
   domainLocalNavigation,
 } from '@/config/navigationConfig';
@@ -470,5 +471,37 @@ describe('navigationConfig', () => {
   it('isDomainActive ignores hash fragments', () => {
     const rtdc = NAVIGATION.find((d) => d.key === 'rtdc')!;
     expect(isDomainActive(rtdc, '/rtdc#section')).toBe(true);
+  });
+});
+
+describe('role-aware navigation', () => {
+  it('ranks visible work without changing the destination set or canonical order', () => {
+    const access = { isAdmin: false, effectiveRoles: ['or_nurse', 'ed_nurse'] };
+    expect(priorityTasks(access).map((task) => task.label)).toEqual(['Triage', 'Room Status']);
+    expect(visibleSections(access).find((s) => s.key === 'workspaces')?.domains[0].key).toBe('emergency');
+    expect(flattenNavigation(access)[0]).toMatchObject({ group: 'Your work', label: 'Triage' });
+    const urls = (a: typeof USER_ACCESS | typeof access) => flattenNavigation(a).map((i) => i.href).sort();
+    expect(urls(access)).toEqual(urls(USER_ACCESS));
+    expect(visibleDomains({ ...access, effectiveRoles: ['unknown'] })).toEqual(visibleDomains(USER_ACCESS));
+    expect(navigationOwners('/operations/room-status')[0].key).toBe('perioperative');
+  });
+
+  it.each([
+    [false, true, true, ['/care-pathways/catalog']],
+    [true, false, true, ['/care-pathways/demo']],
+    [true, true, true, ['/care-pathways/catalog', '/care-pathways/demo']],
+    [false, true, false, []],
+    [false, false, true, []],
+  ] as const)('respects independent demo %s, catalog %s and permission %s', (demo, catalog, grant, expected) => {
+    const access = {
+      isAdmin: false, effectiveRoles: ['care_pathway_author'],
+      features: { care_pathways_demo: demo, care_pathways_catalog: catalog },
+      can: { view_care_pathway_catalog: grant },
+    };
+    const paths = flattenNavigation(access).map((item) => item.href).filter((h) => h.startsWith('/care-pathways'));
+    expect(paths).toEqual(expected);
+    const domain = visibleSections(access).flatMap((s) => s.domains).find((d) => d.key === 'care-pathways');
+    expect(domain?.dashboardHref).toBe(demo ? '/care-pathways/demo' : expected[0]);
+    expect(priorityTasks(access)).toHaveLength(catalog && grant ? 1 : 0);
   });
 });

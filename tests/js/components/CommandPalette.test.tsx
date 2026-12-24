@@ -120,14 +120,9 @@ describe('CommandPalette', () => {
     it('closes when clicking the backdrop', () => {
       useUIStore.setState({ commandPaletteOpen: true });
 
-      const { container } = render(React.createElement(CommandPalette));
-
-      // Click the backdrop overlay (solid scrim — P3 replaced the
-      // glassmorphism bg-black/50 backdrop-blur with .modal-backdrop)
-      const backdrop = container.querySelector('.modal-backdrop');
-      if (backdrop) {
-        fireEvent.click(backdrop);
-      }
+      render(React.createElement(CommandPalette));
+      expect(screen.getByRole('dialog', { name: 'Search Zephyrus' })).toBeVisible();
+      fireEvent.click(document.querySelector('.modal-backdrop')!);
 
       expect(useUIStore.getState().commandPaletteOpen).toBe(false);
     });

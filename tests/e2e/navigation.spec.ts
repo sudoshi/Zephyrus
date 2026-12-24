@@ -115,6 +115,7 @@ test.describe('Command Palette', () => {
 
     const commandInput = page.locator('[placeholder*="Search"], [placeholder*="search"]');
     await expect(commandInput).toBeVisible({ timeout: 5000 });
+    await expect(commandInput).toBeFocused();
   });
 
   test('opens with Ctrl+K keyboard shortcut', async ({ page }) => {
@@ -122,6 +123,7 @@ test.describe('Command Palette', () => {
 
     const commandInput = page.locator('[placeholder*="Search"], [placeholder*="search"]');
     await expect(commandInput).toBeVisible({ timeout: 5000 });
+    await expect(commandInput).toBeFocused();
   });
 
   test('closes when pressing Escape', async ({ page }) => {

@@ -28,7 +28,7 @@ export function NavSectionMenu({ section, access, url, active }: NavSectionMenuP
         <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
       </Popover.Button>
       <Popover.Panel
-        anchor={{ to: 'bottom start', gap: 8 }}
+        anchor={{ to: 'bottom', gap: 10, padding: 12 }}
         transition
         className="z-[70] origin-top transition duration-100 ease-out data-[closed]:scale-95 data-[closed]:opacity-0"
       >

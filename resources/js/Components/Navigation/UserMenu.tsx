@@ -101,7 +101,7 @@ export function UserMenu({ access }: UserMenuProps) {
         leaveFrom="transform opacity-100 scale-100"
         leaveTo="transform opacity-0 scale-95"
       >
-        <Menu.Items className="absolute right-0 z-[70] mt-2 w-56 rounded-md border border-healthcare-border bg-healthcare-surface py-1 shadow-lg dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
+        <Menu.Items className="z-glass z-sheet max-h-[75vh] overflow-y-auto absolute right-0 z-[70] mt-2 w-56 rounded-md border border-healthcare-border bg-healthcare-surface py-1 shadow-lg dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
           {items.map((item) => {
             const showAdministrationHeading =
               item.section === 'administration' && !renderedAdministrationHeading;

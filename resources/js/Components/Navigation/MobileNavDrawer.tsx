@@ -48,7 +48,7 @@ export function MobileNavDrawer({ sections, access, url }: MobileNavDrawerProps)
         <div className="fixed inset-0 overflow-hidden">
           <DialogPanel
             transition
-            className="fixed inset-y-0 left-0 flex w-[min(22rem,calc(100vw-2rem))] flex-col border-r border-healthcare-border bg-healthcare-surface shadow-2xl transition duration-200 ease-out data-[closed]:-translate-x-full dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark"
+            className="z-glass fixed inset-y-0 left-0 flex w-[min(22rem,calc(100vw-2rem))] flex-col border-r border-healthcare-border bg-healthcare-surface shadow-2xl transition duration-200 ease-out data-[closed]:-translate-x-full dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark"
           >
             <div className="flex h-[var(--topbar-height)] flex-shrink-0 items-center justify-between border-b border-healthcare-border px-4 dark:border-healthcare-border-dark">
               <DialogTitle className="text-base font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
