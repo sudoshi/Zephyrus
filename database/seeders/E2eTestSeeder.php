@@ -46,6 +46,24 @@ class E2eTestSeeder extends Seeder
             ],
         );
 
+        // Ordinary staff accounts: what they see and may open differs from the
+        // administrator, which holds every capability.
+        foreach (['ed_nurse' => 'Browser Test ED Nurse', 'house_supervisor' => 'Browser Test House Supervisor'] as $role => $name) {
+            User::query()->updateOrCreate(
+                ['username' => "e2e_{$role}"],
+                [
+                    'name' => $name,
+                    'email' => "e2e_{$role}@zephyrus.test",
+                    'password' => Hash::make($password),
+                    'workflow_preference' => 'superuser',
+                    'role' => $role,
+                    'is_active' => true,
+                    'must_change_password' => false,
+                    'auth_session_version' => 0,
+                ],
+            );
+        }
+
         $lifecycleTarget = User::query()->updateOrCreate(
             ['username' => 'e2e_lifecycle_target'],
             [

@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Clock3, HelpCircle, PackageCheck, ShieldAl
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
 import { SourceFreshnessBadge } from '@/Components/Ancillary';
+import { EncounterFilterNotice } from '@/Components/Operations/EncounterFilterNotice';
 import { usePharmacyDischargeReadiness } from '@/features/pharmacy/hooks';
 import { pharmacyDischargeSchema, type PharmacyDischarge, type PharmacyDischargeItem } from '@/features/pharmacy/discharge-schemas';
 
@@ -25,6 +26,7 @@ const TARGET_META = {
 function pipelineHref(discharge: PharmacyDischarge, status: string | null) {
   const query = new URLSearchParams();
   if (status) query.set('pipeline', status);
+  if (discharge.filters.encounterId) query.set('encounterId', String(discharge.filters.encounterId));
   if (discharge.filters.source) query.set('source', discharge.filters.source);
   const suffix = query.toString();
   return suffix ? `/pharmacy/discharge-meds?${suffix}` : '/pharmacy/discharge-meds';
@@ -63,6 +65,8 @@ export default function DischargeMeds({ discharge }: { discharge: PharmacyDischa
   return <DashboardLayout><Head title="Discharge Medication Readiness" /><PageContentLayout title="Discharge Medication Readiness" subtitle="Today's planned discharges by governed pharmacy pipeline state, target-relative aging, and ready-by-target compliance from operational facts" headerContent={<SourceFreshnessBadge value={board.freshness} />}>
     <div className="space-y-4">
       <div role="status" className={`flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm ${STATE_STYLE[board.state]}`}><span>{board.stateMessage}</span><span className="tabular-nums">Generated {new Date(board.generatedAt).toLocaleTimeString()}</span></div>
+
+      <EncounterFilterNotice encounterId={board.filters.encounterId} found={board.data.items.length > 0} missing="the discharge medication queue" allHref="/pharmacy/discharge-meds" />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{cards.map(({ label, value, Icon }) => <section key={label} className="rounded-lg border border-healthcare-border bg-healthcare-surface p-4 dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark"><div className="flex items-center justify-between"><p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{label}</p><Icon className="size-4 text-healthcare-primary" aria-hidden="true" /></div><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p></section>)}</div>
 

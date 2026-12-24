@@ -1,11 +1,11 @@
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { Menu } from '@headlessui/react';
 import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { domainLocalNavigation, type NavigationAccess } from '@/config/navigationConfig';
-import type { PageProps } from '@/types';
+import { domainLocalNavigation } from '@/config/navigationConfig';
+import { useNavigationAccess } from '@/hooks/useNavigationAccess';
 
 interface LocalTab {
   readonly label: string;
@@ -30,12 +30,7 @@ interface TransportLayoutProps {
 }
 
 export default function TransportLayout({ title, subtitle, current, children }: TransportLayoutProps) {
-  const page = usePage<PageProps>();
-  const access: NavigationAccess = {
-    isAdmin: Boolean(page.props.auth?.is_admin),
-    can: page.props.auth?.can,
-    features: page.props.features,
-  };
+  const access = useNavigationAccess();
   const tabs: readonly LocalTab[] = [
     { label: 'Command', href: '/dashboard?drill=flow' },
     ...domainLocalNavigation('transport', access).map(({ label, href }) => ({ label, href })),

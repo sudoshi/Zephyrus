@@ -8,6 +8,7 @@ use App\Models\Ops\Recommendation;
 use App\Models\Ops\SimulationResult;
 use App\Models\Ops\SimulationRun;
 use App\Models\Ops\SimulationScenario;
+use App\Services\Transport\TransportOperationsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -225,7 +226,7 @@ class OperationsSimulationService
             ->whereNull('bed_assigned_at')
             ->where('is_deleted', false));
         $transportAtRisk = $this->countRows('prod.transport_requests', fn ($query) => $query
-            ->whereIn('status', ['requested', 'assigned', 'in_progress', 'escalated'])
+            ->whereIn('status', TransportOperationsService::ACTIVE_STATUSES)
             ->where('is_deleted', false)
             ->where(function ($inner): void {
                 $inner->where('priority', 'stat')->orWhere('needed_at', '<', now());

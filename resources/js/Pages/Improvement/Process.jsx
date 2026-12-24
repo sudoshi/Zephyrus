@@ -1,33 +1,35 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import ProcessFlowDiagram from '@/Components/Process/ProcessFlowDiagram';
 import ProcessMetricsModal from '@/Components/Process/ProcessMetricsModal';
 import ProcessIntelligenceModal from '@/Components/Process/ProcessIntelligenceModal';
-import { Section, Panel } from '@/Components/system';
+import { EmptyState, Section, Panel } from '@/Components/system';
 import { Icon } from '@iconify/react';
 import { motion } from 'framer-motion';
 import { AnalyticsProvider } from '@/Contexts/AnalyticsContext';
-import { useDarkMode } from '@/Contexts/DarkModeContext';
-import ProcessFilters from '@/Components/Process/ProcessFilters';
-import TimelineSlider from '@/Components/Process/TimelineSlider';
 import { workflows } from '@/Components/Process/ProcessSelector';
 import VariantsViewPanel from '@/Components/Process/VariantsViewPanel';
-import { NETWORK_FACILITY_NAMES, PRIMARY_FACILITY_NAME } from '@/constants/summitHospital';
+import { PRIMARY_FACILITY_NAME } from '@/constants/summitHospital';
 
+// Statistics and Optimization return once they have defined measures and traced
+// inputs: docs/plans/process-measures-2026-12-23.md.
+const TABS = [
+  { id: 'process-map', label: 'Process Maps', icon: 'lucide:map' },
+  { id: 'variants', label: 'Process Variants', icon: 'lucide:git-branch' },
+];
 
-const Process = ({ auth, savedLayout }) => {
+const Process = ({ savedLayout, sampleEvidence = false }) => {
   const [processData, setProcessData] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
   const [selectedEdge, setSelectedEdge] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(sampleEvidence);
   const [error, setError] = useState(null);
   const [isMetricsModalOpen, setIsMetricsModalOpen] = useState(false);
   const [isIntelligenceModalOpen, setIsIntelligenceModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('process-map');
   const [selectedMap, setSelectedMap] = useState('Bed Placement');
   const [flowDirection, setFlowDirection] = useState('Vertical');
-  const [timelineRange, setTimelineRange] = useState([new Date(2024, 0, 1), new Date()]);
 
   // Switch the active process map; the [selectedMap] effect loads its data.
   const handleMapChange = (mapName) => {
@@ -37,28 +39,7 @@ const Process = ({ auth, savedLayout }) => {
     setSelectedEdge(null);
     setIsMetricsModalOpen(false);
   };
-  const [filters, setFilters] = useState({
-    selectedHospital: '',
-    selectedUnit: '',
-    selectedSpecialty: '',
-    startDate: new Date(2024, 9, 1), // Oct 1, 2024
-    endDate: new Date(2024, 11, 31), // Dec 31, 2024
-    showComparison: false,
-    compStartDate: new Date(2024, 0, 1), // Jan 1, 2024
-    compEndDate: new Date(2024, 5, 30), // Jun 30, 2024
-  });
-  
   const diagramRef = useRef(null);
-
-  // Define side navigation items
-  const sideNavItems = [
-    { id: 'process-map', label: 'Process Maps', icon: 'lucide:map' },
-    { id: 'variants', label: 'Process Variants', icon: 'lucide:git-branch' },
-    { id: 'statistics', label: 'Statistics', icon: 'lucide:bar-chart' },
-    { id: 'optimization', label: 'Optimization', icon: 'lucide:settings' },
-  ];
-  
-  const { isDarkMode } = useDarkMode();
 
   // Handle tab change
   const handleTabChange = (tabId) => {
@@ -74,7 +55,7 @@ const Process = ({ auth, savedLayout }) => {
   useEffect(() => {
     const url = new URL(window.location);
     const tabParam = url.searchParams.get('tab');
-    if (tabParam && sideNavItems.some(item => item.id === tabParam)) {
+    if (tabParam && TABS.some(item => item.id === tabParam)) {
       setActiveTab(tabParam);
     } else {
       // Default to process-map if no valid tab is specified
@@ -84,38 +65,6 @@ const Process = ({ auth, savedLayout }) => {
       window.history.replaceState({}, '', url);
     }
   }, []);
-
-  // Create patient flow filters object with default values
-  const getPatientFlowFilters = () => {
-    return {
-      selectedHospital: PRIMARY_FACILITY_NAME,
-      selectedLocation: PRIMARY_FACILITY_NAME,
-      selectedDepartment: 'All Departments',
-      selectedUnit: '',
-      selectedPatientType: 'All Patients',
-      dateRange: {
-        startDate: getDefaultStartDate(),
-        endDate: new Date()
-      },
-      showComparison: false,
-      comparisonDateRange: {
-        startDate: getPreviousPeriodStartDate(),
-        endDate: getDefaultStartDate()
-      }
-    };
-  };
-
-  // Helper function to get default start date (7 days ago)
-  const getDefaultStartDate = () => {
-    const today = new Date();
-    return new Date(today.setDate(today.getDate() - 7));
-  };
-
-  // Helper function to get previous period start date (14 days ago)
-  const getPreviousPeriodStartDate = () => {
-    const today = new Date();
-    return new Date(today.setDate(today.getDate() - 14));
-  };
 
   // Define fetchData outside useEffect so it can be called from handleMapChange
   const fetchData = async (workflowName = null) => {
@@ -207,11 +156,11 @@ const Process = ({ auth, savedLayout }) => {
 
   // Load the selected workflow's process map on mount and whenever it changes.
   useEffect(() => {
-    if (selectedMap) {
+    if (sampleEvidence && selectedMap) {
       fetchData(selectedMap);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedMap]);
+  }, [sampleEvidence, selectedMap]);
 
   const handleNodeClick = (node) => {
     setSelectedNode(node);
@@ -225,12 +174,6 @@ const Process = ({ auth, savedLayout }) => {
     setIsMetricsModalOpen(true);
   };
   
-  // Handle timeline range changes
-  const handleTimelineChange = (range) => {
-    setTimelineRange(range);
-    // Timeline range is captured in state for future server-side filtering.
-  };
-
   const handleCloseModal = () => {
     setIsMetricsModalOpen(false);
     setSelectedNode(null);
@@ -273,12 +216,6 @@ const Process = ({ auth, savedLayout }) => {
                 <button 
                   onClick={() => fetchData(selectedMap)}
                   className="mt-3 px-4 py-2 bg-healthcare-primary dark:bg-healthcare-primary-dark text-white rounded hover:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary transition-colors"
-                >
-                  Retry
-                </button>
-                <button 
-                  className="mt-2 px-3 py-1 text-sm bg-healthcare-critical/10 dark:bg-healthcare-critical-dark/20 rounded"
-                  onClick={() => window.location.reload()}
                 >
                   Retry
                 </button>
@@ -334,11 +271,6 @@ const Process = ({ auth, savedLayout }) => {
             }
           >
             <Panel className="p-4">
-              <div className="mb-4 flex justify-center w-full">
-                <TimelineSlider
-                  onChange={handleTimelineChange}
-                />
-              </div>
               <div className="relative">
                 <ProcessFlowDiagram
                   ref={diagramRef}
@@ -383,46 +315,6 @@ const Process = ({ auth, savedLayout }) => {
           </Section>
         );
 
-      case 'statistics':
-        return (
-          <Section title="Process Statistics" icon="lucide:bar-chart"
-                   summary="Detailed statistics about your processes">
-            <Panel className="p-4">
-              <div className="bg-healthcare-surface dark:bg-healthcare-surface-dark p-6 rounded-lg">
-                <div className="text-center py-12">
-                  <Icon icon="lucide:bar-chart" className="h-16 w-16 mx-auto text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark opacity-50" />
-                  <h4 className="mt-4 text-xl font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                    Process Statistics Coming Soon
-                  </h4>
-                  <p className="mt-2 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    This feature is currently under development.
-                  </p>
-                </div>
-              </div>
-            </Panel>
-          </Section>
-        );
-
-      case 'optimization':
-        return (
-          <Section title="Process Optimization" icon="lucide:settings"
-                   summary="Identify optimization opportunities in your processes">
-            <Panel className="p-4">
-              <div className="bg-healthcare-surface dark:bg-healthcare-surface-dark p-6 rounded-lg">
-                <div className="text-center py-12">
-                  <Icon icon="lucide:settings" className="h-16 w-16 mx-auto text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark opacity-50" />
-                  <h4 className="mt-4 text-xl font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                    Process Optimization Coming Soon
-                  </h4>
-                  <p className="mt-2 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    This feature is currently under development.
-                  </p>
-                </div>
-              </div>
-            </Panel>
-          </Section>
-        );
-      
       default:
         return (
           <div className="flex items-center justify-center h-64">
@@ -456,10 +348,19 @@ const Process = ({ auth, savedLayout }) => {
           Process Analysis
         </h1>
         <p className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-          Discover, map, and analyze operational processes to find improvement targets
+          {sampleEvidence
+            ? 'Sample data · Illustrative process maps and variants, not measured from patient events'
+            : 'Discover, map, and analyze operational processes to find improvement targets'}
         </p>
       </div>
 
+      {!sampleEvidence ? (
+        <div className="p-4">
+          <Panel className="p-4">
+            <EmptyState message="No process evidence is connected for this facility." icon="lucide:map" />
+          </Panel>
+        </div>
+      ) : (
       <div className="flex h-full gap-4 p-4">
         {/* Side Navigation */}
         <div className="w-64 flex flex-col gap-4">
@@ -469,7 +370,7 @@ const Process = ({ auth, savedLayout }) => {
               Process Analysis
             </h2>
             <ul className="space-y-2">
-              {sideNavItems.map(item => (
+              {TABS.map(item => (
                 <li key={item.id}>
                   <button
                     onClick={() => handleTabChange(item.id)}
@@ -486,36 +387,6 @@ const Process = ({ auth, savedLayout }) => {
               ))}
             </ul>
           </Panel>
-          
-          {/* Process Filters Panel */}
-          <ProcessFilters
-            hospitals={[
-              { id: 'marh', name: NETWORK_FACILITY_NAMES[0] },
-              { id: 'memh', name: NETWORK_FACILITY_NAMES[1] },
-              { id: 'ollh', name: NETWORK_FACILITY_NAMES[2] },
-              { id: 'vorh', name: NETWORK_FACILITY_NAMES[3] }
-            ]}
-            units={[
-              { id: 'unit1', name: 'Medical/Surgical', hospitalId: 'marh' },
-              { id: 'unit2', name: 'ICU', hospitalId: 'marh' },
-              { id: 'unit3', name: 'Emergency', hospitalId: 'memh' },
-              { id: 'unit4', name: 'Medical/Surgical', hospitalId: 'ollh' },
-              { id: 'unit5', name: 'ICU', hospitalId: 'vorh' }
-            ]}
-            specialties={[
-              { id: 'spec1', name: 'Orthopedics', unitId: 'unit1' },
-              { id: 'spec2', name: 'Cardiology', unitId: 'unit2' },
-              { id: 'spec3', name: 'General Surgery', unitId: 'unit3' },
-              { id: 'spec4', name: 'Neurology', unitId: 'unit4' },
-              { id: 'spec5', name: 'Pulmonology', unitId: 'unit5' }
-            ]}
-            initialFilters={filters}
-            onFilterChange={(newFilters) => {
-              setFilters(newFilters);
-              // You can add additional logic here to fetch data based on filters
-            }}
-            className="px-2"
-          />
         </div>
         
         {/* Main Content */}
@@ -532,6 +403,7 @@ const Process = ({ auth, savedLayout }) => {
           </AnalyticsProvider>
         </div>
       </div>
+      )}
     </DashboardLayout>
   );
 };

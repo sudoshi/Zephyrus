@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StaffingOffice from '@/Pages/Staffing/StaffingOffice';
 import {
@@ -63,6 +63,34 @@ const overview = {
   queue: [],
   resource_options: [{ key: 'float_pool', name: 'Float Pool', type: 'internal_pool', available: null }],
 };
+
+describe('Staffing Office opened for one unit', () => {
+  const gap = (unit_id: number, unit_label: string) => ({ unit_id, unit_label, shift: 'day', status: 'gap', roles: [], gap: 1, coverage_pct: 90 });
+  const open = (search: string, units_at_risk: unknown[]) => {
+    window.history.replaceState({}, '', `/staffing${search}`);
+    vi.mocked(useStaffingOverview).mockReturnValue({ data: { ...overview, units_at_risk }, isLoading: false, isError: false, refetch: vi.fn() } as never);
+    vi.mocked(useStaffingWorkforce).mockReturnValue({ data: undefined, isLoading: true, isError: false } as never);
+    render(<StaffingOffice />);
+  };
+
+  it('says the unit has no listed gap instead of calling every unit covered', () => {
+    open('?unitId=5', []);
+    expect(screen.getByText(/for the linked unit only/)).toBeInTheDocument();
+    expect(screen.getByText('No staffing gap is listed for this unit on the current shift.')).toBeInTheDocument();
+    expect(screen.getByText('No open staffing requests for this unit.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Show all units' })).toHaveAttribute('href', '/staffing');
+  });
+
+  it('lists only that unit, and every unit without the link', () => {
+    open('?unitId=5', [gap(5, '5 East'), gap(6, '6 East')]);
+    expect(screen.getByText(/for 5 East only/)).toBeInTheDocument();
+    expect(screen.queryByText('6 East')).not.toBeInTheDocument();
+    cleanup();
+
+    open('', [gap(5, '5 East'), gap(6, '6 East')]);
+    expect(screen.getByText('6 East')).toBeInTheDocument();
+  });
+});
 
 describe('Staffing Office workforce roster', () => {
   beforeEach(() => {

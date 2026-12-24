@@ -1,3 +1,5 @@
+import { LinkFilterNotice } from '@/Components/Operations/EncounterFilterNotice';
+import { linkedId } from '@/lib/linkFilter';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
 import { OperationalDataError, SourceFreshnessBanner } from '@/Components/Operations/OperationalDataState';
@@ -371,6 +373,11 @@ function WorkforceSection({ workforce }: { workforce: StaffingWorkforceSummary }
 
 export default function StaffingOffice() {
   const { data, error, isError, isLoading, refetch } = useStaffingOverview();
+  const unitId = linkedId('unitId');
+  const inScope = (row: { unit_id: number | null }) => unitId === null || row.unit_id === unitId;
+  const unitsAtRisk = data?.units_at_risk.filter(inScope) ?? [];
+  const queue = data?.queue.filter(inScope) ?? [];
+  const unitLabel = [...unitsAtRisk, ...queue][0]?.unit_label ?? 'the linked unit';
 
   return (
     <DashboardLayout>
@@ -389,6 +396,11 @@ export default function StaffingOffice() {
         ) : (
           <div className="space-y-4">
             <SourceFreshnessBanner source={data.source} onRetry={() => void refetch()} />
+            {unitId === null ? null : (
+              <LinkFilterNotice allHref="/staffing" allLabel="Show all units">
+                Gaps and requests below are for {unitLabel} only. Totals and workforce cover the hospital.
+              </LinkFilterNotice>
+            )}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <MetricTile
                 label="Coverage"
@@ -409,7 +421,7 @@ export default function StaffingOffice() {
                   Units at risk
                 </h2>
               </div>
-              {data.units_at_risk.length === 0 ? (
+              {unitsAtRisk.length === 0 ? (
                 <div className={`rounded-md border p-4 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark ${
                   data.coverage.coverage_pct === null
                     ? 'border-healthcare-warning/30 bg-healthcare-warning/5 dark:border-healthcare-warning/30 dark:bg-healthcare-warning/10'
@@ -417,11 +429,13 @@ export default function StaffingOffice() {
                 }`}>
                   {data.coverage.coverage_pct === null
                     ? 'No current-shift requirements are available, so coverage and unit risk are unknown.'
-                    : 'All units are at or above target for the current shift.'}
+                    : unitId === null
+                      ? 'All units are at or above target for the current shift.'
+                      : 'No staffing gap is listed for this unit on the current shift.'}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-                  {data.units_at_risk.map((unit) => (
+                  {unitsAtRisk.map((unit) => (
                     <UnitCard key={unit.unit_label} unit={unit} />
                   ))}
                 </div>
@@ -457,13 +471,13 @@ export default function StaffingOffice() {
                   ))}
                 </div>
               </div>
-              {data.queue.length === 0 ? (
+              {queue.length === 0 ? (
                 <div className="rounded-md border border-healthcare-border p-4 text-sm text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark">
-                  No open staffing requests.
+                  {unitId === null ? 'No open staffing requests.' : 'No open staffing requests for this unit.'}
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {data.queue.map((request) => (
+                  {queue.map((request) => (
                     <RequestRow key={request.staffing_request_id} request={request} canManage={data.permissions.manage} />
                   ))}
                 </div>

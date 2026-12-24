@@ -61,6 +61,9 @@ class ORController extends Controller
         $avgTurnover = (int) round((float) (DB::table('prod.case_metrics')->avg('turnover_time') ?? 0));
 
         return $this->envelope([
+            // Native clients need this to tell a simulated board from a live feed.
+            'source' => $built['source'],
+            'operating_day' => $built['operatingDay'],
             'rooms' => $rooms,
             'metrics' => [
                 'running' => $rooms->whereIn('status', ['in_progress', 'delayed'])->count(),
@@ -69,6 +72,8 @@ class ORController extends Controller
                 'total' => $rooms->count(),
                 'avg_turnover_min' => $avgTurnover,
             ],
+        ], meta: [
+            'stale' => $built['source']['status'] !== 'fresh',
         ], links: ['web' => url('/operations/room-status')]);
     }
 }

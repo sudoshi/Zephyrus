@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { decideApproval, fetchAgentDefinitions, fetchAgentInbox, runAgent } from './api';
+import { decideApproval, fetchAgentDefinitions, fetchAgentInbox, fetchAgentRun, runAgent } from './api';
 
 export function useAgentDefinitions() {
   return useQuery({ queryKey: ['ops', 'agent-definitions'], queryFn: fetchAgentDefinitions });
@@ -7,6 +7,16 @@ export function useAgentDefinitions() {
 
 export function useAgentInbox(enabled = true) {
   return useQuery({ queryKey: ['ops', 'agent-inbox'], queryFn: fetchAgentInbox, enabled });
+}
+
+/** A finished run never changes, so it is read once and kept. */
+export function useAgentRun(runId: number | null) {
+  return useQuery({
+    queryKey: ['ops', 'agent-run', runId],
+    queryFn: () => fetchAgentRun(runId as number),
+    enabled: runId !== null,
+    staleTime: Infinity,
+  });
 }
 
 export function useRunAgent() {

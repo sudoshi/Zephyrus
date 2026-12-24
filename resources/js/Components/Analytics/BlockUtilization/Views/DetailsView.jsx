@@ -133,9 +133,9 @@ const DetailsView = ({ filters, data }) => {
                 <th
                   scope="col"
                   className="px-6 py-3 text-left text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark uppercase tracking-wider cursor-pointer"
-                  onClick={() => handleSort('released')}
+                  onClick={() => handleSort('below70')}
                 >
-                  Status {renderSortIcon('released')}
+                  Utilization Band {renderSortIcon('below70')}
                 </th>
               </tr>
             </thead>
@@ -156,11 +156,7 @@ const DetailsView = ({ filters, data }) => {
                       <div className="w-16 mr-2">{formatPercentage(block.utilization)}</div>
                       <div className="w-24 bg-healthcare-border dark:bg-healthcare-border-dark rounded-full h-2.5">
                         <div
-                          className={`h-2.5 rounded-full ${
-                            block.utilization > 75 ? 'bg-healthcare-success dark:bg-healthcare-success-dark' :
-                            block.utilization > 70 ? 'bg-healthcare-info dark:bg-healthcare-info-dark' :
-                            block.utilization > 65 ? 'bg-healthcare-warning dark:bg-healthcare-warning-dark' : 'bg-healthcare-critical dark:bg-healthcare-critical-dark'
-                          }`}
+                          className="h-2.5 rounded-full bg-healthcare-info dark:bg-healthcare-info-dark"
                           style={{ width: `${block.utilization}%` }}
                         />
                       </div>
@@ -168,9 +164,9 @@ const DetailsView = ({ filters, data }) => {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                     <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                      block.released ? 'bg-healthcare-critical/10 text-healthcare-critical dark:bg-healthcare-critical-dark/20 dark:text-healthcare-critical-dark' : 'bg-healthcare-success/10 text-healthcare-success dark:bg-healthcare-success-dark/20 dark:text-healthcare-success-dark'
+                      block.below70 ? 'bg-healthcare-warning/10 text-healthcare-warning dark:bg-healthcare-warning-dark/20 dark:text-healthcare-warning-dark' : 'bg-healthcare-background text-healthcare-text-secondary dark:bg-healthcare-background-dark dark:text-healthcare-text-secondary-dark'
                     }`}>
-                      {block.released ? 'Released' : 'Active'}
+                      {block.below70 ? 'Below 70%' : '70% or above'}
                     </span>
                   </td>
                 </tr>

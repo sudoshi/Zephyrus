@@ -73,3 +73,14 @@ export function SourceFreshnessBanner({ source, onRetry }: { source: SourceFresh
     </div>
   );
 }
+
+/** Names the fields a page filled in for demonstration because no source records them. */
+export function SimulatedFieldsNote({ fields }: { fields?: readonly string[] }) {
+  if (!fields?.length) return null;
+
+  return (
+    <p role="note" className="rounded-md border border-healthcare-info/30 bg-healthcare-info/5 px-3 py-2 text-sm text-healthcare-text-secondary dark:border-healthcare-info/30 dark:bg-healthcare-info/10 dark:text-healthcare-text-secondary-dark">
+      <strong className="font-semibold">Simulated for demonstration:</strong> {fields.join(', ')}. No connected source records these fields.
+    </p>
+  );
+}

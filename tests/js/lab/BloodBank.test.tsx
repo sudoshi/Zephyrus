@@ -94,6 +94,11 @@ describe('Blood Bank Readiness', () => {
     expect(screen.queryByText('Labs')).not.toBeInTheDocument();
   });
 
+  it('says so in the case journey when no Blood Bank gate was recorded', () => {
+    render(<CareJourneyCard procedure={{ provider: 'Dr. Demo', status: 'Pre-Op', patient: 'Demo patient', specialty: 'General Surgery', location: 'OR 2', phase: 'Pre-Op', resourceStatus: 'On Time', type: 'Procedure', startTime: '14:30', expectedDuration: 90, journey: 20, bloodBankGate: null }} measurements={[]} onClose={vi.fn()} />);
+    expect(screen.getByText('Blood Bank readiness').closest('section')).toHaveTextContent('Not recorded');
+  });
+
   it('renders stale unknown and filtered-empty contracts honestly', () => {
     render(<BloodBank bloodBank={payload({
       state: 'stale', stateMessage: 'Blood Bank readiness is stale; gates are unknown until current source evidence arrives.',

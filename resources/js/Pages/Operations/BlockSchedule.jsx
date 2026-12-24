@@ -1,25 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Head } from '@inertiajs/react';
-import { Icon } from '@iconify/react';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
-import DateRangeSelector from '@/Components/Common/DateRangeSelector';
 import { Section, MetricGrid, Panel, EmptyState, metric, STATUS_VAR } from '@/Components/system';
 
-// Block Schedule rebuilt on the gold-standard design system: the four block-time
-// KPIs become one MetricGrid of KpiTiles, the room/day allocation calendar lives
-// in a Panel under a Section header, and the service/view filters render as
-// Section actions. All values come from the server-provided `metrics` /
-// `calendar` props (defaults below are the demo fallback); no data is fabricated.
-
-const DEFAULT_METRICS = {
-    totalBlocks: { value: 48, trend: 2, trendLabel: 'vs. last period' },
-    utilization: { value: '82%', trend: 3.5, trendLabel: 'vs. target' },
-    released: { value: 6, trend: -2, trendLabel: 'vs. last period' },
-    requests: { value: 12, trend: 4, trendLabel: 'pending' },
-};
-
-const DEFAULT_CALENDAR = { rangeLabel: '', days: [], rows: [] };
+// Nothing records block releases or requests for block time, so the band tiles
+// count utilization and say so.
 
 const CELL_TIER_STYLES = {
     success: 'border-healthcare-success/40 dark:border-healthcare-success-dark/40 bg-healthcare-success/5 dark:bg-healthcare-success-dark/10',
@@ -31,99 +17,55 @@ const CELL_TIER_STYLES = {
 // utilization figure is coloured via STATUS_VAR (paired with the visible label).
 const TIER_STATUS = { success: 'success', info: 'info', warning: 'warning' };
 
-const BlockSchedule = ({ metrics = DEFAULT_METRICS, calendar = DEFAULT_CALENDAR }) => {
-    const [selectedService, setSelectedService] = useState('all');
-    const [selectedView, setSelectedView] = useState('month');
+const UNKNOWN = { value: 0, display: '—', status: 'neutral' };
 
-    const m = metrics ?? DEFAULT_METRICS;
-    const cal = calendar ?? DEFAULT_CALENDAR;
-    const hasCalendar = (cal.rows?.length ?? 0) > 0 && (cal.days?.length ?? 0) > 0;
+const BlockSchedule = ({ metrics, calendar }) => {
+    const hasCalendar = calendar.rows.length > 0 && calendar.days.length > 0;
+    const { totalBlocks, recordedBlocks, utilization, utilizationChange, below70, atLeast90 } = metrics;
 
-    // Signed trend → status: a positive utilization/blocks delta reads as
-    // success, a negative one as warning; neutral when flat.
-    const trendStatus = (trend) => (trend > 0 ? 'success' : trend < 0 ? 'warning' : 'neutral');
-    const trendDisplay = (trend, label) =>
-        `${trend > 0 ? '+' : ''}${trend} ${label}`;
-
-    const utilizationValue = Number(String(m.utilization.value).replace('%', '')) || 0;
+    const bandTile = (key, label, count, status) => metric({
+        key, label,
+        ...(count === null
+            ? { ...UNKNOWN, caption: 'No utilization recorded' }
+            : { value: count, status, caption: `of ${recordedBlocks} blocks with recorded utilization` }),
+        definition: 'Blocks counted by recorded utilization. This is not a count of released or requested blocks.',
+    });
 
     const kpiMetrics = [
         metric({
-            key: 'total-blocks', label: 'Total Blocks', value: Number(m.totalBlocks.value) || 0,
-            status: trendStatus(m.totalBlocks.trend),
-            caption: trendDisplay(m.totalBlocks.trend, m.totalBlocks.trendLabel),
-            definition: 'OR block-time allocations in the selected period.',
+            key: 'total-blocks', label: 'Total blocks', value: totalBlocks,
+            caption: `${recordedBlocks} with recorded utilization`,
+            definition: 'OR block-time allocations on the calendar below.',
         }),
         metric({
-            key: 'utilization', label: 'Utilization', value: utilizationValue, unit: '%',
-            status: trendStatus(m.utilization.trend),
-            caption: trendDisplay(m.utilization.trend, m.utilization.trendLabel),
-            definition: 'Share of allocated block time actually used by booked cases.',
+            key: 'utilization', label: 'Utilization',
+            ...(utilization === null
+                ? { ...UNKNOWN, caption: 'No utilization recorded' }
+                : {
+                    value: utilization, unit: '%',
+                    status: utilizationChange > 0 ? 'success' : utilizationChange < 0 ? 'warning' : 'neutral',
+                    caption: utilizationChange === null
+                        ? 'No earlier dates to compare'
+                        : `${utilizationChange > 0 ? '+' : ''}${utilizationChange} pts vs. the earlier half of the range`,
+                }),
+            definition: 'Average recorded utilization of the blocks that have one.',
         }),
-        metric({
-            key: 'released', label: 'Released', value: Number(m.released.value) || 0,
-            status: trendStatus(m.released.trend),
-            caption: trendDisplay(m.released.trend, m.released.trendLabel),
-            definition: 'Blocks released back to the pool this period.',
-        }),
-        metric({
-            key: 'requests', label: 'Requests', value: Number(m.requests.value) || 0,
-            status: trendStatus(m.requests.trend),
-            caption: trendDisplay(m.requests.trend, m.requests.trendLabel),
-            definition: 'Pending block-time requests awaiting allocation.',
-        }),
+        bandTile('below-70', 'Below 70% used', below70, below70 > 0 ? 'warning' : 'neutral'),
+        bandTile('at-least-90', '90% or more used', atLeast90, 'neutral'),
     ];
-
-    const filterActions = (
-        <div className="flex items-center gap-3">
-            <div className="relative">
-                <select
-                    value={selectedService}
-                    onChange={(e) => setSelectedService(e.target.value)}
-                    className="text-sm border-healthcare-border dark:border-healthcare-border-dark rounded-md pl-8 pr-4 py-1.5 appearance-none bg-healthcare-surface dark:bg-healthcare-surface-dark hover:border-healthcare-info dark:hover:border-healthcare-info-dark transition-colors duration-300"
-                >
-                    <option value="all">All Services</option>
-                    <option value="ortho">Orthopedics</option>
-                    <option value="cardio">Cardiology</option>
-                    <option value="general">General Surgery</option>
-                </select>
-                <Icon
-                    icon="heroicons:squares-2x2"
-                    className="absolute left-2 top-1/2 transform -translate-y-1/2 w-4 h-4 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark transition-colors duration-300"
-                />
-            </div>
-            <div className="flex items-center space-x-1 p-1 bg-healthcare-background dark:bg-healthcare-background-dark rounded-lg">
-                {['month', 'week', 'day'].map((view) => (
-                    <button
-                        key={view}
-                        onClick={() => setSelectedView(view)}
-                        className={`px-3 py-1 rounded-md text-sm font-medium transition-colors duration-300 ${
-                            selectedView === view
-                                ? 'bg-healthcare-surface dark:bg-healthcare-surface-dark text-healthcare-text-primary dark:text-healthcare-text-primary-dark'
-                                : 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark hover:text-healthcare-text-primary dark:hover:text-healthcare-text-primary-dark'
-                        }`}
-                    >
-                        {view.charAt(0).toUpperCase() + view.slice(1)}
-                    </button>
-                ))}
-            </div>
-            <DateRangeSelector />
-        </div>
-    );
 
     return (
         <DashboardLayout>
             <Head title="Block Schedule - ZephyrusOR" />
             <PageContentLayout
                 title="Block Schedule"
-                subtitle="Manage and view OR block time allocations"
+                subtitle="OR block time allocations"
             >
                 <div className="flex flex-col gap-5">
                     <Section
                         title="Block time"
                         icon="heroicons:squares-2x2"
-                        summary="Allocation, utilization & request volume for the selected period"
-                        actions={filterActions}
+                        summary="Allocation and utilization for all recorded blocks"
                     >
                         <MetricGrid metrics={kpiMetrics} />
                     </Section>
@@ -131,13 +73,7 @@ const BlockSchedule = ({ metrics = DEFAULT_METRICS, calendar = DEFAULT_CALENDAR 
                     <Section
                         title="Block calendar"
                         icon="heroicons:calendar-days"
-                        summary={cal.rangeLabel || undefined}
-                        actions={(
-                            <button className="inline-flex items-center px-4 py-1.5 text-sm font-medium text-healthcare-info dark:text-healthcare-info-dark bg-healthcare-info bg-opacity-10 dark:bg-opacity-20 rounded-lg hover:bg-opacity-20 dark:hover:bg-opacity-30 transition-all duration-300">
-                                <Icon icon="heroicons:plus" className="w-4 h-4 mr-1" />
-                                Add Block
-                            </button>
-                        )}
+                        summary={calendar.rangeLabel || undefined}
                     >
                         <Panel className="p-4">
                             {hasCalendar ? (
@@ -148,7 +84,7 @@ const BlockSchedule = ({ metrics = DEFAULT_METRICS, calendar = DEFAULT_CALENDAR 
                                                 <th className="sticky left-0 z-10 bg-healthcare-surface dark:bg-healthcare-surface-dark p-2 text-left text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark border-b border-healthcare-border dark:border-healthcare-border-dark">
                                                     Room
                                                 </th>
-                                                {cal.days.map((day) => (
+                                                {calendar.days.map((day) => (
                                                     <th
                                                         key={day.date}
                                                         className="p-2 text-center text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark border-b border-healthcare-border dark:border-healthcare-border-dark"
@@ -162,7 +98,7 @@ const BlockSchedule = ({ metrics = DEFAULT_METRICS, calendar = DEFAULT_CALENDAR 
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {cal.rows.map((row) => (
+                                            {calendar.rows.map((row) => (
                                                 <tr key={row.room}>
                                                     <td className="sticky left-0 z-10 bg-healthcare-surface dark:bg-healthcare-surface-dark p-2 text-sm font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark border-b border-healthcare-border dark:border-healthcare-border-dark whitespace-nowrap">
                                                         {row.room}
@@ -187,6 +123,11 @@ const BlockSchedule = ({ metrics = DEFAULT_METRICS, calendar = DEFAULT_CALENDAR 
                                                                             {cell.timeRange}
                                                                         </div>
                                                                     )}
+                                                                    {cell.utilization === null && (
+                                                                        <div className="mt-1 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+                                                                            Utilization not recorded
+                                                                        </div>
+                                                                    )}
                                                                     {cell.utilization !== null && (
                                                                         <div
                                                                             className="mt-1 flex items-center justify-between text-xs font-semibold"
@@ -209,7 +150,7 @@ const BlockSchedule = ({ metrics = DEFAULT_METRICS, calendar = DEFAULT_CALENDAR 
                                 </div>
                             ) : (
                                 <EmptyState
-                                    message="No block allocations for this period"
+                                    message="No block allocations recorded"
                                     icon="heroicons:calendar-days"
                                 />
                             )}

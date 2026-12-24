@@ -44,14 +44,14 @@ function payload(overrides: Partial<PharmacyDischarge> = {}): PharmacyDischarge 
           patientRef: 'sim-hx-0087', medicationLabel: 'Warfarin 5 mg tablet', unitLabel: '4 East — Medical/Surgical',
           pipelineStatus: 'prior_auth_pending', pipelineLabel: 'Prior authorization pending', blocking: true, ageMinutes: 80,
           plannedDischargeAt: '2026-07-11T16:00:00+00:00', targetRelativeMinutes: -120, targetState: 'on_track', priorAuthPending: true,
-          drillHref: '/pharmacy?lens=discharge&source=rtdc', rtdcHref: '/rtdc/discharge-priorities',
+          drillHref: '/pharmacy?lens=discharge&source=rtdc', rtdcHref: '/rtdc/predictions/discharge?encounterId=1080',
         },
         {
           queueUuid: 'b16c0f25-f6f2-5173-8ebc-49e467aa521a', orderUuid: 'fcb30d5e-9106-54c9-8f49-826438acd424', encounterId: 1084,
           patientRef: 'sim-hx-0109', medicationLabel: 'Warfarin 5 mg tablet', unitLabel: '6 East — Medical/Surgical',
           pipelineStatus: 'ready', pipelineLabel: 'Ready', blocking: false, ageMinutes: 45,
           plannedDischargeAt: '2026-07-11T17:00:00+00:00', targetRelativeMinutes: -180, targetState: 'met', priorAuthPending: false,
-          drillHref: '/pharmacy?lens=discharge&source=rtdc', rtdcHref: '/rtdc/discharge-priorities',
+          drillHref: '/pharmacy?lens=discharge&source=rtdc', rtdcHref: '/rtdc/predictions/discharge?encounterId=1080',
         },
       ],
     },
@@ -78,6 +78,13 @@ describe('Discharge Medication Readiness', () => {
     expect(screen.getByText(/On track/)).toBeInTheDocument();
     // A bidirectional deep link back to the RTDC discharge board is present.
     expect(screen.getAllByRole('link', { name: 'Discharge board' }).length).toBe(2);
+  });
+
+  it('keeps the encounter filter visible and in the stage links', () => {
+    renderPage(payload({ filters: { pipeline: null, encounterId: 1080, source: 'rtdc' } }));
+    expect(screen.getByText('Showing encounter 1080 only.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Show all encounters' })).toHaveAttribute('href', '/pharmacy/discharge-meds');
+    expect(screen.getByRole('link', { name: /^Ready/ })).toHaveAttribute('href', '/pharmacy/discharge-meds?pipeline=ready&encounterId=1080&source=rtdc');
   });
 
   it('degrades honestly when the discharge source is stale', () => {

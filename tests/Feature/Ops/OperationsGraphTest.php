@@ -159,6 +159,9 @@ class OperationsGraphTest extends TestCase
         $edBoarding = $recommendations->firstWhere('type', 'ed_boarding');
         $this->assertContains("ed_visit:{$boarderId}", array_column($edBoarding['evidence']['graph_nodes'], 'canonicalKey'));
         $this->assertContains('prod.ed_visits', $edBoarding['evidence']['source_tables']);
+        // One boarder is critical only because they have waited four hours.
+        $this->assertSame(240, $edBoarding['evidence']['facts']['max_wait_minutes']);
+        $this->assertSame('critical', $edBoarding['riskLevel']);
         $this->assertSame('pending', $edBoarding['actions'][0]['approvals'][0]['status']);
         $this->assertSame('Capacity huddle', $edBoarding['actions'][0]['ownerName']);
         $this->assertNotNull($edBoarding['actions'][0]['expiresAtIso']);
@@ -253,6 +256,7 @@ class OperationsGraphTest extends TestCase
         $this->assertSame('request_evs_bed_readiness', $blockedBeds['actions'][0]['type']);
         $this->assertSame('pending', $blockedBeds['actions'][0]['approvals'][0]['status']);
         $this->assertContains('prod.or_logs', $orPacu['evidence']['source_tables']);
+        $this->assertSame(120, $orPacu['evidence']['facts']['max_hold_minutes']);
         $this->assertContains('or_case', array_column($orPacu['evidence']['graph_nodes'], 'nodeType'));
         $this->assertSame('protect_or_pacu_flow', $orPacu['actions'][0]['type']);
 

@@ -7,6 +7,7 @@
 // complete domain/page tree is projected into desktop and mobile navigation,
 // the command palette, and route-ownership tests from this file.
 import type { LucideIcon } from 'lucide-react';
+import type { PageProps } from '@/types';
 import {
   Activity,
   AlertCircle,
@@ -66,6 +67,9 @@ export interface NavigationCapabilities {
   readonly view_enterprise_setup?: boolean;
   readonly manage_staffing_alignment?: boolean;
   readonly view_administration?: boolean;
+  readonly view_identity?: boolean;
+  readonly view_cockpit_policy?: boolean;
+  readonly view_controlled_substances?: boolean;
   readonly view_user_audit?: boolean;
   readonly view_access_reviews?: boolean;
   readonly manage_access_reviews?: boolean;
@@ -83,23 +87,40 @@ export interface NavigationFeatures {
   readonly care_pathways_demo?: boolean;
   readonly care_pathways_catalog?: boolean;
   readonly virtual_rounds?: boolean;
+  readonly arena?: boolean;
   readonly home_hospital?: boolean;
   readonly patient_communications?: boolean;
 }
 
 export interface NavigationAccess {
-  readonly isAdmin: boolean;
+  readonly effectiveRoles?: readonly string[];
+  /** The one duty a multi-role account chose to work as. Relevance only. */
+  readonly duty?: string | null;
   readonly can?: NavigationCapabilities;
   readonly features?: NavigationFeatures;
 }
 
+/** The one place that turns shared page props into navigation access. */
+export function navigationAccess(props: Partial<PageProps>): NavigationAccess {
+  return {
+    can: props.auth?.can,
+    features: props.features,
+    effectiveRoles: props.auth?.effective_roles,
+  };
+}
+
 export interface NavLeaf {
+  /**
+   * Relevance only. Grants and feature gates always apply first. Names account
+   * roles and workforce role codes; an alias in config/authorization.php would
+   * grant the account role's capabilities, so spellings are listed here instead.
+   */
+  readonly priorityFor?: readonly string[];
   readonly label: string;
   readonly href: string;
   readonly icon: LucideIcon;
-  readonly adminOnly?: boolean;
+  /** The capability its route checks. NavigationRouteParityTest compares them. */
   readonly requiredCapability?: keyof NavigationCapabilities;
-  readonly adminOrCapability?: keyof NavigationCapabilities;
   /** Hidden unless this server-shared feature flag is on. */
   readonly requiredFeature?: keyof NavigationFeatures;
 }
@@ -123,7 +144,6 @@ export interface NavDomain {
    *  altitude (P5: workspace trend pages glow Study, not their old domain). */
   readonly excludePrefixes?: readonly string[];
   readonly groups: readonly NavGroup[];
-  readonly adminOnly?: boolean;
   readonly requiredCapability?: keyof NavigationCapabilities;
   /** Entire domain hidden unless this server-shared feature flag is on
    *  (mirrors NavLeaf.requiredFeature — never a dead link that 404s). */
@@ -155,7 +175,7 @@ const RTDC: NavDomain = {
     {
       title: 'Operations',
       items: [
-        { label: 'Bed Tracking', href: '/rtdc/bed-tracking', icon: Activity },
+        { label: 'Bed Tracking', priorityFor: ['house_supervisor', 'bed_manager', 'capacity_lead', 'ops_leader', 'charge_nurse'], href: '/rtdc/bed-tracking', icon: Activity },
         { label: 'Patient Flow 4D', href: '/rtdc/patient-flow-navigator', icon: Workflow },
         {
           label: 'Virtual Rounds',
@@ -178,7 +198,7 @@ const RTDC: NavDomain = {
       items: [
         { label: 'Demand Forecast', href: '/rtdc/predictions/demand', icon: PieChart },
         { label: 'Resource Planning', href: '/rtdc/predictions/resources', icon: Boxes },
-        { label: 'Discharge Priorities', href: '/rtdc/predictions/discharge', icon: ArrowRightCircle },
+        { label: 'Discharge Priorities', priorityFor: ['case_manager', 'discharge_coordinator'], href: '/rtdc/predictions/discharge', icon: ArrowRightCircle },
         { label: 'Risk Assessment', href: '/rtdc/predictions/risk', icon: AlertCircle },
       ],
     },
@@ -192,13 +212,12 @@ const CARE_PATHWAYS: NavDomain = {
   dashboardHref: '/care-pathways/demo',
   dashboardLabel: 'Pathway Journey Demo',
   matchPrefixes: ['/care-pathways'],
-  requiredFeature: 'care_pathways_demo',
   groups: [
     {
       title: 'Catalog',
       items: [
         {
-          label: 'Catalog Explorer',
+          label: 'Catalog Explorer', priorityFor: ['care_pathway_author', 'care_pathway_evidence_reviewer', 'care_pathway_clinical_approver', 'care_pathway_release_manager'],
           href: '/care-pathways/catalog',
           icon: BookOpen,
           requiredFeature: 'care_pathways_catalog',
@@ -234,7 +253,7 @@ const EMERGENCY: NavDomain = {
     {
       title: 'Operations',
       items: [
-        { label: 'Triage', href: '/ed/operations/triage', icon: ListChecks },
+        { label: 'Triage', priorityFor: ['ed_nurse', 'emergency_nurse'], href: '/ed/operations/triage', icon: ListChecks },
         { label: 'Treatment', href: '/ed/operations/treatment', icon: HeartPulse },
         { label: 'Resource Management', href: '/ed/operations/resources', icon: Boxes },
         { label: 'Patient Flow', href: '/ed/analytics/flow', icon: Workflow },
@@ -262,7 +281,7 @@ const PERIOPERATIVE: NavDomain = {
     {
       title: 'Operations',
       items: [
-        { label: 'Room Status', href: '/operations/room-status', icon: DoorOpen },
+        { label: 'Room Status', priorityFor: ['periop_manager', 'or_nurse', 'perioperative_nurse'], href: '/operations/room-status', icon: DoorOpen },
         { label: 'Block Schedule', href: '/operations/block-schedule', icon: CalendarClock },
         { label: 'Case Management', href: '/operations/cases', icon: ClipboardList },
       ],
@@ -292,7 +311,7 @@ const RADIOLOGY: NavDomain = {
     {
       title: 'Operations',
       items: [
-        { label: 'Imaging Flow Board', href: '/radiology', icon: Activity },
+        { label: 'Imaging Flow Board', priorityFor: ['radiologist', 'radiologic_technologist', 'ct_technologist', 'mri_technologist', 'sonographer'], href: '/radiology', icon: Activity },
         { label: 'Order Worklist', href: '/radiology/worklist', icon: ClipboardList },
         { label: 'Modality Utilization', href: '/radiology/modality', icon: ScanLine },
         { label: 'Reads & Results', href: '/radiology/reads', icon: FileText },
@@ -312,7 +331,7 @@ const LAB: NavDomain = {
     {
       title: 'Operations',
       items: [
-        { label: 'Laboratory Flow Board', href: '/lab', icon: Activity },
+        { label: 'Laboratory Flow Board', priorityFor: ['medical_laboratory_scientist'], href: '/lab', icon: Activity },
         { label: 'Specimen Tracker', href: '/lab/specimens', icon: FlaskConical },
         { label: 'Decision-Pending Results', href: '/lab/pending-decisions', icon: GitBranch },
         { label: 'Blood Bank Readiness', href: '/lab/blood-bank', icon: Droplets },
@@ -333,15 +352,16 @@ const PHARMACY: NavDomain = {
     {
       title: 'Operations',
       items: [
-        { label: 'Medication Flow Board', href: '/pharmacy', icon: Activity },
+        { label: 'Medication Flow Board', priorityFor: ['pharmacist', 'pharmacy_technician'], href: '/pharmacy', icon: Activity },
         { label: 'Discharge Med Readiness', href: '/pharmacy/discharge-meds', icon: ArrowRightCircle },
         { label: 'IV Room & Batches', href: '/pharmacy/iv-room', icon: Syringe },
         { label: 'Dispense & Delivery', href: '/pharmacy/dispense', icon: Truck },
-        // Controlled-substance operational view: server-gated by the dedicated
-        // viewControlledSubstanceOperations capability. The route 403s for an
-        // unauthorized user regardless of the nav link; the leaf is always
-        // listed so the ownership projection stays complete and deterministic.
-        { label: 'Controlled Substances', href: '/pharmacy/controlled', icon: Shield },
+        {
+          label: 'Controlled Substances',
+          href: '/pharmacy/controlled',
+          icon: Shield,
+          requiredCapability: 'view_controlled_substances',
+        },
       ],
     },
   ],
@@ -362,7 +382,7 @@ const TRANSPORT: NavDomain = {
       title: 'Operations',
       items: [
         { label: 'Requests', href: '/transport/requests', icon: ClipboardList },
-        { label: 'Dispatch', href: '/transport/dispatch', icon: Route },
+        { label: 'Dispatch', priorityFor: ['transport_dispatcher'], href: '/transport/dispatch', icon: Route },
         { label: 'Inpatient', href: '/transport/inpatient', icon: BedDouble },
         { label: 'Transfers', href: '/transport/transfers', icon: Building2 },
         { label: 'Discharge', href: '/transport/discharge', icon: Send },
@@ -391,7 +411,7 @@ const STAFFING: NavDomain = {
       title: 'Administration',
       items: [
         {
-          label: 'Staffing Alignment',
+          label: 'Staffing Alignment', priorityFor: ['staffing_coordinator'],
           href: '/staffing/administration',
           icon: UserCog,
           requiredCapability: 'manage_staffing_alignment',
@@ -447,7 +467,7 @@ const ANALYTICS: NavDomain = {
       items: [
         { label: 'Intelligence Hub', href: '/analytics', icon: BarChart3 },
         { label: 'Live Signals', href: '/analytics/live', icon: Activity },
-        { label: 'Executive Brief', href: '/ops/executive-brief', icon: FileText },
+        { label: 'Executive Brief', priorityFor: ['executive'], href: '/ops/executive-brief', icon: FileText },
         { label: 'Agent Inbox', href: '/ops/agent-inbox', icon: Bot },
         { label: 'Data Quality', href: '/analytics/data-quality', icon: Shield },
       ],
@@ -458,7 +478,7 @@ const ANALYTICS: NavDomain = {
         { label: 'Retrospective Review', href: '/analytics/retrospective', icon: TrendingUp },
         { label: 'Process Intelligence', href: '/analytics/process-intelligence', icon: Workflow },
         // Part X (X1) — object-centric process maps discovered from the OCEL log.
-        { label: 'Patient-Flow Arena', href: '/analytics/arena', icon: GitBranch },
+        { label: 'Patient-Flow Arena', href: '/analytics/arena', icon: GitBranch, requiredFeature: 'arena' },
         { label: 'Opportunity Portfolio', href: '/analytics/opportunities', icon: AlertCircle },
       ],
     },
@@ -529,7 +549,7 @@ const IMPROVEMENT: NavDomain = {
     {
       title: 'Run & Learn',
       items: [
-        { label: 'Active Cycles', href: '/improvement/active', icon: RefreshCcw },
+        { label: 'Active Cycles', priorityFor: ['pi_lead'], href: '/improvement/active', icon: RefreshCcw },
         { label: 'PDSA Cycles', href: '/improvement/pdsa', icon: Repeat },
         { label: 'Library', href: '/improvement/library', icon: BookOpen },
       ],
@@ -550,19 +570,19 @@ const ADMIN: NavDomain = {
           label: 'Administration Overview',
           href: '/admin',
           icon: LayoutDashboard,
-          adminOrCapability: 'view_administration',
+          requiredCapability: 'view_administration',
         },
         {
           label: 'User Audit',
           href: '/admin/user-audit',
           icon: ScrollText,
-          adminOrCapability: 'view_user_audit',
+          requiredCapability: 'view_user_audit',
         },
         {
           label: 'Access Reviews',
           href: '/admin/access-reviews',
           icon: ShieldCheck,
-          adminOrCapability: 'view_access_reviews',
+          requiredCapability: 'view_access_reviews',
         },
         {
           label: 'System Health',
@@ -576,9 +596,9 @@ const ADMIN: NavDomain = {
           icon: Shield,
           requiredCapability: 'view_authorization',
         },
-        { label: 'User Management', href: '/users', icon: Users, adminOnly: true },
+        { label: 'User Management', href: '/users', icon: Users, requiredCapability: 'view_identity' },
         // P8 WS-6b — the cockpit threshold editor (band-edge tuning, audited).
-        { label: 'Cockpit Thresholds', href: '/admin/cockpit/thresholds', icon: Settings, adminOnly: true },
+        { label: 'Cockpit Thresholds', href: '/admin/cockpit/thresholds', icon: Settings, requiredCapability: 'view_cockpit_policy' },
         {
           label: 'Enterprise Setup',
           href: '/admin/enterprise-setup',
@@ -589,7 +609,7 @@ const ADMIN: NavDomain = {
           label: 'Authentication Providers',
           href: '/admin/auth-providers',
           icon: KeyRound,
-          adminOrCapability: 'view_administration',
+          requiredCapability: 'view_identity',
         },
       ],
     },
@@ -674,24 +694,69 @@ export function isDomainActive(domain: NavDomain, url: string): boolean {
 
 export function isDomainVisible(domain: NavDomain, access: NavigationAccess): boolean {
   if (domain.requiredFeature && access.features?.[domain.requiredFeature] !== true) return false;
-  if (domain.adminOnly) return access.isAdmin;
   if (domain.requiredCapability) return access.can?.[domain.requiredCapability] === true;
-  if (domain.key === 'admin') {
+  if (domain.key === 'admin' || domain.key === 'care-pathways') {
     return domain.groups.some((group) => group.items.some((item) => isLeafVisible(item, access)));
   }
   return true;
 }
 
 export function visibleDomains(access: NavigationAccess): readonly NavDomain[] {
-  return NAVIGATION.filter((domain) => isDomainVisible(domain, access));
+  return projectDomains(NAVIGATION, access);
+}
+
+function relevant(item: NavLeaf, access: NavigationAccess): boolean {
+  const roles = access.effectiveRoles ?? [];
+  // A duty the account no longer holds is ignored, not honored.
+  const ranked = access.duty && roles.includes(access.duty) ? [access.duty] : roles;
+  return item.priorityFor?.some((role) => ranked.includes(role)) ?? false;
+}
+
+export interface DutyOption {
+  readonly role: string;
+  readonly label: string;
+}
+
+const dutyLabel = (role: string): string => {
+  const words = role.replaceAll('_', ' ').replace(/\b(ed|or|pi|ct|mri)\b/g, (word) => word.toUpperCase());
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** Duties worth switching between: none unless the choice would change the first task. */
+export function dutyOptions(access: NavigationAccess): readonly DutyOption[] {
+  const options = (access.effectiveRoles ?? [])
+    .map((role) => ({ role, tasks: priorityTasks({ ...access, duty: role }).map((item) => item.href).join() }))
+    .filter(({ tasks }) => tasks !== '');
+  return new Set(options.map(({ tasks }) => tasks)).size > 1
+    ? options.map(({ role }) => ({ role, label: dutyLabel(role) }))
+    : [];
+}
+
+export function projectDomains(domains: readonly NavDomain[], access: NavigationAccess): NavDomain[] {
+  const projected = domains.filter((domain) => isDomainVisible(domain, access)).map((domain) => {
+    const groups = domain.groups.map((group) => ({
+      ...group, items: group.items.filter((item) => isLeafVisible(item, access)),
+    })).filter((group) => group.items.length);
+    // The catalog and demo have independent gates. Never restore a hidden
+    // landing page as a header link when only its sibling is visible.
+    if (domain.key === 'care-pathways' && !access.features?.care_pathways_demo) {
+      const first = groups[0].items[0];
+      return { ...domain, groups, dashboardHref: first.href, dashboardLabel: first.label };
+    }
+    return { ...domain, groups };
+  });
+  const rank = (domain: NavDomain) => Number(domain.groups.some((group) =>
+    group.items.some((item) => relevant(item, access))));
+  return projected.sort((a, b) => rank(b) - rank(a));
+}
+
+export function priorityTasks(access: NavigationAccess): readonly NavLeaf[] {
+  return visibleDomains(access).flatMap((domain) =>
+    domain.groups.flatMap((group) => group.items.filter((item) => relevant(item, access))));
 }
 
 export function isLeafVisible(item: NavLeaf, access: NavigationAccess): boolean {
   if (item.requiredFeature && access.features?.[item.requiredFeature] !== true) return false;
-  if (item.adminOnly && !access.isAdmin) return false;
-  if (item.adminOrCapability) {
-    return access.isAdmin || access.can?.[item.adminOrCapability] === true;
-  }
   if (item.requiredCapability) return access.can?.[item.requiredCapability] === true;
   return true;
 }
@@ -700,7 +765,7 @@ export function isLeafVisible(item: NavLeaf, access: NavigationAccess): boolean 
 export function visibleSections(access: NavigationAccess): readonly NavSection[] {
   return NAV_SECTIONS.map((section) => ({
     ...section,
-    domains: section.domains.filter((domain) => isDomainVisible(domain, access)),
+    domains: projectDomains(section.domains, access),
   })).filter((section) => {
     if (section.key === 'cockpit') return true;
     return section.domains.length > 0;
@@ -754,8 +819,10 @@ export function flattenNavigation(access: NavigationAccess): readonly FlatNavEnt
     entries.push(entry);
   }
 
+  for (const item of priorityTasks(access)) {
+    push({ label: item.label, href: item.href, group: 'Your work' });
+  }
   push({ label: TOP_LEVEL_DASHBOARD.label, href: TOP_LEVEL_DASHBOARD.href, group: 'Navigation' });
-
   for (const domain of visibleDomains(access)) {
     for (const group of domain.groups) {
       const groupLabel = group.title ? `${domain.label} ${group.title}` : domain.label;

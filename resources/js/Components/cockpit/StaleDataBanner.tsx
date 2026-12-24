@@ -36,8 +36,9 @@ export function StaleDataBanner({
         role="alert"
         aria-atomic="true"
         className={[
-          'flex items-center gap-2 rounded-md px-3 py-2 text-sm text-white',
-          'bg-healthcare-warning dark:bg-healthcare-warning-dark',
+          'flex items-center gap-2 rounded-md px-3 py-2 text-sm',
+          // White on amber is unreadable in both themes (3.2:1 and 2.1:1).
+          'bg-healthcare-warning text-healthcare-background-dark dark:bg-healthcare-warning-dark',
           className ?? '',
         ]
           .filter(Boolean)
@@ -46,7 +47,7 @@ export function StaleDataBanner({
         <Icon
           icon="heroicons:exclamation-triangle"
           aria-hidden="true"
-          className="h-4 w-4 shrink-0 text-white"
+          className="h-4 w-4 shrink-0"
         />
         <span className="min-w-0">
           Live updates interrupted — showing last good data from {updatedLabel}.
@@ -56,7 +57,7 @@ export function StaleDataBanner({
               <button
                 type="button"
                 onClick={onRetry}
-                className="font-medium text-white underline underline-offset-2 hover:no-underline"
+                className="font-medium underline underline-offset-2 hover:no-underline"
               >
                 Retry now
               </button>

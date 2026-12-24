@@ -69,7 +69,7 @@ class CaseTiming extends Model
     public function complete()
     {
         if ($this->actual_start) {
-            $duration = now()->diffInMinutes($this->actual_start);
+            $duration = $this->actual_start->diffInMinutes(now());
             $variance = $duration - $this->planned_duration;
 
             $this->update([
@@ -134,7 +134,7 @@ class CaseTiming extends Model
             return 100;
         }
 
-        $elapsed = now()->diffInMinutes($this->actual_start);
+        $elapsed = $this->actual_start->diffInMinutes(now());
 
         return min(round(($elapsed / $this->planned_duration) * 100), 100);
     }
@@ -145,7 +145,7 @@ class CaseTiming extends Model
             return 0;
         }
 
-        $elapsed = now()->diffInMinutes($this->actual_start);
+        $elapsed = $this->actual_start->diffInMinutes(now());
 
         return max($this->planned_duration - $elapsed, 0);
     }

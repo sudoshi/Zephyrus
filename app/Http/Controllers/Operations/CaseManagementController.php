@@ -18,6 +18,8 @@ class CaseManagementController extends Controller
             'specialties' => $data['specialties'],
             'locations' => $data['locations'],
             'stats' => $data['stats'],
+            'operatingDay' => $data['operatingDay'],
+            'source' => $data['source'],
         ]);
     }
 }

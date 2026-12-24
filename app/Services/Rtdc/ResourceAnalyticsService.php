@@ -25,11 +25,10 @@ use Illuminate\Support\Facades\DB;
  *
  * The "staffing ratio" is patients-per-RN: census / actual RN count, compared to
  * the unit's `ratio_target` (lower is better; a higher actual ratio than target
- * means the unit is stretched). Computation is deterministic and safe on empty
- * tables: every accessor returns zeros / empty collections rather than throwing.
+ * means the unit is stretched). A value nothing records is null, never 0 or 100.
  *
  * Returned shape:
- *   kpis: array<string,int|float>      // headline resourcing metrics
+ *   kpis: array<string,int|null>       // headline resourcing metrics
  *   staffingByUnit: list<object>       // bar-chart series + table rows
  *   gaps: list<object>                 // ranked resource-gap table rows
  *   openRequests: list<object>         // outstanding staffing requests
@@ -50,7 +49,7 @@ class ResourceAnalyticsService
      * Full Resource Analytics payload.
      *
      * @return array{
-     *     kpis: array<string,int|float>,
+     *     kpis: array<string,int|null>,
      *     staffingByUnit: list<array<string,mixed>>,
      *     gaps: list<array<string,mixed>>,
      *     openRequests: list<array<string,mixed>>,
@@ -67,7 +66,7 @@ class ResourceAnalyticsService
         $units = $this->mergeUnitResources($staffingByUnit, $bedsByUnit, $blockedByUnit, count($openRequests));
 
         return [
-            'kpis' => $this->kpis($units, $openRequests),
+            'kpis' => $this->kpis($units, $bedsByUnit, $openRequests),
             'staffingByUnit' => $units,
             'gaps' => $this->gapRows($units),
             'openRequests' => $openRequests,
@@ -114,7 +113,7 @@ class ResourceAnalyticsService
                 'minimum_safe' => 0,
                 'census' => (int) $row->census,
                 'rn_required' => 0,
-                'rn_present' => 0,
+                'rn_present' => null,
                 'ratio_target' => 0.0,
                 'status' => 'balanced',
             ];
@@ -128,7 +127,7 @@ class ResourceAnalyticsService
 
             if (strtolower((string) $row->role) === 'rn') {
                 $byUnit[$unitId]['rn_required'] += (int) $row->required_count;
-                $byUnit[$unitId]['rn_present'] += (int) $row->actual_count;
+                $byUnit[$unitId]['rn_present'] = (int) $byUnit[$unitId]['rn_present'] + (int) $row->actual_count;
                 $byUnit[$unitId]['ratio_target'] = (float) $row->ratio_target;
             }
 
@@ -234,7 +233,7 @@ class ResourceAnalyticsService
                 'shift' => ucfirst((string) ($row->shift ?? '')),
                 'shiftDate' => $row->shift_date ? Carbon::parse($row->shift_date)->format('M j') : '',
                 'neededBy' => $row->needed_by ? Carbon::parse($row->needed_by)->format('M j, H:i') : null,
-                'owner' => (string) ($row->owner_name ?? 'Staffing office'),
+                'owner' => $row->owner_name ?: null,
                 'status' => (string) $row->status,
             ];
         }
@@ -270,19 +269,21 @@ class ResourceAnalyticsService
             $minimumSafe = (int) $plan['minimum_safe'];
             $gap = $present - $required;
 
-            $coverage = $required > 0 ? (int) round($present / $required * 100) : 100;
+            $coverage = $required > 0 ? (int) round($present / $required * 100) : null;
 
             $census = (int) $plan['census'];
-            $rnPresent = (int) $plan['rn_present'];
+            $rnPresent = $plan['rn_present'];
             $ratioTarget = (float) $plan['ratio_target'];
             // Patients-per-RN: higher than target = stretched.
-            $actualRatio = $rnPresent > 0 ? round($census / $rnPresent, 1) : 0.0;
-            $ratioBreach = $ratioTarget > 0 && $actualRatio > $ratioTarget;
+            $actualRatio = $rnPresent > 0 ? round($census / $rnPresent, 1) : null;
+            // Patients with no nurse present have no ratio, but breach any target.
+            $ratioBreach = $ratioTarget > 0
+                && ($actualRatio !== null ? $actualRatio > $ratioTarget : $rnPresent === 0 && $census > 0);
 
-            $beds = $bedsByUnit[$unitId] ?? ['total' => 0, 'occupied' => 0, 'available' => 0, 'turnover' => 0];
-            $blocked = (int) ($blockedByUnit[$unitId] ?? 0);
-            $bedTotal = (int) $beds['total'];
-            $bedOccupancy = $bedTotal > 0 ? (int) round((int) $beds['occupied'] / $bedTotal * 100) : 0;
+            $beds = $bedsByUnit[$unitId] ?? null;
+            $bedOccupancy = $beds !== null && $beds['total'] > 0
+                ? (int) round($beds['occupied'] / $beds['total'] * 100)
+                : null;
 
             $type = (string) $plan['type'];
 
@@ -306,20 +307,20 @@ class ResourceAnalyticsService
                 'actualRatio' => $actualRatio,
                 'ratioBreach' => $ratioBreach,
                 // Beds
-                'bedsTotal' => $bedTotal,
-                'bedsOccupied' => (int) $beds['occupied'],
-                'bedsAvailable' => (int) $beds['available'],
-                'bedsTurnover' => (int) $beds['turnover'],
-                'bedsBlocked' => $blocked,
+                'bedsTotal' => $beds['total'] ?? null,
+                'bedsOccupied' => $beds['occupied'] ?? null,
+                'bedsAvailable' => $beds['available'] ?? null,
+                'bedsTurnover' => $beds['turnover'] ?? null,
+                'bedsBlocked' => $blockedByUnit[$unitId] ?? null,
                 'bedOccupancy' => $bedOccupancy,
                 // Status
                 'status' => $this->resourceStatus($coverage, (string) $plan['status'], $ratioBreach),
             ];
         }
 
-        // Worst coverage first; ratio breaches bubble up within a coverage tier.
+        // Worst coverage first, unknown last; ratio breaches bubble up within a tier.
         usort($units, function (array $a, array $b): int {
-            $byCoverage = $a['coverage'] <=> $b['coverage'];
+            $byCoverage = ($a['coverage'] ?? PHP_INT_MAX) <=> ($b['coverage'] ?? PHP_INT_MAX);
             if ($byCoverage !== 0) {
                 return $byCoverage;
             }
@@ -336,47 +337,33 @@ class ResourceAnalyticsService
 
     /**
      * @param  list<array<string,mixed>>  $units
+     * @param  array<int,array{total:int,occupied:int,available:int,turnover:int}>  $bedsByUnit
      * @param  list<array<string,mixed>>  $openRequests
-     * @return array<string,int|float>
+     * @return array<string,int|null>
      */
-    private function kpis(array $units, array $openRequests): array
+    private function kpis(array $units, array $bedsByUnit, array $openRequests): array
     {
-        $required = 0;
-        $present = 0;
-        $unitsShort = 0;
-        $ratioBreaches = 0;
-        $bedsAvailable = 0;
-        $bedsTotal = 0;
-        $bedsOccupied = 0;
+        $tracked = $units !== [];
+        $required = array_sum(array_column($units, 'required'));
+        $present = array_sum(array_column($units, 'present'));
+        $withRatio = array_filter($units, static fn (array $u): bool => $u['ratioTarget'] > 0 && $u['rnPresent'] !== null);
 
-        foreach ($units as $u) {
-            $required += (int) $u['required'];
-            $present += (int) $u['present'];
-            if ((int) $u['gap'] < 0) {
-                $unitsShort++;
-            }
-            if ($u['ratioBreach']) {
-                $ratioBreaches++;
-            }
-            $bedsAvailable += (int) $u['bedsAvailable'];
-            $bedsTotal += (int) $u['bedsTotal'];
-            $bedsOccupied += (int) $u['bedsOccupied'];
-        }
-
-        $coverage = $required > 0 ? (int) round($present / $required * 100) : 100;
-        $bedOccupancy = $bedsTotal > 0 ? (int) round($bedsOccupied / $bedsTotal * 100) : 0;
+        // Beds are recorded for every unit, so they do not depend on a staffing plan.
+        $bedsTotal = array_sum(array_column($bedsByUnit, 'total'));
+        $bedsOccupied = array_sum(array_column($bedsByUnit, 'occupied'));
 
         return [
-            'staffCoverage' => $coverage,
-            'staffRequired' => $required,
-            'staffPresent' => $present,
-            'staffGap' => $present - $required,
-            'unitsShort' => $unitsShort,
-            'ratioBreaches' => $ratioBreaches,
+            'staffCoverage' => $required > 0 ? (int) round($present / $required * 100) : null,
+            'staffRequired' => $tracked ? $required : null,
+            'staffPresent' => $tracked ? $present : null,
+            'staffGap' => $tracked ? $present - $required : null,
+            'unitsShort' => $tracked ? count(array_filter($units, static fn (array $u): bool => $u['gap'] < 0)) : null,
+            'ratioBreaches' => $withRatio === [] ? null : count(array_filter($withRatio, static fn (array $u): bool => $u['ratioBreach'])),
             'openRequests' => count($openRequests),
-            'bedsAvailable' => $bedsAvailable,
-            'bedOccupancy' => $bedOccupancy,
+            'bedsAvailable' => $bedsTotal > 0 ? array_sum(array_column($bedsByUnit, 'available')) : null,
+            'bedOccupancy' => $bedsTotal > 0 ? (int) round($bedsOccupied / $bedsTotal * 100) : null,
             'unitsTracked' => count($units),
+            'unitsTotal' => DB::table('prod.units')->where('is_deleted', false)->count(),
         ];
     }
 
@@ -432,16 +419,16 @@ class ResourceAnalyticsService
     // Helpers
     // -----------------------------------------------------------------------
 
-    private function resourceStatus(int $coverage, string $planStatus, bool $ratioBreach): string
+    private function resourceStatus(?int $coverage, string $planStatus, bool $ratioBreach): string
     {
-        if ($planStatus === 'critical_gap' || $coverage < 85) {
+        if ($planStatus === 'critical_gap' || ($coverage !== null && $coverage < 85)) {
             return 'critical';
         }
-        if ($planStatus === 'gap' || $coverage < 95 || $ratioBreach) {
+        if ($planStatus === 'gap' || ($coverage !== null && $coverage < 95) || $ratioBreach) {
             return 'warning';
         }
 
-        return 'success';
+        return $coverage === null ? 'neutral' : 'success';
     }
 
     private function gapDriver(bool $hasStaffingGap, bool $ratioBreach, bool $noBeds): string

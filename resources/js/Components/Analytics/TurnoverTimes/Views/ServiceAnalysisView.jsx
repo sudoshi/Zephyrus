@@ -8,7 +8,7 @@ import { formatDurationMinutes } from '@/lib/duration';
 
 const ServiceAnalysisView = ({ filters, data = null }) => {
   // Extract filter values
-  const { selectedHospital, selectedLocation, selectedSpecialty, dateRange } = filters;
+  const { selectedHospital, selectedLocation, selectedSpecialty } = filters;
   const [isDarkMode] = useDarkMode();
   const mockTurnoverTimes = data;
   
@@ -28,19 +28,6 @@ const ServiceAnalysisView = ({ filters, data = null }) => {
       label: service,
       value: data.totalTurnovers
     }));
-  }, []);
-  
-  // Format service efficiency data
-  const serviceEfficiencyData = useMemo(() => {
-    return Object.entries(mockTurnoverTimes.services).map(([service, data]) => {
-      // Efficiency score is a synthetic metric for this example
-      const efficiencyScore = 100 - (data.medianTurnoverTime / 60) * 100;
-      
-      return {
-        service,
-        'Efficiency Score': Math.min(Math.max(efficiencyScore, 0), 100).toFixed(1)
-      };
-    });
   }, []);
   
   // Chart theme based on dark mode
@@ -77,95 +64,54 @@ const ServiceAnalysisView = ({ filters, data = null }) => {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Service Distribution */}
-        <Panel title="Service Distribution - Turnovers" isSubpanel dropLightIntensity="medium">
-          <div className="h-80">
-            <ResponsivePie
-              data={serviceDistributionData}
-              margin={{ top: 40, right: 80, bottom: 80, left: 80 }}
-              innerRadius={0.5}
-              padAngle={0.7}
-              cornerRadius={3}
-              activeOuterRadiusOffset={8}
-              borderWidth={1}
-              borderColor={{ from: 'color', modifiers: [['darker', 0.2]] }}
-              arcLinkLabelsSkipAngle={10}
-              arcLinkLabelsTextColor={isDarkMode ? '#e5e7eb' : '#374151'}
-              arcLinkLabelsThickness={2}
-              arcLinkLabelsColor={{ from: 'color' }}
-              arcLabelsSkipAngle={10}
-              arcLabelsTextColor={{ from: 'color', modifiers: [['darker', 2]] }}
-              colors={{ scheme: 'category10' }}
-              theme={theme}
-              legends={[
-                {
-                  anchor: 'bottom',
-                  direction: 'row',
-                  justify: false,
-                  translateX: 0,
-                  translateY: 56,
-                  itemsSpacing: 0,
-                  itemWidth: 100,
-                  itemHeight: 18,
-                  itemTextColor: isDarkMode ? '#e5e7eb' : '#374151',
-                  itemDirection: 'left-to-right',
-                  itemOpacity: 1,
-                  symbolSize: 18,
-                  symbolShape: 'circle',
-                  effects: [
-                    {
-                      on: 'hover',
-                      style: {
-                        itemTextColor: isDarkMode ? '#ffffff' : '#000000'
-                      }
+      {/* Service Distribution */}
+      <Panel title="Service Distribution - Turnovers" isSubpanel dropLightIntensity="medium">
+        <div className="h-80">
+          <ResponsivePie
+            data={serviceDistributionData}
+            margin={{ top: 40, right: 80, bottom: 80, left: 80 }}
+            innerRadius={0.5}
+            padAngle={0.7}
+            cornerRadius={3}
+            activeOuterRadiusOffset={8}
+            borderWidth={1}
+            borderColor={{ from: 'color', modifiers: [['darker', 0.2]] }}
+            arcLinkLabelsSkipAngle={10}
+            arcLinkLabelsTextColor={isDarkMode ? '#e5e7eb' : '#374151'}
+            arcLinkLabelsThickness={2}
+            arcLinkLabelsColor={{ from: 'color' }}
+            arcLabelsSkipAngle={10}
+            arcLabelsTextColor={{ from: 'color', modifiers: [['darker', 2]] }}
+            colors={{ scheme: 'category10' }}
+            theme={theme}
+            legends={[
+              {
+                anchor: 'bottom',
+                direction: 'row',
+                justify: false,
+                translateX: 0,
+                translateY: 56,
+                itemsSpacing: 0,
+                itemWidth: 100,
+                itemHeight: 18,
+                itemTextColor: isDarkMode ? '#e5e7eb' : '#374151',
+                itemDirection: 'left-to-right',
+                itemOpacity: 1,
+                symbolSize: 18,
+                symbolShape: 'circle',
+                effects: [
+                  {
+                    on: 'hover',
+                    style: {
+                      itemTextColor: isDarkMode ? '#ffffff' : '#000000'
                     }
-                  ]
-                }
-              ]}
-            />
-          </div>
-        </Panel>
-        
-        {/* Service Comparison - Efficiency Score */}
-        <Panel title="Service Comparison - Efficiency Score" isSubpanel dropLightIntensity="medium">
-          <div className="h-80">
-            <ResponsiveBar
-              data={serviceEfficiencyData}
-              keys={['Efficiency Score']}
-              indexBy="service"
-              margin={{ top: 20, right: 20, bottom: 50, left: 60 }}
-              padding={0.3}
-              valueScale={{ type: 'linear' }}
-              indexScale={{ type: 'band', round: true }}
-              colors={{ scheme: 'category10' }}
-              borderColor={{ from: 'color', modifiers: [['darker', 1.6]] }}
-              axisTop={null}
-              axisRight={null}
-              axisBottom={{
-                tickSize: 5,
-                tickPadding: 5,
-                tickRotation: -45,
-                legend: 'Service',
-                legendPosition: 'middle',
-                legendOffset: 40
-              }}
-              axisLeft={{
-                tickSize: 5,
-                tickPadding: 5,
-                tickRotation: 0,
-                legend: 'Efficiency Score (%)',
-                legendPosition: 'middle',
-                legendOffset: -40
-              }}
-              labelSkipWidth={12}
-              labelSkipHeight={12}
-              labelTextColor={{ from: 'color', modifiers: [['darker', 1.6]] }}
-              theme={theme}
-            />
-          </div>
-        </Panel>
-      </div>
+                  }
+                ]
+              }
+            ]}
+          />
+        </div>
+      </Panel>
       
       {/* Service Comparison - Turnover Times */}
       <Panel title="Service Comparison - Turnover Times" isSubpanel dropLightIntensity="medium">
@@ -291,16 +237,7 @@ ServiceAnalysisView.propTypes = {
     selectedHospital: PropTypes.string,
     selectedLocation: PropTypes.string,
     selectedSpecialty: PropTypes.string,
-    selectedSurgeon: PropTypes.string,
-    dateRange: PropTypes.shape({
-      startDate: PropTypes.instanceOf(Date),
-      endDate: PropTypes.instanceOf(Date)
-    }),
-    showComparison: PropTypes.bool,
-    comparisonDateRange: PropTypes.shape({
-      startDate: PropTypes.instanceOf(Date),
-      endDate: PropTypes.instanceOf(Date)
-    })
+    selectedSurgeon: PropTypes.string
   }).isRequired
 };
 

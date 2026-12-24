@@ -1,5 +1,6 @@
 import { AlertTriangle, Clock3, Database, HelpCircle } from 'lucide-react';
 import type { SourceFreshnessContract } from './schemas';
+import { useFailedRefresh } from './useFailedRefresh';
 
 const STATUS = {
   fresh: { label: 'Fresh', icon: Clock3, className: 'border-healthcare-success/40 text-healthcare-success dark:text-healthcare-success-dark' },
@@ -9,7 +10,8 @@ const STATUS = {
 } as const;
 
 export function SourceFreshnessBadge({ value }: { value: SourceFreshnessContract }) {
-  const style = STATUS[value.status];
+  const failedSince = useFailedRefresh();
+  const style = failedSince === null ? STATUS[value.status] : { ...STATUS.stale, label: 'Refresh failed' };
   const Icon = style.icon;
   const cutoff = value.sourceCutoffAt ? new Date(value.sourceCutoffAt).toLocaleString() : 'cutoff unavailable';
 
@@ -17,7 +19,11 @@ export function SourceFreshnessBadge({ value }: { value: SourceFreshnessContract
     <span role="status" title={`${value.sourceLabel}: ${cutoff}${value.explanation ? ` — ${value.explanation}` : ''}`} className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs ${style.className}`}>
       <Icon className="size-3.5" aria-hidden="true" />
       <span>{style.label}</span>
-      <span className="tabular-nums">· {value.lagMinutes === null ? 'lag unavailable' : `${value.lagMinutes} min lag`}</span>
+      <span className="tabular-nums">
+        · {failedSince !== null
+          ? `figures from ${new Date(failedSince).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+          : value.lagMinutes === null ? 'lag unavailable' : `${value.lagMinutes} min lag`}
+      </span>
     </span>
   );
 }

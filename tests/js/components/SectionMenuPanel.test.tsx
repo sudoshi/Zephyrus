@@ -12,7 +12,7 @@ describe('SectionMenuPanel', () => {
     render(
       <SectionMenuPanel
         section={workspaces}
-        access={{ isAdmin: false }}
+        access={{}}
         url="/rtdc/patient-flow-navigator"
         onNavigate={vi.fn()}
       />,
@@ -47,7 +47,7 @@ describe('SectionMenuPanel', () => {
     render(
       <SectionMenuPanel
         section={workspaces}
-        access={{ isAdmin: false }}
+        access={{}}
         url="/rtdc/bed-tracking"
         onNavigate={vi.fn()}
       />,
@@ -70,7 +70,7 @@ describe('SectionMenuPanel', () => {
     const { rerender } = render(
       <SectionMenuPanel
         section={workspaces}
-        access={{ isAdmin: false }}
+        access={{}}
         url="/staffing"
         onNavigate={vi.fn()}
       />,
@@ -80,7 +80,7 @@ describe('SectionMenuPanel', () => {
     rerender(
       <SectionMenuPanel
         section={workspaces}
-        access={{ isAdmin: false, can: { manage_staffing_alignment: true } }}
+        access={{ can: { manage_staffing_alignment: true } }}
         url="/staffing"
         onNavigate={vi.fn()}
       />,
@@ -95,7 +95,7 @@ describe('SectionMenuPanel', () => {
     render(
       <SectionMenuPanel
         section={study}
-        access={{ isAdmin: false }}
+        access={{}}
         url="/analytics/arena"
         onNavigate={vi.fn()}
       />,

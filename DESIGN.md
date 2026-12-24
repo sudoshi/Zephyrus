@@ -274,6 +274,24 @@ drop shadow contest.
 ## 6. Do's and Don'ts
 
 ### Do:
+- **Use Liquid Glass for controls.** The desktop command center and shared
+  navigation use the material in `resources/css/command-glass.css` on the
+  navigation bar, floating menus, search, scope picker and facility controls.
+  Keep measurement panels, charts, status text and wall surfaces opaque.
+  Preserve solid fallbacks for reduced transparency and increased contrast.
+  See the [desktop rollout](docs/plans/persona-glass-2026-12-23.md).
+  These stay solid on purpose:
+
+  | Surface | Why |
+  |---|---|
+  | Page headers, filters and tabs inside a page, Study included | They sit in the page, with nothing passing behind them |
+  | Detail sheets and dialogs that show records | They carry clinical and operational text |
+  | Shared wall | Read from a distance, with no controls to float |
+  | Sign-in and password pages | They keep their own approved look (`auth.css`) |
+  | Patient Flow 4D Navigator | Dark-only instrument with its own overlay palette |
+  | Reduced transparency, increased contrast, forced colors | The reader asked for it |
+- **Do** put dark text (`text-healthcare-background-dark`) on solid amber. White on
+  amber is 3.2:1 in the light theme and 2.1:1 in the dark one; text needs 4.5:1.
 - **Do** keep the blue/slate operational palette as the working surface and use
   **one** interactive blue for clickable primary actions (`#2563EB` / `#3B82F6`).
 - **Do** ration status color — teal/amber/coral/sky — and always pair it with an
@@ -300,8 +318,6 @@ drop shadow contest.
   there it must be backed by an arrow, label, and matching data-color.
 - **Don't** use gradient text (`background-clip: text`) — emphasis comes from weight
   and size, in a single solid color.
-- **Don't** use glassmorphism on dashboards. Blur/glass tokens exist **only** for
-  the auth atmosphere and true overlays; working surfaces stay solid.
 - **Don't** promote crimson to an operational primary or let new screens drift
   between the two color systems (the Two-System Rule).
 - **Don't** put uppercase tracked labels above sections as decorative eyebrows —

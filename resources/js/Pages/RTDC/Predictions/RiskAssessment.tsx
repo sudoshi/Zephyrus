@@ -174,9 +174,9 @@ export default function RiskAssessment({
             <ShieldAlert className="h-5 w-5 mt-0.5 text-healthcare-primary dark:text-healthcare-primary-dark" />
             <div className="flex-1">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h1 className="text-lg font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
+                <h2 className="text-lg font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
                   Discharge &amp; Readmission Risk
-                </h1>
+                </h2>
                 {hasCensus && (
                   <span className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark tabular-nums">
                     {total} active patients scored

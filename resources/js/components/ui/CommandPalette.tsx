@@ -1,17 +1,15 @@
 import React, { useEffect } from 'react';
+import { Dialog, DialogPanel } from '@headlessui/react';
 import { Command } from 'cmdk';
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { useUIStore } from '@/stores/uiStore';
 import { flattenNavigation } from '@/config/navigationConfig';
-import type { NavigationAccess } from '@/config/navigationConfig';
-import type { PageProps } from '@/types';
+import { useNavigationAccess } from '@/hooks/useNavigationAccess';
 
 export function CommandPalette() {
   const open = useUIStore((s) => s.commandPaletteOpen);
   const setOpen = useUIStore((s) => s.setCommandPaletteOpen);
-  const page = usePage<PageProps>();
-  const isAdmin = Boolean(page.props.auth?.is_admin);
-  const access: NavigationAccess = { isAdmin, can: page.props.auth?.can, features: page.props.features };
+  const access = useNavigationAccess();
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -40,24 +38,24 @@ export function CommandPalette() {
   }, {});
 
   return (
-    <div className="fixed inset-0 z-50">
+    <Dialog open={open} onClose={setOpen} aria-label="Search Zephyrus" className="fixed inset-0 z-[90]">
       <div className="modal-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />
-      <div className="fixed top-[20%] left-1/2 w-full max-w-lg -translate-x-1/2">
-        <Command className="rounded-xl border border-gray-700 bg-gray-900 shadow-2xl" label="Command Palette">
+      <DialogPanel className="z-glass z-sheet z-search fixed left-1/2 top-[12dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 overflow-hidden">
+        <Command className="text-healthcare-text-primary dark:text-healthcare-text-primary-dark" label="Command Palette">
           <Command.Input
-            className="w-full border-b border-gray-700 bg-transparent px-4 py-3 text-sm text-gray-100 placeholder-gray-500 outline-none"
+            className="w-full border-b border-healthcare-border dark:border-healthcare-border-dark bg-transparent px-4 py-3 text-sm text-inherit placeholder:text-healthcare-text-secondary dark:placeholder:text-healthcare-text-secondary-dark outline-none"
             placeholder="Search pages and actions..."
-            autoFocus
+            data-autofocus=""
           />
-          <Command.List className="max-h-80 overflow-y-auto p-2">
-            <Command.Empty className="px-4 py-6 text-center text-sm text-gray-500">
+          <Command.List className="max-h-[min(20rem,52dvh)] overflow-y-auto p-2">
+            <Command.Empty className="px-4 py-6 text-center text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
               No results found.
             </Command.Empty>
             {Object.entries(groups).map(([group, items]) => (
               <Command.Group
                 key={group}
                 heading={group}
-                className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-gray-500"
+                className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-healthcare-text-secondary dark:[&_[cmdk-group-heading]]:text-healthcare-text-secondary-dark"
               >
                 {items.map((item) => (
                   <Command.Item
@@ -67,7 +65,7 @@ export function CommandPalette() {
                       setOpen(false);
                       router.visit(item.href);
                     }}
-                    className="flex cursor-pointer items-center rounded-lg px-3 py-2 text-sm text-gray-300 aria-selected:bg-gray-800 aria-selected:text-white"
+                    className="flex cursor-pointer items-center rounded-lg px-3 py-2 text-sm aria-selected:bg-healthcare-hover dark:aria-selected:bg-healthcare-hover-dark"
                   >
                     {item.label}
                   </Command.Item>
@@ -75,19 +73,19 @@ export function CommandPalette() {
               </Command.Group>
             ))}
           </Command.List>
-          <div className="border-t border-gray-700 px-4 py-2 text-xs text-gray-500">
+          <div className="border-t border-healthcare-border dark:border-healthcare-border-dark px-4 py-2 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
             <span className="mr-3">
-              <kbd className="rounded bg-gray-800 px-1.5 py-0.5 text-xs font-medium text-gray-400">↑↓</kbd> Navigate
+              <kbd className="rounded bg-healthcare-hover dark:bg-healthcare-hover-dark px-1.5 py-0.5 text-xs font-medium text-inherit">↑↓</kbd> Navigate
             </span>
             <span className="mr-3">
-              <kbd className="rounded bg-gray-800 px-1.5 py-0.5 text-xs font-medium text-gray-400">↵</kbd> Select
+              <kbd className="rounded bg-healthcare-hover dark:bg-healthcare-hover-dark px-1.5 py-0.5 text-xs font-medium text-inherit">↵</kbd> Select
             </span>
             <span>
-              <kbd className="rounded bg-gray-800 px-1.5 py-0.5 text-xs font-medium text-gray-400">Esc</kbd> Close
+              <kbd className="rounded bg-healthcare-hover dark:bg-healthcare-hover-dark px-1.5 py-0.5 text-xs font-medium text-inherit">Esc</kbd> Close
             </span>
           </div>
         </Command>
-      </div>
-    </div>
+      </DialogPanel>
+    </Dialog>
   );
 }

@@ -25,7 +25,7 @@ const RoomDetailsModal = ({ room, onClose }) => {
             <span className="ml-2 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
               Status: {room.status === 'in_progress' ? 'In Progress' :
                       room.status === 'turnover' ? 'Turnover' :
-                      room.status === 'delayed' ? 'Delayed' : 'Available'}
+                      room.status === 'delayed' ? 'Delayed' : room.status === 'available' ? 'Available' : 'Unknown'}
             </span>
           </div>
         </div>
@@ -151,6 +151,7 @@ const RoomDetailsModal = ({ room, onClose }) => {
 
   return (
     <Modal
+      title="Simulation · Room details"
       open={!!room}
       onClose={onClose}
       showClose={true}

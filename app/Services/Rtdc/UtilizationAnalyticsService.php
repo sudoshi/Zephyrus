@@ -88,7 +88,7 @@ class UtilizationAnalyticsService
     }
 
     /**
-     * Real house-wide daily occupancy trend, computed from the daily-latest
+     * House-wide daily occupancy for the newest 30 recorded days, computed from the daily-latest
      * snapshot of each currently-reporting unit. Restricting to reporting units
      * (the same set the "now" view shows) excludes pre-dedup seed scaffolding
      * that briefly inflated the bed counts on the bootstrap day.
@@ -118,17 +118,17 @@ class UtilizationAnalyticsService
                 SUM(staffed) AS staffed
              FROM daily
              GROUP BY d
-             ORDER BY d
+             HAVING SUM(staffed) > 0
+             ORDER BY d DESC
              LIMIT 30'
         );
 
+        // The query takes the newest days; the chart reads oldest to newest.
         $out = [];
-        foreach ($rows as $row) {
-            $staffed = (int) $row->staffed;
-            $occ = (int) $row->occ;
+        foreach (array_reverse($rows) as $row) {
             $out[] = [
                 'label' => $this->formatTrendLabel((string) $row->d),
-                'occupancy' => $staffed > 0 ? (int) round($occ / $staffed * 100) : 0,
+                'occupancy' => (int) round((int) $row->occ / (int) $row->staffed * 100),
             ];
         }
 
@@ -141,7 +141,7 @@ class UtilizationAnalyticsService
 
     /**
      * @param  list<object>  $census
-     * @return array<string,int>
+     * @return array<string,int|null>
      */
     private function houseSummary(array $census): array
     {
@@ -161,7 +161,7 @@ class UtilizationAnalyticsService
             $unitCount++;
         }
 
-        $occupancy = $staffed > 0 ? (int) round($occupied / $staffed * 100) : 0;
+        $occupancy = $staffed > 0 ? (int) round($occupied / $staffed * 100) : null;
         // Acuity-adjusted occupancy: occupied against the acuity-reduced
         // effective capacity (a high-acuity census consumes more capacity than
         // the raw bed count implies), capped at 100.
@@ -186,16 +186,21 @@ class UtilizationAnalyticsService
      * occupancy tiles carry the real trend series so they render a sparkline;
      * `%` tiles render as radial gauges in the KpiTile.
      *
-     * @param  array<string,int>  $summary
+     * @param  array<string,int|null>  $summary
      * @param  list<array{label:string,occupancy:int}>  $trend
      * @return list<array<string,mixed>>
      */
     private function kpis(array $summary, array $trend): array
     {
-        $occupancy = (int) $summary['occupancy'];
+        // Without a census every tile would read as a healthy 0.
+        if ($summary['unitCount'] === 0) {
+            return [];
+        }
+
+        $occupancy = $summary['occupancy'];
         $available = (int) $summary['available'];
         $blocked = (int) $summary['blocked'];
-        $acuityOccupancy = (int) $summary['acuityOccupancy'];
+        $acuityOccupancy = $summary['acuityOccupancy'];
         $occupied = (int) $summary['occupied'];
         $staffed = (int) $summary['staffed'];
 
@@ -289,7 +294,7 @@ class UtilizationAnalyticsService
                 'available' => $available,
                 'occupancyPct' => $occupancyPct,
                 'acuityAdjustedPct' => $acuityAdjustedPct,
-                'status' => $this->occupancyStatus($occupancyPct),
+                'status' => $this->occupancyStatus($staffed > 0 ? $occupancyPct : null),
             ];
         }
 
@@ -339,12 +344,14 @@ class UtilizationAnalyticsService
      */
     private function metric(array $input): array
     {
-        $value = (int) ($input['value'] ?? 0);
-        $unit = (string) ($input['unit'] ?? '');
+        $known = $input['value'] !== null;
+        $value = (int) $input['value'];
+        // An unknown value drops its unit, so the page draws no gauge at 0%.
+        $unit = $known ? (string) ($input['unit'] ?? '') : '';
         $isPct = $unit === '%';
-        $display = $isPct ? "{$value}%" : number_format($value);
+        $display = ! $known ? '—' : ($isPct ? "{$value}%" : number_format($value));
 
-        $target = $input['target'] ?? null;
+        $target = $known ? ($input['target'] ?? null) : null;
         $targetDisplay = $target !== null
             ? ($isPct ? "{$target}%" : number_format((int) $target))
             : null;
@@ -379,8 +386,11 @@ class UtilizationAnalyticsService
     }
 
     /** Map occupancy → four-color status vocabulary. */
-    private function occupancyStatus(int $occupancy): string
+    private function occupancyStatus(?int $occupancy): string
     {
+        if ($occupancy === null) {
+            return 'neutral';
+        }
         if ($occupancy >= 92) {
             return 'critical';
         }

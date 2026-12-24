@@ -113,11 +113,26 @@ export function BarChart({
         labelTextColor={{ from: 'color', modifiers: [['darker', 1.6]] }}
         groupMode={groupMode}
         legends={legends || defaultLegends}
-        role="application"
-        ariaLabel="Bar chart"
-        barAriaLabel={e => `${e.id}: ${e.formattedValue} in ${e.indexValue}`}
+        role="img"
+        ariaLabel={`Bar chart: ${keys.join(', ')}. The values follow in a table.`}
         {...props}
       />
+      <table className="sr-only">
+        <thead>
+          <tr>
+            <td />
+            {keys.map((key) => <th key={key} scope="col">{key}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {data.map((row) => (
+            <tr key={row[indexBy]}>
+              <th scope="row">{row[indexBy]}</th>
+              {keys.map((key) => <td key={key}>{row[key] ?? 'No data'}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

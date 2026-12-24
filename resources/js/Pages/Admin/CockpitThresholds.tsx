@@ -347,7 +347,7 @@ export default function CockpitThresholds({
                 title="Duplicate and ambiguous metric keys"
                 description="Normalized key collisions and base names registered under more than one domain or scope"
               />
-              <div className="overflow-x-auto rounded-md border border-healthcare-warning/40 bg-healthcare-surface shadow-sm dark:bg-healthcare-surface-dark">
+              <div className="relative overflow-x-auto rounded-md border border-healthcare-warning/40 bg-healthcare-surface shadow-sm dark:bg-healthcare-surface-dark">
                 <table className="min-w-full divide-y divide-healthcare-border text-sm dark:divide-healthcare-border-dark">
                   <thead>
                     <tr>
@@ -403,7 +403,7 @@ export default function CockpitThresholds({
                 {filters.statuses.map((status) => <option key={status} value={status}>{status}</option>)}
               </select>
             </div>
-            <div className="overflow-x-auto rounded-md border border-healthcare-border bg-healthcare-surface shadow-sm dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
+            <div className="relative overflow-x-auto rounded-md border border-healthcare-border bg-healthcare-surface shadow-sm dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
               <table className="min-w-full divide-y divide-healthcare-border text-sm dark:divide-healthcare-border-dark">
                 <thead>
                   <tr>
@@ -557,7 +557,7 @@ export default function CockpitThresholds({
               title="Pending governed changes"
               description="Request → independent decision → execution; the author can never approve their own change"
             />
-            <div className="overflow-x-auto rounded-md border border-healthcare-border bg-healthcare-surface shadow-sm dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
+            <div className="relative overflow-x-auto rounded-md border border-healthcare-border bg-healthcare-surface shadow-sm dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
               <table className="min-w-full divide-y divide-healthcare-border text-sm dark:divide-healthcare-border-dark">
                 <thead>
                   <tr>
@@ -616,7 +616,7 @@ export default function CockpitThresholds({
                 title={`Version history — ${selectedMetric}`}
                 description="Append-only ledger; rollback requests a NEW version referencing the selected prior one"
               />
-              <div className="overflow-x-auto rounded-md border border-healthcare-border bg-healthcare-surface shadow-sm dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
+              <div className="relative overflow-x-auto rounded-md border border-healthcare-border bg-healthcare-surface shadow-sm dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
                 <table className="min-w-full divide-y divide-healthcare-border text-sm dark:divide-healthcare-border-dark">
                   <thead>
                     <tr>

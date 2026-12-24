@@ -88,7 +88,7 @@ export function CockpitOverview({
 
   return (
     <div
-      className="flex flex-col gap-3"
+      className={wall ? 'flex flex-col gap-3' : 'z-overview flex flex-col gap-3'}
       data-testid="cockpit-overview"
       data-display={wall ? 'wall' : undefined}
       data-drill={!wall ? activeDrill ?? undefined : undefined}

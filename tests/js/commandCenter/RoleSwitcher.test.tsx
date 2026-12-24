@@ -6,7 +6,7 @@ import { useCommandCenterStore } from '@/stores/commandCenterStore';
 
 describe('RoleSwitcher', () => {
   beforeEach(() => {
-    useCommandCenterStore.setState({ role: 'command', serviceLine: null });
+    useCommandCenterStore.setState({ role: 'command' });
   });
 
   it('marks the current role as selected', () => {
@@ -22,13 +22,9 @@ describe('RoleSwitcher', () => {
     expect(screen.getByRole('tab', { name: 'Executive' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('keeps the service-line tab reserved/disabled (it is a scope, not a persona)', () => {
+  it('leaves service lines to the scope picker', () => {
     render(<RoleSwitcher />);
-    const serviceLine = screen.getByRole('tab', { name: /Service Line/ });
-    expect(serviceLine).toBeDisabled();
-    expect(serviceLine).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(serviceLine);
-    expect(useCommandCenterStore.getState().role).toBe('command'); // click is a no-op
+    expect(screen.queryByRole('tab', { name: /Service Line/ })).toBeNull();
   });
 
   it('applies a roving tabindex (only the active tab is tabbable)', () => {
@@ -37,12 +33,12 @@ describe('RoleSwitcher', () => {
     expect(screen.getByRole('tab', { name: 'Executive' })).toHaveAttribute('tabindex', '-1');
   });
 
-  it('moves selection with arrow keys, wrapping past the disabled tab', () => {
+  it('moves selection with arrow keys, wrapping at the ends', () => {
     render(<RoleSwitcher />);
     const tablist = screen.getByRole('tablist');
     fireEvent.keyDown(tablist, { key: 'ArrowRight' });
     expect(useCommandCenterStore.getState().role).toBe('executive');
-    // ArrowRight again wraps back to command, skipping the disabled service-line.
+    // ArrowRight again wraps back to command.
     fireEvent.keyDown(tablist, { key: 'ArrowRight' });
     expect(useCommandCenterStore.getState().role).toBe('command');
   });

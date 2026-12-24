@@ -8,7 +8,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Builds the live OR Room-Status board payload for resources/js/Pages/Operations/
+ * Builds the simulated OR Room-Status board payload for resources/js/Pages/Operations/
  * RoomStatus.jsx, matching the exact shape of the inline `mockRooms` array that
  * page consumed (number/status/currentCase/nextCase/timeRemaining/turnoverTime),
  * computed from the seeded `prod` schema.
@@ -45,10 +45,13 @@ class RoomStatusService
     /** Elapsed/scheduled ratio beyond which an in-progress case reads as delayed. */
     private const DELAY_RATIO = 1.15;
 
-    public function __construct(private readonly HospitalManifest $manifest) {}
+    public function __construct(
+        private readonly HospitalManifest $manifest,
+        private readonly PerioperativeBoardSource $source,
+    ) {}
 
     /**
-     * @return array{rooms:list<array<string,mixed>>,generatedAt:string}
+     * @return array{rooms:list<array<string,mixed>>,generatedAt:string,operatingDay:?string,source:array<string,mixed>}
      */
     public function build(): array
     {
@@ -59,7 +62,7 @@ class RoomStatusService
             ->max('surgery_date');
 
         if ($anchorDate === null) {
-            return ['rooms' => [], 'generatedAt' => $now->toIso8601String()];
+            return $this->payload([], $now, null);
         }
 
         $day = Carbon::parse($anchorDate)->startOfDay();
@@ -72,7 +75,7 @@ class RoomStatusService
             ->get(['room_id', 'name']);
 
         if ($rooms->isEmpty()) {
-            return ['rooms' => [], 'generatedAt' => $now->toIso8601String()];
+            return $this->payload([], $now, $day->toDateString());
         }
 
         $cases = DB::table('prod.or_cases as c')
@@ -110,7 +113,21 @@ class RoomStatusService
             $out[] = $this->room($room, $roomCases, $clock);
         }
 
-        return ['rooms' => $out, 'generatedAt' => $now->toIso8601String()];
+        return $this->payload($out, $now, $day->toDateString());
+    }
+
+    /**
+     * @param  list<array<string,mixed>>  $rooms
+     * @return array{rooms:list<array<string,mixed>>,generatedAt:string,operatingDay:?string,source:array<string,mixed>}
+     */
+    private function payload(array $rooms, Carbon $now, ?string $operatingDay): array
+    {
+        return [
+            'rooms' => $rooms,
+            'generatedAt' => $now->toIso8601String(),
+            'operatingDay' => $operatingDay,
+            'source' => $this->source->forOperatingDay($operatingDay),
+        ];
     }
 
     /**

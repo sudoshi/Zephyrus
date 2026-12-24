@@ -18,9 +18,9 @@ const RoomStatusCard = ({ room, onClick }) => {
   };
 
   return (
-    <div 
+    <button type="button" aria-haspopup="dialog"
       onClick={onClick}
-      className="border border-healthcare-border dark:border-healthcare-border-dark rounded-lg p-4 bg-healthcare-surface dark:bg-healthcare-surface-dark hover:border-healthcare-info dark:hover:border-healthcare-info-dark transition-all duration-300 cursor-pointer"
+      className="text-left border border-healthcare-border dark:border-healthcare-border-dark rounded-lg p-4 bg-healthcare-surface dark:bg-healthcare-surface-dark hover:border-healthcare-info dark:hover:border-healthcare-info-dark transition-all duration-300 cursor-pointer"
     >
       <div className="flex items-center justify-between mb-2">
         <span className="font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
@@ -38,7 +38,7 @@ const RoomStatusCard = ({ room, onClick }) => {
           }`}>
             {room.status === 'in_progress' ? 'In Progress' :
              room.status === 'turnover' ? 'Turnover' :
-             room.status === 'delayed' ? 'Delayed' : 'Available'}
+             room.status === 'delayed' ? 'Delayed' : room.status === 'available' ? 'Available' : 'Unknown'}
           </span>
         </div>
       </div>
@@ -93,7 +93,7 @@ const RoomStatusCard = ({ room, onClick }) => {
           )}
         </div>
       )}
-    </div>
+    </button>
   );
 };
 

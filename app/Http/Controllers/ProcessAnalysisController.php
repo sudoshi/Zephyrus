@@ -37,6 +37,8 @@ class ProcessAnalysisController extends Controller
 
         return Inertia::render('Improvement/Process', [
             'savedLayout' => $savedLayout,
+            // The process maps are illustrative files, not mined events.
+            'sampleEvidence' => (bool) config('demo.enabled'),
         ]);
     }
 

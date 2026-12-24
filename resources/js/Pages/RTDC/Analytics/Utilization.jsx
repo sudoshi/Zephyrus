@@ -172,7 +172,7 @@ export default function Utilization({ houseSummary, kpis, unitCensus, occupancyB
                         <Section
                             title="Occupancy trend"
                             icon="heroicons:presentation-chart-line"
-                            summary="House-wide occupancy over recent census"
+                            summary="House-wide occupancy, newest 30 recorded days"
                         >
                             <OccupancyTrend points={trend} />
                         </Section>
@@ -181,7 +181,7 @@ export default function Utilization({ houseSummary, kpis, unitCensus, occupancyB
                     <Section
                         title="Census by unit"
                         icon="heroicons:squares-2x2"
-                        summary="Occupancy and open beds per unit — acuity-adjusted"
+                        summary="Occupancy and open beds per unit"
                         drillHref="/rtdc/bed-tracking"
                         drillLabel="Bed tracking"
                     >

@@ -4,6 +4,7 @@ import { Card } from '@/Components/ui/flowbite';
 import { BarChart } from '@/Components/ui/charts';
 import { NivoThemeProvider } from '@/Components/ui';
 import { BarChart2, TrendingUp } from 'lucide-react';
+import { BandedFigure } from './BandedFigure';
 
 /**
  * Component for displaying room utilization in the OR Utilization Dashboard
@@ -23,28 +24,25 @@ const RoomUtilizationCard = ({
       
       return {
         room: room.room || room.name || 'Unknown Room', // Fallback to name or default
-        utilization: room.utilization || 0,
-        primeTimeUtilization: room.primeTimeUtilization || 0,
-        nonPrimeTimeUtilization: room.nonPrimeTimeUtilization || 0
+        utilization: room.utilization ?? null,
+        primeTimeUtilization: room.primeTimeUtilization ?? null,
+        nonPrimeTimeUtilization: room.nonPrimeTimeUtilization ?? null
       };
     })
     .filter(Boolean) // Remove null entries
-    .sort((a, b) => b.utilization - a.utilization);
+    .sort((a, b) => (b.utilization ?? -1) - (a.utilization ?? -1));
   }, [roomData]);
   
-  // Calculate average utilization with defensive coding
-  const averageUtilization = useMemo(() => {
-    if (!chartData || chartData.length === 0) return 0;
-    return chartData.reduce((sum, room) => sum + (room.utilization || 0), 0) / chartData.length;
-  }, [chartData]);
+  // Rooms without recorded minutes are unknown, so they stay out of the averages.
+  const recorded = chartData.filter(room => room.utilization !== null);
+  const average = (key) => recorded.length === 0
+    ? null
+    : recorded.reduce((sum, room) => sum + room[key], 0) / recorded.length;
+  const averageUtilization = average('utilization');
+  const averagePrimeTimeUtilization = average('primeTimeUtilization');
+  const pct = (value) => (value === null ? 'Not recorded' : `${value.toFixed(1)}%`);
   
-  // Calculate average prime time utilization with defensive coding
-  const averagePrimeTimeUtilization = useMemo(() => {
-    if (!chartData || chartData.length === 0) return 0;
-    return chartData.reduce((sum, room) => sum + (room.primeTimeUtilization || 0), 0) / chartData.length;
-  }, [chartData]);
-  
-  // Format data for Nivo bar chart with defensive coding
+  // All three figures divide the same prime-time minutes by a different day length.
   const nivoChartData = useMemo(() => {
     if (!chartData || chartData.length === 0) return [];
     
@@ -56,23 +54,20 @@ const RoomUtilizationCard = ({
       
       return {
         room: roomName,
-        'Overall': room.utilization || 0,
-        'Prime Time': room.primeTimeUtilization || 0,
-        'Non-Prime Time': room.nonPrimeTimeUtilization || 0
+        '12 h day': room.utilization,
+        '10 h core day': room.primeTimeUtilization,
+        '15 h extended day': room.nonPrimeTimeUtilization
       };
     });
   }, [chartData]);
   
-  // Determine color based on utilization
-  const getUtilizationColor = (utilization) => {
-    if (utilization >= 80) return 'text-healthcare-success dark:text-healthcare-success-dark';
-    if (utilization >= 70) return 'text-healthcare-info dark:text-healthcare-info-dark';
-    if (utilization >= 60) return 'text-healthcare-warning dark:text-healthcare-warning-dark';
-    return 'text-healthcare-critical dark:text-healthcare-critical-dark';
+  const utilizationBand = (utilization) => {
+    if (utilization === null) return null;
+    if (utilization >= 80) return { tone: 'success', label: '80% or more' };
+    if (utilization >= 70) return null;
+    if (utilization >= 60) return { tone: 'warning', label: 'Below 70%' };
+    return { tone: 'critical', label: 'Below 60%' };
   };
-  
-  const utilizationColor = getUtilizationColor(averageUtilization);
-  const primeTimeUtilizationColor = getUtilizationColor(averagePrimeTimeUtilization);
   
   // If no data, show a message
   if (!chartData || chartData.length === 0) {
@@ -108,20 +103,16 @@ const RoomUtilizationCard = ({
         <div className="flex space-x-4">
           <div className="text-right">
             <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-              Avg Utilization
+              Avg of 12 h day
             </div>
-            <div className={`text-lg font-semibold ${utilizationColor}`}>
-              {averageUtilization.toFixed(1)}%
-            </div>
+            <BandedFigure value={pct(averageUtilization)} band={utilizationBand(averageUtilization)} recorded={averageUtilization !== null} align="end" />
           </div>
           
           <div className="text-right">
             <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-              Avg Prime Time
+              Avg of 10 h core day
             </div>
-            <div className={`text-lg font-semibold ${primeTimeUtilizationColor}`}>
-              {averagePrimeTimeUtilization.toFixed(1)}%
-            </div>
+            <BandedFigure value={pct(averagePrimeTimeUtilization)} band={utilizationBand(averagePrimeTimeUtilization)} recorded={averagePrimeTimeUtilization !== null} align="end" />
           </div>
         </div>
       </div>
@@ -131,7 +122,7 @@ const RoomUtilizationCard = ({
         <NivoThemeProvider>
           <BarChart 
             data={nivoChartData}
-            keys={['Overall', 'Prime Time', 'Non-Prime Time']}
+            keys={['12 h day', '10 h core day', '15 h extended day']}
             indexBy="room"
             margin={{ top: 10, right: 130, bottom: 50, left: 60 }}
             padding={0.3}
@@ -184,20 +175,20 @@ const RoomUtilizationCard = ({
           Room Utilization Insights
         </h4>
         <ul className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark space-y-1">
-          {chartData.length > 0 && (
+          {recorded.length > 0 && (
             <li className="flex items-start">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark mt-1.5 mr-2"></span>
               <span>
-                {typeof chartData[0].room === 'string' 
-                  ? chartData[0].room.replace(/VH /g, '') 
-                  : 'Top room'} has the highest utilization at {chartData[0].utilization.toFixed(1)}%, {(chartData[0].utilization - averageUtilization).toFixed(1)}% above average.
+                {typeof recorded[0].room === 'string' 
+                  ? recorded[0].room.replace(/VH /g, '') 
+                  : 'Top room'} has the highest utilization at {recorded[0].utilization.toFixed(1)}%, {(recorded[0].utilization - averageUtilization).toFixed(1)} points above average.
               </span>
             </li>
           )}
-          {chartData.length > 1 && (
+          {recorded.length > 1 && (
             <li className="flex items-start">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark mt-1.5 mr-2"></span>
-              <span>The difference between highest and lowest utilized rooms is {(chartData[0].utilization - chartData[chartData.length - 1].utilization).toFixed(1)}%.</span>
+              <span>The difference between highest and lowest utilized rooms is {(recorded[0].utilization - recorded[recorded.length - 1].utilization).toFixed(1)} points.</span>
             </li>
           )}
           <li className="flex items-start">

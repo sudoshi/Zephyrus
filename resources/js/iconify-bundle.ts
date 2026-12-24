@@ -76,38 +76,7 @@ const collections: IconifyJSON[] = [
   },
   {
     "prefix": "healthicons",
-    "icons": {
-      "doctor-male": {
-        "body": "<g fill=\"currentColor\"><path fill-rule=\"evenodd\" d=\"M33.834 13.81c0 3.461-.86 7.975-2.183 7.29a8.001 8.001 0 0 1-15.611-1.54c-1.313-2.297-3.035-6.9 1.392-10.488c.08-.026.128-.242.2-.56c.274-1.203.881-3.877 4.71-3.366c2.953.393 11.492 1.918 11.492 8.665m-3.806 2.182s-.452 1.322-.028 2.795a6 6 0 0 1-11.996.197c.145-.55.145-1.481.144-2.516c-.001-1.867-.003-4.07.852-4.968c5.989 3.989 11.028 4.492 11.028 4.492\" clip-rule=\"evenodd\"/><path d=\"M13 36c0-1.082.573-2.03 1.433-2.558a12 12 0 0 1-.092-.375a22 22 0 0 1-.355-2.068a20 20 0 0 1-.155-2.006C9.61 30.65 6 33.538 6 36.57V42h36v-5.43c0-2.904-3.31-5.675-7.298-7.36v.028c.018.61-.016 1.31-.082 1.983c-.06.624-.149 1.246-.256 1.779H35a1 1 0 0 1 .894.553l1 2c.07.139.106.292.106.447v2a1 1 0 0 1-1 1h-2v-2h1v-.764L34.382 35h-2.764L31 36.236V37h1v2h-2a1 1 0 0 1-1-1v-2c0-.155.036-.308.106-.447l1-2A1 1 0 0 1 31 33h1.315q.033-.129.066-.286c.1-.471.189-1.068.249-1.685c.06-.618.088-1.231.073-1.735a5 5 0 0 0-.049-.624c-.022-.142-.044-.207-.048-.221q-.002-.005 0-.002l.003-.001A22 22 0 0 0 31 28.013c-.503-.115-1.023.577-1.25 1.01H18l-.086-.168c-.212-.422-.473-.943-.914-.842q-.578.131-1.155.297a7 7 0 0 0-.016.527c.004.553.057 1.23.142 1.914c.085.682.2 1.346.32 1.87q.052.227.1.404A3 3 0 1 1 13 36\"/><path d=\"M17 36c0 .574-.462 1.015-1 1.015s-1-.44-1-1.015c0-.574.462-1.015 1-1.015s1 .44 1 1.015\"/></g>"
-      },
-      "hospital": {
-        "body": "<g fill=\"currentColor\"><path d=\"M16 20h4v3h-4zm4 5h-4v3h4zm-4 5h4v3h-4zm10-10h-4v3h4zm-4 5h4v3h-4zm4 5h-4v3h4zm2-10h4v3h-4zm4 5h-4v3h4zm-4 5h4v3h-4z\"/><path fill-rule=\"evenodd\" d=\"M31 6a2 2 0 0 0-2-2H19a2 2 0 0 0-2 2h-7v2h2v34H9a1 1 0 1 0 0 2h30a1 1 0 1 0 0-2h-3V8h2V6zm-2 12a2 2 0 0 0 2-2v-5h3v31h-3v-4h1v-2H16v2h1v4h-3V11h3v5a2 2 0 0 0 2 2zm-6 24h2v-4h-2zM34 8v1h-3V8zM14 9h3V8h-3zm6 1h3V7h2v3h3v2h-3v3h-2v-3h-3z\" clip-rule=\"evenodd\"/></g>"
-      },
-      "inpatient": {
-        "body": "<path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M16.096 11.105a3.77 3.77 0 0 0-5.333-.002l-.704.704a3.95 3.95 0 0 0-3.892 1.021a4.034 4.034 0 0 0 0 5.676l.833.839V30H4v2h2.05a3.5 3.5 0 1 0 4.899 0h26.102a3.5 3.5 0 1 0 4.899 0H44v-2h-4v-3.113a3.96 3.96 0 0 0 3-3.854c0-2.19-1.761-3.967-3.934-3.967H18.11a.3.3 0 0 1-.218-.09l-.366-.37l.369-.367a3.77 3.77 0 0 0 .001-5.333zm.02 6.083l.365-.364a1.77 1.77 0 0 0 0-2.504l-1.8-1.8a1.77 1.77 0 0 0-2.504-.002l-.35.35zM38 30H9v-8.644l5.275 5.311c.212.213.498.333.797.333H38z\" clip-rule=\"evenodd\"/>"
-      },
-      "machinery": {
-        "body": "<g fill=\"currentColor\"><path d=\"M11.988 8.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0m2 0a4.48 4.48 0 0 1-.897 2.696c2.631.852 5.27 1.912 7.01 3.802a.26.26 0 0 0 .374.011a14 14 0 0 1 2.745-2.099a.25.25 0 0 0 .065-.378c-2.35-2.672-5.77-3.82-9.341-4.665q.044.31.044.633m-3.268 4.33c-.392.11-.805.17-1.232.17c-.894 0-1.727-.26-2.427-.71l-.976 11.162l-.082 2.34a4 4 0 0 0 3.524 4.112l.181.022a4 4 0 0 0 3.937-1.973l2.196-3.806a.25.25 0 0 0-.275-.368l-1.774.43a.3.3 0 0 1-.076.008l-2.666-.174l-1.73-.206a.25.25 0 0 1-.218-.285z\"/><path fill-rule=\"evenodd\" d=\"M31.102 13c-6.369 0-11.628 4.975-11.982 11.334l-.311 5.61A1 1 0 0 0 19.807 31h21.65a.5.5 0 0 0 .498-.541l-.59-7.084A1.5 1.5 0 0 0 39.87 22h-3.826a.05.05 0 0 1-.05-.043l-1.004-7.232A2 2 0 0 0 33.009 13zm.43 4.215a.48.48 0 0 0-.499-.453c-4.266.216-7.694 3.386-7.957 7.734l-.035.579a.5.5 0 0 0 .616.516l5.805-1.402c.371-.125.763-.19 1.158-.19h1.112a.25.25 0 0 0 .25-.266zM17 37.5a4.5 4.5 0 0 1 4.5-4.5h16a4.5 4.5 0 1 1 0 9h-16a4.5 4.5 0 0 1-4.5-4.5m8 0a1.5 1.5 0 1 1-3 0a1.5 1.5 0 0 1 3 0m4.5 1.5a1.5 1.5 0 1 0 0-3a1.5 1.5 0 0 0 0 3m7.5-1.5a1.5 1.5 0 1 1-3 0a1.5 1.5 0 0 1 3 0\" clip-rule=\"evenodd\"/></g>"
-      },
-      "medical-records": {
-        "body": "<path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M6 9a3 3 0 0 1 3-3h30a3 3 0 0 1 3 3v30a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3zm13 3h-3a2 2 0 0 0-2 2v22a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V14a2 2 0 0 0-2-2h-3a2 2 0 0 0-2-2h-6a2 2 0 0 0-2 2m3.064 22.649L24.557 28H21a1 1 0 0 1 0-2h10.301a1 1 0 1 1 0 2h-2.858l2.493 6.649a1 1 0 1 1-1.872.702l-1.259-3.355h-2.61l-1.259 3.355a1 1 0 1 1-1.872-.702M17 19.24h14v-2H17zm5 4.16h-5v-2h5zm4.5 1.6a2 2 0 1 0 0-4a2 2 0 0 0 0 4M21 12h6v2h-6z\" clip-rule=\"evenodd\"/>"
-      },
-      "medical-sample": {
-        "body": "<g fill=\"currentColor\" fill-rule=\"evenodd\" clip-rule=\"evenodd\"><path d=\"M18.142 4L4 18.142l7.778 7.778L25.92 11.778zm-1.328 4.35l-1.415 1.415l4.95 4.95l1.414-1.415zm-3.536 3.536L11.864 13.3l4.95 4.95l1.414-1.414zm-3.536 3.536l-1.414 1.414l4.95 4.95l1.414-1.415z\"/><path d=\"m11.864 23.2l11.314-11.314l17.677 17.678a8 8 0 1 1-11.313 11.313zm2.828 0l16.264 16.263a6 6 0 0 0 8.485-8.485L23.178 14.714z\"/><path d=\"m19.642 23.907l7.779-7.778l12.02 12.02l-7.778 7.779zm2.829 0l9.192 9.192l4.95-4.95l-9.192-9.192z\"/><path d=\"M27.066 29.917c-1.414.707-3.182 2.475-3.536 3.536l6.718 6.717a7 7 0 0 0 9.9-9.899l-2.122-2.12l-6.363 6.363z\"/><path d=\"m24.755 33.263l6.2 6.2a6 6 0 0 0 8.486-8.485l-1.415-1.414l-6.363 6.364l-4.755-4.755a9.3 9.3 0 0 0-1.3 1.087a7.3 7.3 0 0 0-.853 1.003m-.562-2.418c.712-.712 1.593-1.406 2.426-1.822l.12-.06l.656-.132l4.268 4.268l6.363-6.363l2.83 2.828a8 8 0 1 1-11.314 11.313l-7.072-7.07l.083-.585l.029-.085c.253-.761.924-1.605 1.611-2.292\"/></g>"
-      },
-      "medicines": {
-        "body": "<g fill=\"currentColor\"><path fill-rule=\"evenodd\" d=\"M42 14a8 8 0 1 1-16 0a8 8 0 0 1 16 0m-3.718.985a1 1 0 0 1-1.198.75l-6.616-1.52a1 1 0 0 1 .448-1.95l6.616 1.521a1 1 0 0 1 .75 1.199\" clip-rule=\"evenodd\"/><path d=\"M16.778 9.245c-.647-1.532-2.813-1.686-3.682-.263L6.292 20.115c-.785 1.284.092 2.924 1.623 3.033l11.866.846c1.53.11 2.644-1.388 2.06-2.77z\"/><path fill-rule=\"evenodd\" d=\"M35.385 36.36a6 6 0 0 0-5.071-10.876l-10.876 5.07a6 6 0 1 0 5.071 10.877zm-5.442.33l4.597-2.143a4 4 0 0 0-3.381-7.25l-4.597 2.143z\" clip-rule=\"evenodd\"/></g>"
-      },
-      "nurse": {
-        "body": "<g fill=\"currentColor\" fill-rule=\"evenodd\" clip-rule=\"evenodd\"><path d=\"M24 6c-2.806 0-6.238 1.026-8.264 1.731c-.988.344-1.483 1.417-1.156 2.41l2.148 6.521a8 8 0 1 0 14.544 0l2.148-6.52c.327-.994-.168-2.067-1.156-2.41C30.237 7.025 26.806 6 24 6m-5.62 12.425c3.757-1.543 7.483-1.543 11.24 0q.09.037.186.056a6 6 0 1 1-11.613 0q.096-.019.187-.056M25 11h2v2h-2v2h-2v-2h-2v-2h2V9h2z\"/><path d=\"M22.85 32.193L16.88 28S6 31.393 6 35.467V42h36v-6.533C42 31.393 31.121 28 31.121 28l-5.972 4.193a2 2 0 0 1-2.298 0M32 32h2v2h2v2h-2v2h-2v-2h-2v-2h2z\"/></g>"
-      },
-      "regular-patient": {
-        "body": "<g fill=\"currentColor\"><path fill-rule=\"evenodd\" d=\"M34 16c0 5.525-4.475 10-10 10s-10-4.475-10-10S18.475 6 24 6s10 4.475 10 10m-10 8c4.42 0 8-3.58 8-8s-3.58-8-8-8s-8 3.58-8 8s3.58 8 8 8\" clip-rule=\"evenodd\"/><path d=\"M24 28c-6.007 0-18 3.035-18 8v6h18zm4 1h-2v5h5v-2h-1.45l.25-.25q.9-.9 1.962-1.325A5.8 5.8 0 0 1 33.95 30q1.925 0 3.487 1.1A5.93 5.93 0 0 1 39.65 34h2.1q-.7-2.675-2.862-4.337Q36.725 28 33.95 28q-1.5 0-2.975.525T28.35 30.35l-.35.4zm.35 7h-2.1q.7 2.675 2.863 4.337Q31.275 42 34.05 42q1.5 0 2.938-.562q1.437-.563 2.662-1.788l.35-.4V41h2v-5h-5v2h1.45l-.25.25q-.9.9-1.963 1.325A5.8 5.8 0 0 1 34.05 40a5.9 5.9 0 0 1-3.487-1.1A5.93 5.93 0 0 1 28.35 36\"/></g>"
-      },
-      "ui-menu": {
-        "body": "<path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M6 11a1 1 0 0 1 1-1h34a1 1 0 1 1 0 2H7a1 1 0 0 1-1-1m0 13a1 1 0 0 1 1-1h34a1 1 0 1 1 0 2H7a1 1 0 0 1-1-1m0 13a1 1 0 0 1 1-1h34a1 1 0 1 1 0 2H7a1 1 0 0 1-1-1\" clip-rule=\"evenodd\"/>"
-      }
-    },
+    "icons": {},
     "lastModified": 1754899486,
     "width": 48,
     "height": 48
@@ -168,9 +137,6 @@ const collections: IconifyJSON[] = [
       },
       "beaker": {
         "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\" d=\"M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104q-.376.034-.75.082m.75-.082a24.3 24.3 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104q.377.034.75.082M19.8 15.3l-1.57.393A9.07 9.07 0 0 1 12 15a9.07 9.07 0 0 0-6.23-.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.3 48.3 0 0 1 12 21a48 48 0 0 1-8.135-.687c-1.718-.293-2.3-2.379-1.067-3.61L5 14.5\"/>"
-      },
-      "bell": {
-        "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\" d=\"M14.857 17.082a24 24 0 0 0 5.454-1.31A8.97 8.97 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.97 8.97 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.3 24.3 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0\"/>"
       },
       "bell-alert": {
         "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\" d=\"M14.857 17.082a24 24 0 0 0 5.454-1.31A8.97 8.97 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.97 8.97 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.3 24.3 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0M3.124 7.5A8.97 8.97 0 0 1 5.292 3m13.416 0a8.97 8.97 0 0 1 2.168 4.5\"/>"
@@ -249,9 +215,6 @@ const collections: IconifyJSON[] = [
       },
       "clock": {
         "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\" d=\"M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0a9 9 0 0 1 18 0\"/>"
-      },
-      "cog": {
-        "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\" d=\"M4.5 12a7.5 7.5 0 0 0 15 0m-15 0a7.5 7.5 0 1 1 15 0m-15 0H3m16.5 0H21m-1.5 0H12m-8.457 3.077l1.41-.513m14.095-5.13l1.41-.513M5.106 17.785l1.15-.964m11.49-9.642l1.149-.964M7.501 19.795l.75-1.3m7.5-12.99l.75-1.3m-6.063 16.658l.26-1.477m2.605-14.772l.26-1.477m0 17.726l-.26-1.477M10.698 4.614l-.26-1.477M16.5 19.794l-.75-1.299M7.5 4.205L12 12m6.894 5.785l-1.149-.964M6.256 7.178l-1.15-.964m15.352 8.864l-1.41-.513M4.954 9.435l-1.41-.514M12.002 12l-3.75 6.495\"/>"
       },
       "cpu-chip": {
         "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\" d=\"M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 0 0 2.25-2.25V6.75a2.25 2.25 0 0 0-2.25-2.25H6.75A2.25 2.25 0 0 0 4.5 6.75v10.5a2.25 2.25 0 0 0 2.25 2.25m.75-12h9v9h-9z\"/>"
@@ -354,9 +317,6 @@ const collections: IconifyJSON[] = [
       },
       "pencil-square": {
         "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\" d=\"m16.862 4.487l1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10\"/>"
-      },
-      "photo": {
-        "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\" d=\"m2.25 15.75l5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5m10.5-11.25h.008v.008h-.008zm.375 0a.375.375 0 1 1-.75 0a.375.375 0 0 1 .75 0\"/>"
       },
       "play": {
         "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\" d=\"M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986z\"/>"
@@ -465,9 +425,6 @@ const collections: IconifyJSON[] = [
       "arrow-right": {
         "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M5 12h14m-7-7l7 7l-7 7\"/>"
       },
-      "chart-no-axes-column-increasing": {
-        "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M5 21v-6m7 6V9m7 12V3\"/>"
-      },
       "check": {
         "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M20 6L9 17l-5-5\"/>"
       },
@@ -477,9 +434,6 @@ const collections: IconifyJSON[] = [
       "clipboard-list": {
         "body": "<g fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2m4 7h4m-4 5h4m-8-5h.01M8 16h.01\"/></g>"
       },
-      "download": {
-        "body": "<g fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><path d=\"M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10l5 5l5-5\"/></g>"
-      },
       "square-pen": {
         "body": "<g fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><path d=\"M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\"/><path d=\"M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z\"/></g>"
       },
@@ -488,10 +442,6 @@ const collections: IconifyJSON[] = [
       },
       "eye-off": {
         "body": "<g fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><path d=\"M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575a1 1 0 0 1 0 .696a10.8 10.8 0 0 1-1.444 2.49m-6.41-.679a3 3 0 0 1-4.242-4.242\"/><path d=\"M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151a1 1 0 0 1 0-.696a10.75 10.75 0 0 1 4.446-5.143M2 2l20 20\"/></g>"
-      },
-      "filter": {
-        "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M22 3H2l8 9.46V19l4 2v-8.54z\"/>",
-        "hidden": true
       },
       "git-branch": {
         "body": "<g fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><path d=\"M15 6a9 9 0 0 0-9 9V3\"/><circle cx=\"18\" cy=\"6\" r=\"3\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/></g>"
@@ -529,12 +479,6 @@ const collections: IconifyJSON[] = [
       "scissors": {
         "body": "<g fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><circle cx=\"6\" cy=\"6\" r=\"3\"/><path d=\"M8.12 8.12L12 12m8-8L8.12 15.88\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><path d=\"M14.8 14.8L20 20\"/></g>"
       },
-      "send": {
-        "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11zm7.318-19.539l-10.94 10.939\"/>"
-      },
-      "settings": {
-        "body": "<g fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0a2.34 2.34 0 0 0 3.319 1.915a2.34 2.34 0 0 1 2.33 4.033a2.34 2.34 0 0 0 0 3.831a2.34 2.34 0 0 1-2.33 4.033a2.34 2.34 0 0 0-3.319 1.915a2.34 2.34 0 0 1-4.659 0a2.34 2.34 0 0 0-3.32-1.915a2.34 2.34 0 0 1-2.33-4.033a2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></g>"
-      },
       "shield": {
         "body": "<path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>"
       },
@@ -561,9 +505,6 @@ const collections: IconifyJSON[] = [
       },
       "alert-triangle": {
         "parent": "triangle-alert"
-      },
-      "bar-chart": {
-        "parent": "chart-no-axes-column-increasing"
       },
       "check-circle-2": {
         "parent": "circle-check"
@@ -686,16 +627,6 @@ export const localIconifyNames = [
   "carbon:unknown",
   "carbon:user-profile",
   "carbon:warning",
-  "healthicons:doctor-male",
-  "healthicons:hospital",
-  "healthicons:inpatient",
-  "healthicons:machinery",
-  "healthicons:medical-records",
-  "healthicons:medical-sample",
-  "healthicons:medicines",
-  "healthicons:nurse",
-  "healthicons:regular-patient",
-  "healthicons:ui-menu",
   "heroicons:archive-box",
   "heroicons:arrow-down",
   "heroicons:arrow-down-circle",
@@ -714,7 +645,6 @@ export const localIconifyNames = [
   "heroicons:arrows-right-left",
   "heroicons:arrows-up-down",
   "heroicons:beaker",
-  "heroicons:bell",
   "heroicons:bell-alert",
   "heroicons:bolt",
   "heroicons:book-open",
@@ -741,7 +671,6 @@ export const localIconifyNames = [
   "heroicons:clipboard-document-check",
   "heroicons:clipboard-document-list",
   "heroicons:clock",
-  "heroicons:cog",
   "heroicons:cpu-chip",
   "heroicons:cube",
   "heroicons:cube-transparent",
@@ -776,7 +705,6 @@ export const localIconifyNames = [
   "heroicons:no-symbol",
   "heroicons:pencil",
   "heroicons:pencil-square",
-  "heroicons:photo",
   "heroicons:play",
   "heroicons:plus",
   "heroicons:plus-circle",
@@ -810,15 +738,12 @@ export const localIconifyNames = [
   "lucide:alert-triangle",
   "lucide:arrow-left",
   "lucide:arrow-right",
-  "lucide:bar-chart",
   "lucide:check",
   "lucide:check-circle-2",
   "lucide:clipboard-list",
-  "lucide:download",
   "lucide:edit",
   "lucide:eye",
   "lucide:eye-off",
-  "lucide:filter",
   "lucide:git-branch",
   "lucide:key",
   "lucide:layout-dashboard",
@@ -831,8 +756,6 @@ export const localIconifyNames = [
   "lucide:refresh-cw",
   "lucide:route",
   "lucide:scissors",
-  "lucide:send",
-  "lucide:settings",
   "lucide:shield",
   "lucide:shield-alert",
   "lucide:shield-check",

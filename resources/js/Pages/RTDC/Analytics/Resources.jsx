@@ -10,13 +10,15 @@ import BarChart from '@/Components/Dashboard/Charts/BarChart';
 // STATUS_VAR. All values are server-computed live props (ResourceAnalyticsService);
 // the page renders empty states rather than fabricating data.
 
-// Gap status → the four-color status vocabulary. The payload uses
-// critical/warning/success; default balanced units to success.
+// Gap status → the status vocabulary. An unlisted status reads as unknown.
 const GAP_STATUS = {
     critical: { level: 'critical', label: 'Critical' },
     warning: { level: 'warning', label: 'At risk' },
     success: { level: 'success', label: 'Balanced' },
+    neutral: { level: 'neutral', label: 'Unknown' },
 };
+
+const NO_PLANS = "No staffing plans recorded for today's day shift";
 
 // Request priority → status level. STAT/critical escalate to critical, urgent/
 // high to warning, routine to info.
@@ -84,34 +86,41 @@ export default function Resources() {
         );
     }
 
-    const coverage = kpis.staffCoverage ?? 0;
-    const coverageStatus = coverage >= 95 ? 'success' : coverage >= 85 ? 'warning' : 'critical';
-    const unitsShortStatus = kpis.unitsShort > 0 ? 'warning' : 'success';
-    const ratioStatus = kpis.ratioBreaches > 0 ? 'critical' : 'success';
+    const coverage = kpis.staffCoverage;
+    const tracked = kpis.unitsTracked ?? 0;
+    const total = kpis.unitsTotal ?? tracked;
+    const everyUnitTracked = tracked >= total;
+    const scope = `${everyUnitTracked ? tracked : `${tracked} of ${total}`} ${total === 1 ? 'unit' : 'units'} with a staffing plan today`;
+    // Zero problems is only good news when every unit has a plan to check.
+    const clearStatus = everyUnitTracked ? 'success' : 'neutral';
+
+    // An unknown value shows a dash in neutral, with no gauge or target.
+    const tile = (value, status, input) => (value == null
+        ? metric({ ...input, unit: undefined, target: null, value: 0, display: '—', status: 'neutral', caption: input.missing })
+        : metric({ ...input, value: Number(value), status: status(value) }));
 
     const kpiMetrics = [
-        metric({
-            key: 'staff-coverage', label: 'Staff Coverage', value: Number(coverage), unit: '%',
-            status: coverageStatus, target: 95,
-            caption: `${kpis.staffPresent} present of ${kpis.staffRequired} required`,
-            definition: 'Present staff as a share of required headcount across tracked units.',
+        tile(coverage, (v) => (v < 85 ? 'critical' : v < 95 ? 'warning' : clearStatus), {
+            key: 'staff-coverage', label: 'Staff Coverage', unit: '%', target: 95,
+            caption: `${kpis.staffPresent} present of ${kpis.staffRequired} required · ${scope}`,
+            missing: tracked === 0 ? NO_PLANS : 'No required headcount recorded',
+            definition: 'Present staff as a share of required headcount across units with a day-shift plan today.',
         }),
-        metric({
-            key: 'units-short', label: 'Units Short-Staffed', value: Number(kpis.unitsShort ?? 0),
-            status: unitsShortStatus, goodWhenDown: true, target: 0,
-            caption: `of ${kpis.unitsTracked} units tracked`,
-            definition: 'Units below their required headcount for the current shift.',
+        tile(kpis.unitsShort, (v) => (v > 0 ? 'warning' : clearStatus), {
+            key: 'units-short', label: 'Units Short-Staffed', goodWhenDown: true, target: 0,
+            caption: `of ${scope}`, missing: NO_PLANS,
+            definition: "Units below their required headcount for today's day shift.",
         }),
-        metric({
-            key: 'ratio-breaches', label: 'RN Ratio Breaches', value: Number(kpis.ratioBreaches ?? 0),
-            status: ratioStatus, goodWhenDown: true, target: 0,
+        tile(kpis.ratioBreaches, (v) => (v > 0 ? 'critical' : clearStatus), {
+            key: 'ratio-breaches', label: 'RN Ratio Breaches', goodWhenDown: true, target: 0,
             caption: 'Units over their patient-per-RN target',
-            definition: 'Units exceeding their target patient-to-RN ratio.',
+            missing: tracked === 0 ? NO_PLANS : 'No RN ratio target recorded',
+            definition: 'Units exceeding their target patient-to-RN ratio, or with patients and no RN present.',
         }),
-        metric({
-            key: 'beds-available', label: 'Beds Available', value: Number(kpis.bedsAvailable ?? 0),
-            status: 'info', caption: `${kpis.bedOccupancy}% house occupancy`,
-            definition: 'Clean, staffed beds immediately assignable house-wide.',
+        tile(kpis.bedsAvailable, () => 'info', {
+            key: 'beds-available', label: 'Beds Available',
+            caption: `${kpis.bedOccupancy}% house occupancy`, missing: 'No beds recorded',
+            definition: 'Clean, immediately assignable beds house-wide.',
         }),
     ];
 
@@ -124,7 +133,7 @@ export default function Resources() {
                 <Section
                     title="Staffing & capacity"
                     icon="heroicons:user-group"
-                    summary={`${coverage}% coverage · ${kpis.unitsShort} of ${kpis.unitsTracked} units short`}
+                    summary={tracked === 0 ? NO_PLANS : `${coverage == null ? 'Coverage unknown' : `${coverage}% coverage`} · ${kpis.unitsShort} of ${tracked} units short`}
                 >
                     <MetricGrid metrics={kpiMetrics} />
                 </Section>
@@ -132,11 +141,11 @@ export default function Resources() {
                 <Section
                     title="Staffing by Unit — Required vs Present"
                     icon="heroicons:chart-bar"
-                    summary={`Day-shift headcount for the ${chartUnits.length} most stretched units`}
+                    summary={chartUnits.length > 0 ? `Day-shift headcount for the ${chartUnits.length} most stretched units` : 'Day-shift headcount'}
                 >
                     <Panel className="p-4">
                         {chartUnits.length === 0 ? (
-                            <EmptyState message="No staffing plans for the current shift." icon="heroicons:chart-bar" />
+                            <EmptyState message={NO_PLANS} icon="heroicons:chart-bar" />
                         ) : (
                             <div className="h-80">
                                 <BarChart data={staffingChartData} options={chartOptions} />
@@ -152,7 +161,10 @@ export default function Resources() {
                 >
                     <Panel className="p-4">
                         {gaps.length === 0 ? (
-                            <EmptyState message="No resource gaps — every unit is within target." icon="heroicons:check-circle" />
+                            <EmptyState
+                                message={tracked === 0 ? NO_PLANS : `No gaps in the ${scope}`}
+                                icon={tracked > 0 && everyUnitTracked ? 'heroicons:check-circle' : 'heroicons:information-circle'}
+                            />
                         ) : (
                             <table className="w-full text-sm">
                                 <thead>
@@ -171,7 +183,7 @@ export default function Resources() {
                                 </thead>
                                 <tbody>
                                     {gaps.map((g) => {
-                                        const gap = GAP_STATUS[g.status] || GAP_STATUS.success;
+                                        const gap = GAP_STATUS[g.status] || GAP_STATUS.neutral;
                                         return (
                                             <tr
                                                 key={g.unitId}
@@ -209,23 +221,25 @@ export default function Resources() {
                                                     className="px-3 py-2 text-right tabular-nums font-medium"
                                                     style={{
                                                         color:
-                                                            g.coverage < 85
+                                                            g.coverage == null
+                                                                ? undefined
+                                                                : g.coverage < 85
                                                                 ? STATUS_VAR.critical
                                                                 : g.coverage < 95
                                                                   ? STATUS_VAR.warning
                                                                   : undefined,
                                                     }}
                                                 >
-                                                    {g.coverage}%
+                                                    {g.coverage == null ? '—' : `${g.coverage}%`}
                                                 </td>
                                                 <td
                                                     className="px-3 py-2 text-right tabular-nums"
                                                     style={{ color: g.ratioBreach ? STATUS_VAR.warning : undefined }}
                                                 >
-                                                    {g.actualRatio > 0 ? `${g.actualRatio} / ${g.ratioTarget}` : '—'}
+                                                    {g.actualRatio != null ? `${g.actualRatio} / ${g.ratioTarget}` : g.ratioBreach ? 'No RN present' : '—'}
                                                 </td>
                                                 <td className="px-3 py-2 text-right tabular-nums text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                                                    {g.bedsAvailable}
+                                                    {g.bedsAvailable ?? '—'}
                                                 </td>
                                                 <td className={`px-3 py-2 text-right tabular-nums ${(g.bedsTurnover ?? 0) > 0 ? 'text-healthcare-text-primary dark:text-healthcare-text-primary-dark' : 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark'}`}>
                                                     {g.bedsTurnover ?? '—'}
@@ -298,7 +312,7 @@ export default function Resources() {
                                                     {r.neededBy || '—'}
                                                 </td>
                                                 <td className="px-3 py-2 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                                                    {r.owner}
+                                                    {r.owner ?? 'Not assigned'}
                                                 </td>
                                                 <td
                                                     className="px-3 py-2 text-xs font-semibold capitalize"

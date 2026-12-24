@@ -4,7 +4,8 @@ import { Search } from 'lucide-react';
 import DarkModeToggle from '@/Components/Common/DarkModeToggle';
 import { CommandPalette } from '@/components/ui/CommandPalette';
 import { useUIStore } from '@/stores/uiStore';
-import { isSectionActive, visibleSections, type NavigationAccess } from '@/config/navigationConfig';
+import { isSectionActive, visibleSections } from '@/config/navigationConfig';
+import { useNavigationAccess } from '@/hooks/useNavigationAccess';
 import type { PageProps } from '@/types';
 import { CockpitMenu } from './CockpitMenu';
 import { MobileNavDrawer } from './MobileNavDrawer';
@@ -19,8 +20,7 @@ interface TopNavbarProps {
 export function TopNavbar({ isDarkMode, setIsDarkMode }: TopNavbarProps) {
   const page = usePage<PageProps>();
   const url = page.url ?? '';
-  const isAdmin = Boolean(page.props.auth?.is_admin);
-  const access: NavigationAccess = { isAdmin, can: page.props.auth?.can, features: page.props.features };
+  const access = useNavigationAccess();
   const sections = visibleSections(access);
   const centeredSections = sections.filter((section) => ['cockpit', 'workspaces', 'study'].includes(section.key));
   const utilitySections = sections.filter((section) => !['cockpit', 'workspaces', 'study'].includes(section.key));
@@ -31,7 +31,7 @@ export function TopNavbar({ isDarkMode, setIsDarkMode }: TopNavbarProps) {
     <>
       <nav
         aria-label="Primary"
-        className="sticky top-0 z-[65] border-b border-healthcare-border bg-healthcare-surface dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark"
+        className="z-glass-nav sticky top-0 z-[65]"
       >
         <div className="mx-auto flex h-[var(--topbar-height)] max-w-full items-center gap-3 px-4">
           <MobileNavDrawer sections={sections} access={access} url={url} />
@@ -53,7 +53,7 @@ export function TopNavbar({ isDarkMode, setIsDarkMode }: TopNavbarProps) {
             </span>
           </Link>
 
-          <div className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 lg:flex">
+          <div className="z-glass z-segments absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 lg:flex">
             {centeredSections.map((section) => {
               const active = isSectionActive(section, url);
               const Icon = section.icon;
@@ -93,7 +93,7 @@ export function TopNavbar({ isDarkMode, setIsDarkMode }: TopNavbarProps) {
             })}
           </div>
 
-          <div className="ml-auto flex flex-shrink-0 items-center gap-1 sm:gap-2">
+          <div className="z-tools ml-auto flex flex-shrink-0 items-center gap-1 sm:gap-2">
             {utilitySections.map((section) => {
               const active = isSectionActive(section, url);
               const Icon = section.icon;
@@ -102,7 +102,7 @@ export function TopNavbar({ isDarkMode, setIsDarkMode }: TopNavbarProps) {
                   key={section.key}
                   href={section.homeHref}
                   aria-current={active ? 'page' : undefined}
-                  className={`hidden items-center gap-1.5 rounded-md border border-transparent px-3 py-1.5 text-sm font-medium transition-colors hover:bg-healthcare-hover xl:flex dark:hover:bg-healthcare-hover-dark ${
+                  className={`hidden items-center gap-1.5 rounded-md border border-transparent px-3 py-1.5 text-sm font-medium transition-colors hover:bg-healthcare-hover lg:flex dark:hover:bg-healthcare-hover-dark ${
                     active
                       ? 'bg-healthcare-hover text-healthcare-primary dark:bg-healthcare-hover-dark dark:text-healthcare-text-primary-dark'
                       : 'text-healthcare-text-primary dark:text-healthcare-text-primary-dark'

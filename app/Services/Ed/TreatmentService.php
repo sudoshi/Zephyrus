@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services\Ed;
 
 use App\Services\Ancillary\AncillaryReadinessService;
-use App\Support\Hospital\HospitalManifest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -15,10 +14,9 @@ use Illuminate\Support\Facades\DB;
  *
  * The treatment cohort is every ED patient who has been seen by a provider
  * (provider_seen_at set) but has not yet departed (departed_at null). For each
- * such visit we surface elapsed-in-treatment, disposition status, and a
- * deterministically enriched treatment room / chief complaint / care team /
- * pending orders (no source system exists for those fields, so they are derived
- * from a stable hash of ed_visit_id — identical on every render, never random).
+ * such visit we surface elapsed-in-treatment and disposition status. No source
+ * records the treatment room, chief complaint, care team or pending orders:
+ * they are null, or simulated in demo mode and named in `simulatedFields`.
  *
  * Deterministic and safe on empty tables (returns zeros / empty arrays, never
  * throws). Query idioms mirror App\Services\Dashboard\EdDashboardService.
@@ -32,71 +30,22 @@ use Illuminate\Support\Facades\DB;
  */
 class TreatmentService
 {
-    public function __construct(private readonly AncillaryReadinessService $readiness) {}
+    public function __construct(
+        private readonly AncillaryReadinessService $readiness,
+        private readonly SimulatedEdDetail $simulated,
+    ) {}
 
     /** ED unit identifier (prod.units: "Emergency Department", type 'ed'). */
     private const ED_UNIT_ID = 1;
-
-    /** Care areas keyed by ESI band — drives deterministic room assignment. */
-    private const AREA_BY_ESI = [
-        1 => 'Trauma',
-        2 => 'Trauma',
-        3 => 'Acute',
-        4 => 'Fast Track',
-        5 => 'Fast Track',
-    ];
-
-    /** Bed counts per care area (caps the deterministic room number). */
-    private const AREA_BEDS = [
-        'Trauma' => 4,
-        'Acute' => 12,
-        'Fast Track' => 8,
-    ];
-
-    /** Chief-complaint pools by ESI band (clinically plausible, deterministic). */
-    private const COMPLAINTS_BY_ESI = [
-        1 => ['Cardiac Arrest', 'Major Trauma', 'Respiratory Failure'],
-        2 => ['Chest Pain', 'Stroke Symptoms', 'Severe Dyspnea', 'Sepsis'],
-        3 => ['Abdominal Pain', 'Fever', 'Flank Pain', 'Headache'],
-        4 => ['Laceration', 'Minor Injury', 'Back Pain', 'Sprain'],
-        5 => ['Medication Refill', 'Suture Removal', 'Rash', 'Cold Symptoms'],
-    ];
-
-    /** Attending pool — emergency providers from the hospital manifest (memoized). */
-    private ?array $providers = null;
-
-    /** Nurse pool — nurses from the hospital manifest (memoized). */
-    private ?array $nurses = null;
-
-    /**
-     * Emergency attending pool, sourced from the hospital manifest. Memoized so
-     * the deterministic per-visit selection is stable across the whole board.
-     *
-     * @return list<string>
-     */
-    private function providers(): array
-    {
-        return $this->providers ??= app(HospitalManifest::class)->providerNames('emergency');
-    }
-
-    /**
-     * Nurse pool, sourced from the hospital manifest. Memoized so the
-     * deterministic per-visit selection is stable across the whole board.
-     *
-     * @return list<string>
-     */
-    private function nurses(): array
-    {
-        return $this->nurses ??= app(HospitalManifest::class)->nurseNames();
-    }
 
     /**
      * Assemble the full Treatment board payload.
      *
      * @return array{
-     *     kpis: array<string,array{value:int|string,label:string,trend:string,context:string}>,
+     *     kpis: array<string,array{value:int|null,label:string,trend:string,context:string}>,
      *     board: list<array<string,mixed>>,
      *     acuityMix: list<array{esi:string,label:string,count:int}>,
+     *     simulatedFields: list<string>,
      *     meta: array{generatedAt:string,cohortSize:int}
      * }
      */
@@ -125,6 +74,7 @@ class TreatmentService
             'kpis' => $kpis,
             'board' => $board,
             'acuityMix' => $acuityMix,
+            'simulatedFields' => $this->simulated->label(['room', 'chief complaint', 'care team', 'pending orders']),
             'meta' => [
                 'generatedAt' => $now->toIso8601String(),
                 'cohortSize' => count($board),
@@ -170,7 +120,7 @@ class TreatmentService
     }
 
     // -----------------------------------------------------------------------
-    // Board rows (live timestamps + deterministic enrichment)
+    // Board rows (live timestamps)
     // -----------------------------------------------------------------------
 
     /**
@@ -187,8 +137,7 @@ class TreatmentService
 
         foreach ($rows as $row) {
             $id = (int) $row->ed_visit_id;
-            $esi = (int) ($row->esi_level ?? 3);
-            $esi = max(1, min(5, $esi));
+            $esi = $row->esi_level === null ? null : max(1, min(5, (int) $row->esi_level));
 
             $arrived = Carbon::parse($row->arrived_at);
             $seen = Carbon::parse($row->provider_seen_at);
@@ -204,13 +153,6 @@ class TreatmentService
                 : null;
 
             [$status, $statusTone] = $this->statusFor($row);
-            $room = $this->treatmentRoom($id, $esi);
-            $complaint = $this->chiefComplaint($id, $esi);
-            $providers = $this->providers();
-            $nurses = $this->nurses();
-            $provider = $providers[$this->hash($id, 'md') % count($providers)];
-            $nurse = $nurses[$this->hash($id, 'rn') % count($nurses)];
-            $orders = $this->pendingOrders($id, $esi, $status);
 
             $board[] = [
                 'id' => 'V'.str_pad((string) $id, 4, '0', STR_PAD_LEFT),
@@ -218,17 +160,17 @@ class TreatmentService
                 // P8 WS-4b — carry the raw patient_ref so the cockpit drill can
                 // derive the A2P context token (ptok) for a bed → patient descent.
                 'patientRef' => $row->patient_ref,
-                'room' => $room,
-                'chiefComplaint' => $complaint,
+                'room' => $this->simulated->treatmentRoom($id, $esi),
+                'chiefComplaint' => $this->simulated->complaint($id, $esi),
                 'esiLevel' => $esi,
                 'treatmentMinutes' => $treatmentMinutes,
                 'losMinutes' => $totalLosMinutes,
                 'dispositionMinutes' => $dispositionMinutes,
                 'status' => $status,
                 'statusTone' => $statusTone,
-                'provider' => $provider,
-                'nurse' => $nurse,
-                'pendingOrders' => $orders,
+                'provider' => $this->simulated->provider($id),
+                'nurse' => $this->simulated->nurse($id),
+                'pendingOrders' => $this->simulated->pendingOrders($id, $status),
                 'imaging' => $imagingByVisit->get($id),
                 'lab' => $labByVisit->get($id),
                 'medication' => $medicationByVisit->get($id),
@@ -268,79 +210,6 @@ class TreatmentService
     }
 
     // -----------------------------------------------------------------------
-    // Deterministic enrichment (stable per ed_visit_id — never random)
-    // -----------------------------------------------------------------------
-
-    /**
-     * Stable non-negative hash bucket for a visit id + salt. Uses crc32 so the
-     * value is identical across requests, processes, and PHP builds.
-     */
-    private function hash(int $id, string $salt): int
-    {
-        return crc32($salt.':'.$id) % 100000;
-    }
-
-    /**
-     * Deterministic treatment-room label (care area + bed number) for a visit.
-     * Bed number is bounded by the area's bed count so rooms stay plausible.
-     */
-    private function treatmentRoom(int $id, int $esi): string
-    {
-        $area = self::AREA_BY_ESI[$esi] ?? 'Acute';
-        $beds = self::AREA_BEDS[$area] ?? 8;
-        $bed = ($this->hash($id, 'room') % $beds) + 1;
-
-        return sprintf('%s %02d', $area, $bed);
-    }
-
-    /** Deterministic chief complaint drawn from the ESI-appropriate pool. */
-    private function chiefComplaint(int $id, int $esi): string
-    {
-        $pool = self::COMPLAINTS_BY_ESI[$esi] ?? self::COMPLAINTS_BY_ESI[3];
-
-        return $pool[$this->hash($id, 'cc') % count($pool)];
-    }
-
-    /**
-     * Deterministic pending-orders list. Boarding/admit cases always carry the
-     * inpatient-handoff order; everything else gets a stable 0-2 work items.
-     *
-     * @return list<string>
-     */
-    private function pendingOrders(int $id, int $esi, string $status): array
-    {
-        if ($status === 'Boarding' || $status === 'Admit Decision' || $status === 'Admitted') {
-            return ['Inpatient bed request', 'Admission orders'];
-        }
-        if ($status === 'Discharge Ready') {
-            return ['Discharge instructions'];
-        }
-
-        $catalog = [
-            'CBC + BMP',
-            'Troponin',
-            'CT head',
-            'Chest X-ray',
-            'IV fluids',
-            'Pain management',
-            'Wound care',
-            'Cardiac monitor',
-        ];
-
-        $count = $this->hash($id, 'ordc') % 3; // 0, 1, or 2 orders
-        if ($count === 0) {
-            return [];
-        }
-
-        $orders = [];
-        for ($i = 0; $i < $count; $i++) {
-            $orders[] = $catalog[$this->hash($id, 'ord'.$i) % count($catalog)];
-        }
-
-        return array_values(array_unique($orders));
-    }
-
-    // -----------------------------------------------------------------------
     // KPIs
     // -----------------------------------------------------------------------
 
@@ -349,7 +218,7 @@ class TreatmentService
      * counts themselves (deterministic), not historical comparison.
      *
      * @param  list<array<string,mixed>>  $board
-     * @return array<string,array{value:int|string,label:string,trend:string,context:string}>
+     * @return array<string,array{value:int|null,label:string,trend:string,context:string}>
      */
     private function kpis(array $board): array
     {
@@ -394,21 +263,25 @@ class TreatmentService
             'medianTreatmentTime' => [
                 'value' => $median,
                 'label' => 'Median Treatment Time',
-                'trend' => $median > 120 ? 'down' : 'up',
+                'trend' => match (true) {
+                    $median === null => 'flat',
+                    $median > 120 => 'down',
+                    default => 'up',
+                },
                 'context' => 'Minutes since provider first seen',
             ],
         ];
     }
 
     /**
-     * Integer median of a list (0 on empty). Pure, deterministic.
+     * Integer median of a list, null when nothing was observed.
      *
      * @param  list<int>  $values
      */
-    private function median(array $values): int
+    private function median(array $values): ?int
     {
         if ($values === []) {
-            return 0;
+            return null;
         }
 
         sort($values);
@@ -444,10 +317,12 @@ class TreatmentService
         ];
 
         $counts = array_fill(1, 5, 0);
+        $withoutEsi = 0;
         foreach ($board as $entry) {
-            $esi = (int) $entry['esiLevel'];
-            if (isset($counts[$esi])) {
-                $counts[$esi]++;
+            if ($entry['esiLevel'] === null) {
+                $withoutEsi++;
+            } else {
+                $counts[$entry['esiLevel']]++;
             }
         }
 
@@ -458,6 +333,10 @@ class TreatmentService
                 'label' => $label,
                 'count' => $counts[$esi],
             ];
+        }
+
+        if ($withoutEsi > 0) {
+            $out[] = ['esi' => 'No ESI', 'label' => 'No ESI recorded', 'count' => $withoutEsi];
         }
 
         return $out;

@@ -15,7 +15,9 @@
 // surface into its static, chromeless presentation: interaction deep links are
 // stripped and no drill, patient, inbox, or assistant surface is mounted.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Head, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { priorityTasks } from '@/config/navigationConfig';
+import { useNavigationAccess } from '@/hooks/useNavigationAccess';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
 import ErrorBoundary from '@/Components/ErrorBoundary';
@@ -102,6 +104,7 @@ export default function CommandCenter({
   data: unknown;
   cockpitEnabled?: boolean;
 }) {
+  const tasks = priorityTasks(useNavigationAccess());
   const query = useCockpitSnapshot(data, payloadTimestampMs(data));
   // P6 WS-7: Reverb reload ping — a fresh snapshot invalidates the poll cache
   // so the wall updates within seconds instead of at the next 45s tick.
@@ -249,15 +252,23 @@ export default function CommandCenter({
   return (
     <DashboardLayout wall={wall}>
       <Head title="Operations Command Center · Zephyrus" />
-      {/* P4a: the RoleSwitcher moved to persistent app chrome (TopNavbar) —
-          it is no longer page-local header content. */}
-      {/* Keep the mount selector in the command-center header so House, Units,
-          Departments, and Service Lines remain available without consuming a
-          separate content row. A wall stays pinned to its configured scope. */}
       <PageContentLayout
+        className={cockpitActive && !wall ? 'z-desk' : ''}
         title="Hospital Operations Command Center"
-        subtitle="House-wide demand, capacity, flow & forecast"
-        headerContent={cockpitActive && !wall ? <ScopePicker activeToken={scopeToken} /> : null}
+        subtitle={scopedMount ? 'Selected scope · Capacity and flow'
+          : !cockpitActive || wall ? 'House-wide demand, capacity, flow & forecast'
+          : role === 'executive' ? 'Executive view · Outcomes and performance'
+          : 'Command view · House-wide demand, capacity and flow'}
+        headerContent={cockpitActive && !wall ? (
+          <div className="z-desk-actions">
+            {!scopedMount && tasks.slice(0, 2).map(({ href, label, icon: Icon }) => (
+              <Link key={href} href={href} className="z-glass inline-flex items-center gap-2">
+                <Icon size={16} aria-hidden="true" />{label}
+              </Link>
+            ))}
+            <ScopePicker activeToken={scopeToken} className="z-glass" />
+          </div>
+        ) : null}
       >
         {/* P8 WS-6b: recovery announcement (stale → fresh) for SR users, app-wide.
             The banner announces onset; this announces the recovery it can't. */}

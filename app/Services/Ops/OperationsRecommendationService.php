@@ -6,6 +6,7 @@ use App\Models\Ops\Approval;
 use App\Models\Ops\OperationalAction;
 use App\Models\Ops\OperationsNode;
 use App\Models\Ops\Recommendation;
+use App\Services\Transport\TransportOperationsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,9 @@ use Illuminate\Support\Str;
 
 class OperationsRecommendationService
 {
+    /** Counts cover every matching record; only the linked evidence is capped. */
+    private const EVIDENCE_NODE_LIMIT = 12;
+
     private const TERMINAL_STATUSES = ['completed', 'rejected', 'overridden', 'expired'];
 
     public function __construct(
@@ -79,7 +83,6 @@ class OperationsRecommendationService
             ->whereNull('bed_assigned_at')
             ->where('is_deleted', false)
             ->orderBy('admit_decision_at')
-            ->limit(8)
             ->get();
 
         if ($visits->isEmpty()) {
@@ -91,7 +94,7 @@ class OperationsRecommendationService
             ->filter()
             ->sort()
             ->first();
-        $maxWaitMinutes = $oldestDecision ? now()->diffInMinutes($oldestDecision) : null;
+        $maxWaitMinutes = $this->minutesSince($oldestDecision);
         $risk = $visits->count() >= 6 || ($maxWaitMinutes !== null && $maxWaitMinutes >= 240) ? 'critical' : 'high';
 
         return [
@@ -221,7 +224,6 @@ class OperationsRecommendationService
             ->where('is_deleted', false)
             ->orderByRaw("CASE status WHEN 'dirty' THEN 0 ELSE 1 END")
             ->orderBy('bed_id')
-            ->limit(12)
             ->get();
 
         $latestBlocked = 0;
@@ -310,7 +312,6 @@ class OperationsRecommendationService
             ->whereNull('logs.pacu_out_time')
             ->where('logs.pacu_in_time', '<=', now()->subMinutes(75))
             ->orderBy('logs.pacu_in_time')
-            ->limit(12)
             ->get(['cases.case_id', 'cases.room_id', 'cases.surgery_date', 'logs.pacu_in_time']);
 
         $upcomingCases = DB::table('prod.or_cases')
@@ -318,7 +319,6 @@ class OperationsRecommendationService
             ->whereDate('surgery_date', now()->toDateString())
             ->whereBetween('scheduled_start_time', [now(), now()->addHours(4)])
             ->orderBy('scheduled_start_time')
-            ->limit(12)
             ->get(['case_id', 'room_id', 'scheduled_start_time']);
 
         if ($pacuHolds->isEmpty() && $upcomingCases->count() < 4) {
@@ -326,7 +326,7 @@ class OperationsRecommendationService
         }
 
         $oldestHold = $pacuHolds->pluck('pacu_in_time')->filter()->sort()->first();
-        $maxHoldMinutes = $oldestHold ? now()->diffInMinutes($oldestHold) : null;
+        $maxHoldMinutes = $this->minutesSince($oldestHold);
         $risk = $pacuHolds->count() >= 2 || $upcomingCases->count() >= 6 || ($maxHoldMinutes !== null && $maxHoldMinutes >= 180)
             ? 'high'
             : 'medium';
@@ -380,14 +380,13 @@ class OperationsRecommendationService
         }
 
         $requests = DB::table('prod.transport_requests')
-            ->whereIn('status', ['requested', 'assigned', 'in_progress'])
+            ->whereIn('status', TransportOperationsService::ACTIVE_STATUSES)
             ->where('is_deleted', false)
             ->where(function ($query): void {
                 $query->where('priority', 'stat')
                     ->orWhere('needed_at', '<', now());
             })
             ->orderBy('needed_at')
-            ->limit(8)
             ->get();
 
         if ($requests->isEmpty()) {
@@ -443,7 +442,6 @@ class OperationsRecommendationService
             ->where('status', 'open')
             ->where('is_deleted', false)
             ->orderBy('opened_at')
-            ->limit(8)
             ->get();
 
         if ($barriers->isEmpty()) {
@@ -500,7 +498,6 @@ class OperationsRecommendationService
             ->whereDate('shift_date', now()->toDateString())
             ->whereRaw('(required_count - GREATEST(scheduled_count, actual_count)) > 0')
             ->orderByRaw('(required_count - GREATEST(scheduled_count, actual_count)) DESC')
-            ->limit(12)
             ->get();
 
         if ($plans->isEmpty()) {
@@ -519,7 +516,7 @@ class OperationsRecommendationService
             'type' => 'staffing_gap',
             'scopeType' => 'hospital',
             'scopeKey' => 'staffing',
-            'title' => "{$units->count()} units short {$totalGap} staff for the current shift",
+            'title' => "{$units->count()} units short {$totalGap} staff across today's plans",
             'rationale' => 'Unmitigated staffing gaps cap usable staffed capacity, slow bed openings, and raise safety risk on affected units.',
             'confidence' => 0.86,
             'riskLevel' => $risk,
@@ -563,7 +560,6 @@ class OperationsRecommendationService
             ->whereIn('status', ['warning', 'critical'])
             ->orderByRaw("CASE status WHEN 'critical' THEN 0 ELSE 1 END")
             ->orderBy('checked_at')
-            ->limit(8)
             ->get();
 
         if ($sources->isEmpty()) {
@@ -716,6 +712,7 @@ class OperationsRecommendationService
     {
         $keys = $ids
             ->filter()
+            ->take(self::EVIDENCE_NODE_LIMIT)
             ->map(fn (mixed $id): string => "{$nodeType}:{$id}")
             ->values()
             ->all();
@@ -784,6 +781,11 @@ class OperationsRecommendationService
             'createdAtIso' => $recommendation->created_at?->toIso8601String(),
             'updatedAtIso' => $recommendation->updated_at?->toIso8601String(),
         ];
+    }
+
+    private function minutesSince(mixed $time): ?int
+    {
+        return $time === null ? null : max(0, (int) round(Carbon::parse($time)->diffInMinutes(now())));
     }
 
     private function score(string $riskLevel, ?float $confidence): int

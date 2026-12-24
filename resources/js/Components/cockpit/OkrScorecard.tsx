@@ -64,7 +64,7 @@ export function OkrScorecard({ okrs, onDrill }: OkrScorecardProps) {
           const demo = card.metadata?.provenance === 'demo';
 
           return (
-            <Surface key={card.key} className="flex flex-col gap-1 p-3" data-testid={`okr-card-${card.key}`}>
+            <Surface key={card.key} className="z-outcome flex flex-col gap-1 p-3" data-testid={`okr-card-${card.key}`}>
               <span className="flex items-start justify-between gap-2">
                 <span className="min-w-0 truncate text-xs font-medium uppercase tracking-wide text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                   {card.objective ?? 'Objective'}

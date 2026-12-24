@@ -4,6 +4,8 @@ namespace Tests\Feature\Cockpit;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
@@ -33,6 +35,27 @@ class LegacyOverviewRedirectTest extends TestCase
                 ->get($uri)
                 ->assertRedirect("/dashboard?drill={$domain}");
         }
+    }
+
+    public function test_the_rollback_flag_serves_the_original_overviews_under_the_same_names(): void
+    {
+        config(['cockpit.overview_redirects_enabled' => false]);
+        // The flag is read when routes are registered, as after a cache rebuild.
+        Route::middleware('web')->group(base_path('routes/web.php'));
+        $user = User::factory()->create(['is_active' => true]);
+
+        foreach ([
+            '/dashboard/rtdc' => 'Dashboard/RTDC',
+            '/dashboard/perioperative' => 'Dashboard/Perioperative',
+            '/dashboard/emergency' => 'Dashboard/ED',
+            '/dashboard/improvement' => 'Dashboard/Improvement',
+            '/dashboard/transport' => 'Transport/Dashboard',
+        ] as $uri => $component) {
+            $this->actingAs($user)->get($uri)
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->component($component));
+        }
+        $this->test_legacy_overview_route_names_still_resolve();
     }
 
     public function test_legacy_overview_route_names_still_resolve(): void

@@ -1,9 +1,8 @@
 import React from 'react';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
-import { Head } from '@inertiajs/react';
-import { Button } from '@/Components/ui/button';
-import { Plus } from 'lucide-react';
+import { Head, Link } from '@inertiajs/react';
+import { NOT_RECORDED, pdsaDraftHref } from './PDSA/cycleRecord';
 
 const Opportunities = ({ opportunities = [] }) => {
   return (
@@ -13,13 +12,6 @@ const Opportunities = ({ opportunities = [] }) => {
         title="Improvement Opportunities"
         subtitle="Review and prioritize improvement opportunities"
       >
-        <div className="flex justify-end mb-6">
-          <Button className="flex items-center gap-2 bg-healthcare-primary hover:bg-healthcare-primary/90 text-white dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary-dark/90">
-            <Plus className="h-4 w-4" />
-            New Opportunity
-          </Button>
-        </div>
-
         {/* Opportunities Grid */}
         <div className="grid grid-cols-1 gap-6">
           {opportunities.map((opportunity, index) => (
@@ -27,7 +19,7 @@ const Opportunities = ({ opportunities = [] }) => {
               key={index}
               className="bg-healthcare-surface dark:bg-healthcare-surface-dark rounded-lg p-6 shadow-sm transition-colors duration-300"
             >
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between gap-4">
                 <div>
                   <h3 className="text-lg font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark mb-2 transition-colors duration-300">
                     {opportunity.title}
@@ -41,7 +33,7 @@ const Opportunities = ({ opportunities = [] }) => {
                         Department:
                       </span>{' '}
                       <span className="text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                        {opportunity.department}
+                        {opportunity.department || NOT_RECORDED}
                       </span>
                     </div>
                     <div>
@@ -49,7 +41,7 @@ const Opportunities = ({ opportunities = [] }) => {
                         Priority:
                       </span>{' '}
                       <span className="text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                        {opportunity.priority}
+                        {opportunity.priority || NOT_RECORDED}
                       </span>
                     </div>
                     <div>
@@ -57,19 +49,17 @@ const Opportunities = ({ opportunities = [] }) => {
                         Status:
                       </span>{' '}
                       <span className="text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                        {opportunity.status}
+                        {opportunity.status || NOT_RECORDED}
                       </span>
                     </div>
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm">
-                    Edit
-                  </Button>
-                  <Button variant="outline" size="sm">
-                    Start PDSA
-                  </Button>
-                </div>
+                <Link
+                  href={pdsaDraftHref({ title: opportunity.title, rationale: opportunity.description, source: 'opportunity' })}
+                  className="shrink-0 whitespace-nowrap text-sm text-healthcare-primary dark:text-healthcare-primary-dark hover:underline"
+                >
+                  Start a PDSA draft
+                </Link>
               </div>
             </div>
           ))}
@@ -79,15 +69,11 @@ const Opportunities = ({ opportunities = [] }) => {
         {opportunities.length === 0 && (
           <div className="text-center py-12">
             <h3 className="text-lg font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark mb-2">
-              No Opportunities Yet
+              No Opportunities Recorded
             </h3>
-            <p className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mb-6">
-              Create your first improvement opportunity to get started
+            <p className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+              Recorded improvement opportunities will appear here.
             </p>
-            <Button className="flex items-center gap-2 bg-healthcare-primary hover:bg-healthcare-primary/90 text-white dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary-dark/90">
-              <Plus className="h-4 w-4" />
-              Create First Opportunity
-            </Button>
           </div>
         )}
       </PageContentLayout>

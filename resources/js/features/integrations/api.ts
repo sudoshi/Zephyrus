@@ -240,7 +240,7 @@ const fhirConformanceSchema = z.union([
   observedFhirConformanceSchema,
 ]);
 
-const integrationControlPlaneSchema = z.object({
+export const integrationControlPlaneSchema = z.object({
   generatedAtIso: z.string(),
   status: z.string(),
   freshnessPolicy: z.object({

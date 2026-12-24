@@ -19,7 +19,7 @@ export interface CensusChipProps {
 export function CensusChip({ label, value, sub, status }: CensusChipProps) {
   const s = statusStyle(status);
   return (
-    <Surface className="flex flex-col gap-1 p-3" data-testid={`census-chip-${label}`}>
+    <Surface className="z-census flex flex-col gap-1 p-3" data-testid={`census-chip-${label}`}>
       <div className="flex items-start justify-between gap-2">
         <span className="min-w-0 truncate text-xs font-medium uppercase tracking-wide text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
           {label}

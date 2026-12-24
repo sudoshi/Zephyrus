@@ -10,6 +10,14 @@ describe('rtdc schemas', () => {
     expect(parsed.census.occupied).toBe(20);
   });
 
+  it('accepts unit types beyond the inpatient four, such as the procedural platform', () => {
+    const parsed = unitCensusSchema.parse({
+      unit_id: 2, name: 'Procedural Platform', type: 'periop', staffed_bed_count: 44,
+      census: { occupied: 0, available: 44, blocked: 0, acuity_adjusted_capacity: 44 },
+    });
+    expect(parsed.type).toBe('periop');
+  });
+
   it('rejects an invalid horizon on a prediction', () => {
     expect(() =>
       predictionSchema.parse({

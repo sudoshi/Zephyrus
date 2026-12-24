@@ -15,14 +15,13 @@ final class CarePathwayCatalogPageController extends Controller
 
     public function index(): Response
     {
+        // The menu links here as soon as the feature is on, so an empty catalog
+        // is a page state and not a missing page.
         $summary = $this->catalog->summary();
-        if ($summary === null) {
-            throw new NotFoundHttpException;
-        }
 
         return Inertia::render('CarePathways/Catalog/Index', [
             'initialSummary' => $summary,
-            'initialPathways' => $this->catalog->pathways(['page' => 1, 'per_page' => 25]),
+            'initialPathways' => $summary === null ? null : $this->catalog->pathways(['page' => 1, 'per_page' => 25]),
         ]);
     }
 

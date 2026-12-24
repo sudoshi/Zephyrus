@@ -5,12 +5,13 @@ import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
 import { Section, MetricGrid, Panel, EmptyState, metric } from '@/Components/system';
 import BarChart from '@/Components/Dashboard/Charts/BarChart';
+import { SimulatedFieldsNote } from '@/Components/Operations/OperationalDataState';
 
 // ED Resource Management rebuilt on the gold-standard design system: the KPI wall
 // is one MetricGrid of KpiTiles, the resource inventory table and the
 // capacity-vs-demand chart live in Panels under Section headers. All values are
-// server-computed from the live `prod` schema (ResourceService over seeded
-// census activity); the page renders an empty state rather than fabricating data.
+// server-computed from the live `prod` schema (ResourceManagementService). A
+// missing staffing plan reads as unknown, never as full coverage.
 
 // Status token name -> the paired text + chip classes (color is never the only
 // signal; every status is rendered alongside a label and an icon).
@@ -80,7 +81,8 @@ export default function Resources({
     summary = null,
     resources = [],
     capacityChart = null,
-    generatedAt = null,
+    simulatedFields = [],
+    observedAt = null,
 }) {
     const hasData = resources.length > 0;
 
@@ -126,17 +128,9 @@ export default function Resources({
         []
     );
 
-    const generatedLabel = useMemo(() => {
-        if (!generatedAt) return null;
-        try {
-            return new Date(generatedAt).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-            });
-        } catch {
-            return null;
-        }
-    }, [generatedAt]);
+    const observedLabel = observedAt
+        ? new Date(observedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+        : null;
 
     const kpiMetrics = summary
         ? [
@@ -153,17 +147,25 @@ export default function Resources({
                   definition: 'Clean, staffed ED beds immediately available for placement.',
               }),
               metric({
-                  key: 'nurse-coverage', label: 'Nurse Coverage', value: Number(summary.nurseCoverage.value ?? 0), unit: '%',
-                  status: kpiStatus(summary.nurseCoverage.status),
-                  caption: `${summary.nurseCoverage.present} present · ${summary.nurseCoverage.required} required`,
-                  definition: 'Nurses present against the required staffing level for current census.',
+                  key: 'nurse-coverage', label: 'Nurse Coverage', value: Number(summary.nurseCoverage?.value ?? 0),
+                  ...(summary.nurseCoverage
+                      ? {
+                            unit: '%', status: kpiStatus(summary.nurseCoverage.status),
+                            caption: `${summary.nurseCoverage.present} present · ${summary.nurseCoverage.required} required`,
+                        }
+                      : { display: '—', status: 'neutral', caption: 'No staffing plan is recorded for this shift' }),
+                  definition: 'Nurses present against the count required by the recorded staffing plan for this shift.',
               }),
-              metric({
-                  key: 'equipment-in-use', label: 'Equipment In Use', value: Number(summary.equipmentUtilization.value ?? 0), unit: '%',
-                  status: kpiStatus(summary.equipmentUtilization.status), goodWhenDown: true,
-                  caption: `${summary.equipmentUtilization.inUse} active · ${summary.equipmentUtilization.total} units total`,
-                  definition: 'Share of tracked ED equipment currently in active use.',
-              }),
+              ...(summary.equipmentUtilization
+                  ? [
+                        metric({
+                            key: 'equipment-in-use', label: 'Equipment In Use', value: Number(summary.equipmentUtilization.value ?? 0), unit: '%',
+                            status: kpiStatus(summary.equipmentUtilization.status), goodWhenDown: true,
+                            caption: `${summary.equipmentUtilization.inUse} active · ${summary.equipmentUtilization.total} units total`,
+                            definition: 'Share of ED equipment in active use.',
+                        }),
+                    ]
+                  : []),
           ]
         : [];
 
@@ -172,12 +174,12 @@ export default function Resources({
             <Head title="Resource Management - Emergency" />
             <PageContentLayout
                 title="Resource Management"
-                subtitle="ED bed, staffing, and equipment capacity against live demand"
+                subtitle="ED bed and staffing capacity against current demand"
                 headerContent={
-                    generatedLabel && (
+                    observedLabel && (
                         <div className="flex items-center gap-1.5 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                             <Icon icon="heroicons:clock" className="h-4 w-4" />
-                            <span className="tabular-nums">Updated {generatedLabel}</span>
+                            <span className="tabular-nums">Census observed {observedLabel}</span>
                         </div>
                     )
                 }
@@ -191,6 +193,7 @@ export default function Resources({
                     </Panel>
                 ) : (
                     <div className="flex flex-col gap-5">
+                        <SimulatedFieldsNote fields={simulatedFields} />
                         <Section title="Capacity overview" icon="heroicons:squares-2x2"
                                  summary={`${summary.occupancy.value}% occupancy · ${summary.availableBeds.value} beds open`}>
                             <MetricGrid metrics={kpiMetrics} />

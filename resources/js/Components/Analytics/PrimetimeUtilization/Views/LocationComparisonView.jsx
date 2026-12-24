@@ -5,10 +5,11 @@ import Panel from '../../../ui/Panel';
 import getChartTheme from '@/utils/chartTheme';
 import { useDarkMode } from '@/Contexts/DarkModeContext';
 
+const formatPercent = (value) => (value === null || value === undefined ? 'Not recorded' : `${value.toFixed(1)}%`);
+
 const LocationComparisonView = ({ filters, data }) => {
   // Extract filter values
-  const { selectedHospital, selectedLocation, selectedSpecialty, dateRange } = filters;
-  // Live payload (prop) with the bundled mock as the default fallback.
+  const { selectedHospital, selectedLocation, selectedSpecialty } = filters;
   const mockPrimetimeUtilization = data;
   const { isDarkMode } = useDarkMode();
   
@@ -25,13 +26,12 @@ const LocationComparisonView = ({ filters, data }) => {
     
     return filteredLocations.map(([location, data]) => ({
       name: location,
-      primeTimeUtilization: data?.primeTimeUtilization || 0,
-      nonPrimeTimePercentage: data?.nonPrimeTimePercentage || 0,
-      totalCases: data?.totalCases || 0,
-      casesInPrimeTime: data?.casesInPrimeTime || 0,
-      casesInNonPrimeTime: data?.casesInNonPrimeTime || 0
+      primeTimeUtilization: data.primeTimeUtilization,
+      nonPrimeTimePercentage: data.nonPrimeTimePercentage,
+      totalCases: data.totalCases,
+      casesInNonPrimeTime: data.casesInNonPrimeTime
     }));
-  }, [selectedHospital, selectedLocation, selectedSpecialty, dateRange]);
+  }, [selectedHospital, selectedLocation, selectedSpecialty]);
   
   // Format pie chart data
   const pieChartData = useMemo(() => {
@@ -183,7 +183,7 @@ const LocationComparisonView = ({ filters, data }) => {
           </div>
         </Panel>
 
-        <Panel title="Cases in Non-Prime Time by Location" isSubpanel dropLightIntensity="medium">
+        <Panel title="Cases in Non-Prime Time by Location (estimate)" isSubpanel dropLightIntensity="medium">
           <div className="h-96 bg-healthcare-surface dark:bg-healthcare-surface-dark rounded-lg p-4">
             <ResponsiveBar
               data={locationData}
@@ -237,18 +237,18 @@ const LocationComparisonView = ({ filters, data }) => {
                 <th className="p-2 border text-center">Non-Prime Time %</th>
                 <th className="p-2 border text-center">Total Cases</th>
                 <th className="p-2 border text-center">Cases in Prime Time</th>
-                <th className="p-2 border text-center">Cases in Non-Prime Time</th>
+                <th className="p-2 border text-center">Cases in Non-Prime Time (estimate)</th>
               </tr>
             </thead>
             <tbody>
               {locationData.map(location => (
                 <tr key={location.name} className="bg-healthcare-surface dark:bg-healthcare-surface-dark border-b border-healthcare-border dark:border-healthcare-border-dark">
                   <td className="p-2 border">{location.name}</td>
-                  <td className="p-2 border text-center">{location.primeTimeUtilization.toFixed(1)}%</td>
-                  <td className="p-2 border text-center">{location.nonPrimeTimePercentage.toFixed(1)}%</td>
+                  <td className="p-2 border text-center">{formatPercent(location.primeTimeUtilization)}</td>
+                  <td className="p-2 border text-center">{formatPercent(location.nonPrimeTimePercentage)}</td>
                   <td className="p-2 border text-center">{location.totalCases}</td>
                   <td className="p-2 border text-center">{location.casesInPrimeTime}</td>
-                  <td className="p-2 border text-center">{location.casesInNonPrimeTime}</td>
+                  <td className="p-2 border text-center">{location.casesInNonPrimeTime ?? 'Not recorded'}</td>
                 </tr>
               ))}
             </tbody>

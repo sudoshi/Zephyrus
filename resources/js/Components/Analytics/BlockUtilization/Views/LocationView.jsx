@@ -43,8 +43,8 @@ const LocationView = ({ filters, data }) => {
     if (!filteredData || filteredData.length === 0) {
       return {
         totalLocations: 0,
-        averageUtilization: 0,
-        highestLocation: { name: 'N/A', utilization: 0 }
+        averageUtilization: null,
+        highestLocation: null
       };
     }
     
@@ -55,7 +55,7 @@ const LocationView = ({ filters, data }) => {
     // Find location with highest utilization
     const highestLocation = filteredData.reduce((highest, current) => 
       (current.utilization > highest.utilization) ? current : highest
-    , { name: 'N/A', utilization: 0 });
+    );
     
     return {
       totalLocations,
@@ -91,7 +91,7 @@ const LocationView = ({ filters, data }) => {
         />
         <MetricCard 
           title="Highest Location" 
-          value={`${metrics.highestLocation.name} (${formatPercentage(metrics.highestLocation.utilization)})`} 
+          value={metrics.highestLocation ? `${metrics.highestLocation.name} (${formatPercentage(metrics.highestLocation.utilization)})` : 'N/A'} 
           icon="arrow-up-right"
           iconColor="text-healthcare-info dark:text-healthcare-info-dark"
           isSubpanel={true}
@@ -190,11 +190,7 @@ const LocationView = ({ filters, data }) => {
                   </div>
                   <div className="w-full bg-healthcare-border dark:bg-healthcare-border-dark rounded-full h-2.5">
                     <div
-                      className={`h-2.5 rounded-full ${
-                        location.utilization > 75 ? 'bg-healthcare-success dark:bg-healthcare-success-dark' :
-                        location.utilization > 70 ? 'bg-healthcare-info dark:bg-healthcare-info-dark' :
-                        location.utilization > 65 ? 'bg-healthcare-warning dark:bg-healthcare-warning-dark' : 'bg-healthcare-critical dark:bg-healthcare-critical-dark'
-                      }`}
+                      className="h-2.5 rounded-full bg-healthcare-info dark:bg-healthcare-info-dark"
                       style={{ width: `${location.utilization}%` }}
                     ></div>
                   </div>
@@ -206,8 +202,8 @@ const LocationView = ({ filters, data }) => {
 
       <div className="mt-6">
         <Panel title="Location Insights" isSubpanel={true} dropLightIntensity="medium">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Panel title="Service Distribution by Location" isSubpanel={true} dropLightIntensity="subtle">
+          <div className="grid grid-cols-1 gap-4">
+            <Panel title="Highest In-Block Services by Location" isSubpanel={true} dropLightIntensity="subtle">
               <div className="space-y-4">
                 {filteredData.map((location, index) => (
                   <div key={index} className="border-b pb-3 last:border-0">
@@ -223,29 +219,6 @@ const LocationView = ({ filters, data }) => {
                   </div>
                 ))}
               </div>
-            </Panel>
-            
-            <Panel title="Location Recommendations" isSubpanel={true} dropLightIntensity="subtle">
-              <ul className="space-y-2">
-                <li className="p-2 bg-healthcare-info/10 dark:bg-healthcare-info-dark/20 rounded">
-                  <h4 className="font-medium text-healthcare-info dark:text-healthcare-info-dark mb-1">Cross-Location Standardization</h4>
-                  <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    Implement standardized scheduling practices across all locations to reduce variability in utilization rates.
-                  </p>
-                </li>
-                <li className="p-2 bg-healthcare-success/10 dark:bg-healthcare-success-dark/20 rounded">
-                  <h4 className="font-medium text-healthcare-success dark:text-healthcare-success-dark mb-1">Resource Allocation</h4>
-                  <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    Analyze staffing models at VORH JRI OR to identify best practices that can be applied to other locations.
-                  </p>
-                </li>
-                <li className="p-2 bg-healthcare-warning/10 dark:bg-healthcare-warning-dark/20 rounded">
-                  <h4 className="font-medium text-healthcare-warning dark:text-healthcare-warning-dark mb-1">MARH OR Improvement</h4>
-                  <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    Focus on improving block allocation at MARH OR, which shows the lowest utilization among all locations.
-                  </p>
-                </li>
-              </ul>
             </Panel>
           </div>
         </Panel>
@@ -270,7 +243,7 @@ const LocationView = ({ filters, data }) => {
                     Non-Prime
                   </th>
                   <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark uppercase tracking-wider">
-                    Trend
+                    Change, Later vs. Earlier Half
                   </th>
                 </tr>
               </thead>
@@ -290,7 +263,7 @@ const LocationView = ({ filters, data }) => {
                       {formatPercentage(location.nonPrimePercentage)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                      {location.utilizationTrend}
+                      {location.utilizationTrend ?? 'Not recorded'}
                     </td>
                   </tr>
                 ))}

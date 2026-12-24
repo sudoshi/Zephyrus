@@ -5,10 +5,11 @@ import Panel from '../../../ui/Panel';
 import getChartTheme from '@/utils/chartTheme';
 import { useDarkMode } from '@/Contexts/DarkModeContext';
 
+const formatPercent = (value) => (value === null || value === undefined ? 'Not recorded' : `${value.toFixed(1)}%`);
+
 const ProviderAnalysisView = ({ filters, data }) => {
   // Extract filter values
   const { selectedHospital, selectedLocation, selectedSpecialty, dateRange } = filters;
-  // Live payload (prop) with the bundled mock as the default fallback.
   const mockPrimetimeUtilization = data;
   const { isDarkMode } = useDarkMode();
   
@@ -30,9 +31,8 @@ const ProviderAnalysisView = ({ filters, data }) => {
         service: data.service,
         primeTimeUtilization: data.primeTimeUtilization,
         nonPrimeTimePercentage: data.nonPrimeTimePercentage,
-        totalCases: data.totalCases || 0,
-        casesInPrimeTime: data.casesInPrimeTime || 0,
-        casesInNonPrimeTime: data.casesInNonPrimeTime || 0
+        totalCases: data.totalCases,
+        casesInNonPrimeTime: data.casesInNonPrimeTime
       }));
   }, [selectedHospital, selectedLocation, selectedSpecialty, dateRange]);
   
@@ -194,7 +194,7 @@ const ProviderAnalysisView = ({ filters, data }) => {
           </div>
         </Panel>
 
-        <Panel title="Cases in Non-Prime Time by Provider" isSubpanel dropLightIntensity="medium">
+        <Panel title="Cases in Non-Prime Time by Provider (estimate)" isSubpanel dropLightIntensity="medium">
           <div className="h-96 bg-healthcare-surface dark:bg-healthcare-surface-dark rounded-lg p-4">
             <ResponsiveBar
               data={providerData.slice(0, 10)} // Limit to top 10 for readability
@@ -248,7 +248,7 @@ const ProviderAnalysisView = ({ filters, data }) => {
                 <th className="p-2 border text-center">Prime Time Utilization</th>
                 <th className="p-2 border text-center">Non-Prime Time %</th>
                 <th className="p-2 border text-center">Total Cases</th>
-                <th className="p-2 border text-center">Cases in Non-Prime Time</th>
+                <th className="p-2 border text-center">Cases in Non-Prime Time (estimate)</th>
               </tr>
             </thead>
             <tbody>
@@ -256,10 +256,10 @@ const ProviderAnalysisView = ({ filters, data }) => {
                 <tr key={provider.id} className="bg-healthcare-surface border-b border-healthcare-border dark:bg-healthcare-surface-dark dark:border-healthcare-border-dark">
                   <td className="p-2 border">{provider.id}</td>
                   <td className="p-2 border">{provider.service}</td>
-                  <td className="p-2 border text-center">{provider.primeTimeUtilization.toFixed(1)}%</td>
-                  <td className="p-2 border text-center">{provider.nonPrimeTimePercentage.toFixed(1)}%</td>
+                  <td className="p-2 border text-center">{formatPercent(provider.primeTimeUtilization)}</td>
+                  <td className="p-2 border text-center">{formatPercent(provider.nonPrimeTimePercentage)}</td>
                   <td className="p-2 border text-center">{provider.totalCases}</td>
-                  <td className="p-2 border text-center">{provider.casesInNonPrimeTime}</td>
+                  <td className="p-2 border text-center">{provider.casesInNonPrimeTime ?? 'Not recorded'}</td>
                 </tr>
               ))}
             </tbody>

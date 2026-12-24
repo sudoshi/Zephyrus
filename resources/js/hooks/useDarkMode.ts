@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
 interface HealthcareThemeColors {
@@ -44,28 +44,41 @@ export const HEALTHCARE_COLORS: HealthcareColors = {
   }
 };
 
-export const useDarkMode = (): [boolean, Dispatch<SetStateAction<boolean>>] => {
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-    const savedMode = localStorage.getItem('darkMode');
-    // If no preference is stored, use dark mode by default
-    // or check system preferences
-    if (savedMode === null) {
-      const prefersDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      return prefersDarkMode || true; // Default to dark mode even if system doesn't prefer it
-    }
-    return savedMode === 'true' || JSON.parse(savedMode);
-  });
+// One preference shared by every caller. Per-component state left charts and
+// surfaces on the old theme after the navbar toggle changed it.
+const STORAGE_KEY = 'darkMode';
+const listeners = new Set<() => void>();
+const storedPreference = (): boolean => localStorage.getItem(STORAGE_KEY) !== 'false';
+let isDark: boolean | null = null;
 
-  useEffect(() => {
-    localStorage.setItem('darkMode', JSON.stringify(isDarkMode));
-    if (isDarkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, [isDarkMode]);
+function applyPreference(dark: boolean): void {
+  localStorage.setItem(STORAGE_KEY, String(dark));
+  document.documentElement.classList.toggle('dark', dark);
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+
+  return () => {
+    listeners.delete(listener);
+    // AuthenticatedLayout keeps its own copy, so read storage again next time.
+    if (listeners.size === 0) isDark = null;
+  };
+}
+
+const getSnapshot = (): boolean => (isDark ??= storedPreference());
+
+const setIsDarkMode: Dispatch<SetStateAction<boolean>> = (next) => {
+  isDark = typeof next === 'function' ? next(getSnapshot()) : next;
+  applyPreference(isDark);
+  listeners.forEach((listener) => listener());
+};
+
+export const useDarkMode = (): [boolean, Dispatch<SetStateAction<boolean>>] => {
+  const isDarkMode = useSyncExternalStore(subscribe, getSnapshot, () => true);
+
+  // Auth pages force the dark class, so restore the preference on mount.
+  useEffect(() => applyPreference(isDarkMode), [isDarkMode]);
 
   return [isDarkMode, setIsDarkMode];
 };
-
-// Default export removed to standardize on named exports only

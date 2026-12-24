@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { Card } from '@/Components/ui/flowbite';
 import { Clock, BarChart2, TrendingUp, Users } from 'lucide-react';
 import { formatDurationMinutes } from '@/lib/duration';
+import { BandedFigure } from './BandedFigure';
 
 /**
  * Component for displaying efficiency metrics in the OR Utilization Dashboard
@@ -15,21 +16,18 @@ const EfficiencyMetricsCard = ({
   className = ''
 }) => {
   // Format values for display
-  const formattedEfficiencyRatio = efficiencyRatio ? `${efficiencyRatio.toFixed(1)}%` : 'N/A';
-  const formattedCasesPerDay = casesPerDay ? casesPerDay.toFixed(1) : 'N/A';
-  const formattedTurnoverTime = formatDurationMinutes(turnoverTime, 'N/A');
-  const formattedCaseDuration = formatDurationMinutes(caseDuration, 'N/A');
+  const formattedEfficiencyRatio = efficiencyRatio == null ? 'Not recorded' : `${efficiencyRatio.toFixed(1)}%`;
+  const formattedCasesPerDay = casesPerDay == null ? 'Not recorded' : casesPerDay.toFixed(1);
+  const formattedTurnoverTime = formatDurationMinutes(turnoverTime, 'Not recorded');
+  const formattedCaseDuration = formatDurationMinutes(caseDuration, 'Not recorded');
   
-  // Determine color based on efficiency ratio
-  const getEfficiencyColor = (ratio) => {
-    if (!ratio) return 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark';
-    if (ratio >= 85) return 'text-healthcare-success dark:text-healthcare-success-dark';
-    if (ratio >= 75) return 'text-healthcare-info dark:text-healthcare-info-dark';
-    if (ratio >= 65) return 'text-healthcare-warning dark:text-healthcare-warning-dark';
-    return 'text-healthcare-critical dark:text-healthcare-critical-dark';
+  const efficiencyBand = (ratio) => {
+    if (ratio == null) return null;
+    if (ratio >= 85) return { tone: 'success', label: '85% or more' };
+    if (ratio >= 75) return null;
+    if (ratio >= 65) return { tone: 'warning', label: 'Below 75%' };
+    return { tone: 'critical', label: 'Below 65%' };
   };
-  
-  const efficiencyColor = getEfficiencyColor(efficiencyRatio);
   
   return (
     <Card className={`healthcare-card ${className}`}>
@@ -49,9 +47,7 @@ const EfficiencyMetricsCard = ({
               Efficiency Ratio
             </span>
           </div>
-          <div className={`text-2xl font-semibold ${efficiencyColor}`}>
-            {formattedEfficiencyRatio}
-          </div>
+          <BandedFigure value={formattedEfficiencyRatio} band={efficiencyBand(efficiencyRatio)} recorded={efficiencyRatio != null} size="text-2xl" />
           <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mt-1">
             Case time / (Case time + Turnover)
           </div>
@@ -65,7 +61,7 @@ const EfficiencyMetricsCard = ({
               Cases Per Day
             </span>
           </div>
-          <div className="text-2xl font-semibold text-healthcare-primary dark:text-healthcare-primary-dark">
+          <div className="text-2xl font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
             {formattedCasesPerDay}
           </div>
           <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mt-1">
@@ -104,27 +100,6 @@ const EfficiencyMetricsCard = ({
             Time in OR
           </div>
         </div>
-      </div>
-      
-      {/* Efficiency Tips */}
-      <div className="mt-4 pt-4 border-t border-healthcare-border dark:border-healthcare-border-dark">
-        <h4 className="text-sm font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark mb-2">
-          Efficiency Insights
-        </h4>
-        <ul className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark space-y-1">
-          <li className="flex items-start">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark mt-1.5 mr-2"></span>
-            <span>Reducing turnover time by {formatDurationMinutes(5)} could increase efficiency ratio by approximately 2-3%.</span>
-          </li>
-          <li className="flex items-start">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark mt-1.5 mr-2"></span>
-            <span>Industry benchmark for efficiency ratio is 80-85% for similar facilities.</span>
-          </li>
-          <li className="flex items-start">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark mt-1.5 mr-2"></span>
-            <span>Consider parallel processing for room preparation to reduce turnover time.</span>
-          </li>
-        </ul>
       </div>
     </Card>
   );

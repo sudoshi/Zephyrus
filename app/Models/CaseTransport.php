@@ -106,7 +106,7 @@ class CaseTransport extends Model
     public function getDurationAttribute()
     {
         if ($this->actual_start && $this->actual_end) {
-            return $this->actual_end->diffInMinutes($this->actual_start);
+            return $this->actual_start->diffInMinutes($this->actual_end);
         }
 
         return null;

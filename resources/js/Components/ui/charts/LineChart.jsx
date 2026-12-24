@@ -20,6 +20,7 @@ import { useHealthcareColorSchemes } from '../NivoThemeProvider';
  * @param {string} [props.yScale] - Y scale configuration
  * @param {string} [props.curve="linear"] - Curve interpolation (linear, monotoneX, etc.)
  * @param {string} [props.className] - Additional CSS classes
+ * @param {string} [props.ariaLabel] - Text alternative (Nivo's own line chart takes none)
  * @returns {React.ReactElement} LineChart component
  */
 export function LineChart({
@@ -37,6 +38,7 @@ export function LineChart({
   yScale = { type: 'linear', min: 'auto', max: 'auto', stacked: false, reverse: false },
   curve = "linear",
   className = "",
+  ariaLabel,
   ...props
 }) {
   // Default legends configuration
@@ -74,7 +76,7 @@ export function LineChart({
   const colors = healthcareColorSchemes[colorScheme] || healthcareColorSchemes.primary;
 
   return (
-    <div className={`h-80 w-full ${className}`}>
+    <div className={`h-80 w-full ${className}`} role="img" aria-label={ariaLabel ?? `Line chart: ${data.map((series) => series.id).join(', ')}`}>
       <ResponsiveLine
         data={data}
         margin={margin}
@@ -113,6 +115,7 @@ export function LineChart({
         useMesh={useMesh}
         enableSlices={enableSlices}
         legends={legends || defaultLegends}
+        role="presentation"
         {...props}
       />
     </div>

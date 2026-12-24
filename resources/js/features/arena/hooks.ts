@@ -96,8 +96,8 @@ export function useArenaNarrative(enabled: boolean) {
   });
 }
 
-// The 48-Hour Flow Review artifact. `retry: false` because the /review endpoint
-// may 404 until the backend loop ships — the movement falls back to the fixture.
+// The 48-Hour Flow Review artifact. `retry: false` because the endpoint answers 503
+// with a reason when no review exists, which the movement shows.
 export function useArenaReview(windowRef?: string) {
   return useQuery<unknown>({
     queryKey: ['arena', 'review', windowRef ?? 'latest'],

@@ -55,7 +55,7 @@ export function Panel({ title, accent, timestamp, meta, onDrill, children, class
   );
 
   return (
-    <Surface className={`flex flex-col gap-2 p-4 ${className}`}>
+    <Surface className={`z-domain flex flex-col gap-2 p-4 ${className}`}>
       {onDrill ? (
         <button
           type="button"

@@ -36,6 +36,7 @@ describe('ExecutiveBriefPanel', () => {
       mutate: vi.fn(),
       isPending: false,
       data: {
+        agentRunId: 42,
         agentKey: 'executive_briefing_agent',
         output: {
           headline: 'House strained: ED boarding is the constraint.',
@@ -50,6 +51,6 @@ describe('ExecutiveBriefPanel', () => {
     render(<ExecutiveBriefPanel />);
     expect(screen.getByText('House strained: ED boarding is the constraint.')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Critical' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /full brief/i })).toHaveAttribute('href', '/ops/executive-brief');
+    expect(screen.getByRole('link', { name: /full brief/i })).toHaveAttribute('href', '/ops/executive-brief?run=42');
   });
 });

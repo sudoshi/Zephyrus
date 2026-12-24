@@ -15,10 +15,8 @@ use Illuminate\Support\Facades\DB;
  * Output shape:
  *   [
  *     'metrics' => [
- *       'totalBlocks' => ['value' => int,    'trend' => int,   'trendLabel' => string],
- *       'utilization' => ['value' => string, 'trend' => float, 'trendLabel' => string],
- *       'released'    => ['value' => int,    'trend' => int,   'trendLabel' => string],
- *       'requests'    => ['value' => int,    'trend' => int,   'trendLabel' => string],
+ *       'totalBlocks' => int, 'recordedBlocks' => int, 'utilization' => ?float,
+ *       'utilizationChange' => ?float, 'below70' => ?int, 'atLeast90' => ?int,
  *     ],
  *     'calendar' => [
  *       'rangeLabel' => string,
@@ -36,28 +34,20 @@ use Illuminate\Support\Facades\DB;
  *   ]
  *
  * Design notes:
- *  - Deterministic and safe on empty tables (returns plausible zeros + empty
- *    calendar, never throws).
+ *  - Safe on empty tables: a figure nobody recorded is null, never zero.
  *  - Respects soft deletes (is_deleted = false) on every table.
- *  - Trends are derived by splitting the available block window chronologically
- *    (recent half vs earlier half) so the comparison arrow is meaningful
- *    without a hardcoded baseline.
- *  - "Released" = blocks whose utilization fell below the release threshold
- *    (underutilized capacity that would normally be released back to the pool).
- *  - "Requests" = derived pending-allocation demand: one request per released
- *    block plus one per fully-saturated block (>= saturation threshold), a
- *    deterministic proxy for outstanding block-time requests since the schema
- *    has no dedicated request ledger for block time.
+ *  - The utilization change compares the later half of the block dates with the
+ *    earlier half.
+ *  - No table records block releases or requests for block time, so the page
+ *    reports how many blocks sit in the lowest and highest utilization bands.
  *  - Status tiers ration color (success/info/warning) by utilization and pair
  *    with a label so status is never conveyed by color alone.
  */
 class BlockScheduleService
 {
-    /** Below this utilization a block is considered released (underutilized). */
-    private const RELEASE_THRESHOLD = 70.0;
+    private const LOW_BAND = 70.0;
 
-    /** At/above this utilization a block is saturated (drives request demand). */
-    private const SATURATION_THRESHOLD = 90.0;
+    private const HIGH_BAND = 90.0;
 
     /** @return array<string,mixed> */
     public function build(): array
@@ -65,15 +55,14 @@ class BlockScheduleService
         $window = $this->dataWindow();
 
         return [
-            'metrics' => $this->metrics($window),
+            'metrics' => $this->metrics($window['split']),
             'calendar' => $this->calendar($window),
         ];
     }
 
     // -----------------------------------------------------------------------
-    // Working window — anchor on the block_templates date span. Recent half is
-    // the later portion of the span; prior half is the earlier portion. Empty
-    // tables short-circuit every downstream query to zeros.
+    // Working window — anchor on the block_templates date span. Dates after the
+    // split are the later half; the split date and before are the earlier half.
     // -----------------------------------------------------------------------
 
     /** @return array{min:?string,max:?string,split:?string,hasData:bool} */
@@ -106,111 +95,37 @@ class BlockScheduleService
     // Metric cards
     // -----------------------------------------------------------------------
 
-    /**
-     * @param  array{min:?string,max:?string,split:?string,hasData:bool}  $w
-     * @return array<string,mixed>
-     */
-    private function metrics(array $w): array
+    /** @return array{totalBlocks:int,recordedBlocks:int,utilization:float|null,utilizationChange:float|null,below70:int|null,atLeast90:int|null} */
+    private function metrics(?string $split): array
     {
-        if (! $w['hasData']) {
-            return [
-                'totalBlocks' => ['value' => 0, 'trend' => 0, 'trendLabel' => 'vs. last period'],
-                'utilization' => ['value' => '0%', 'trend' => 0, 'trendLabel' => 'vs. target'],
-                'released' => ['value' => 0, 'trend' => 0, 'trendLabel' => 'vs. last period'],
-                'requests' => ['value' => 0, 'trend' => 0, 'trendLabel' => 'pending'],
-            ];
-        }
-
-        $now = $this->aggregate($w['split'], $w['max']);
-        $prior = $this->aggregate($w['min'], $this->dayBefore($w['split']));
-
-        $blocksTrend = (int) ($now->total_blocks - $prior->total_blocks);
-        $utilTrend = round((float) $now->avg_util - (float) $prior->avg_util, 1);
-        $releasedTrend = (int) ($now->released - $prior->released);
-        $requestsTrend = (int) ($now->requests - $prior->requests);
-
-        return [
-            'totalBlocks' => [
-                'value' => (int) $now->total_blocks_all,
-                'trend' => $blocksTrend,
-                'trendLabel' => 'vs. last period',
-            ],
-            'utilization' => [
-                'value' => ((int) round((float) $now->avg_util_all)).'%',
-                'trend' => $utilTrend,
-                'trendLabel' => 'vs. target',
-            ],
-            'released' => [
-                'value' => (int) $now->released_all,
-                'trend' => $releasedTrend,
-                'trendLabel' => 'vs. last period',
-            ],
-            'requests' => [
-                'value' => (int) $now->requests_all,
-                'trend' => $requestsTrend,
-                'trendLabel' => 'pending',
-            ],
-        ];
-    }
-
-    /**
-     * Aggregate block counts + utilization for a date range, plus the
-     * whole-dataset ("_all") values used as the headline numbers. The headline
-     * is dataset-wide so it is never an artificial half-window slice; the
-     * windowed values feed the trend comparison only.
-     *
-     * @return object{total_blocks:int,avg_util:float,released:int,requests:int,total_blocks_all:int,avg_util_all:float,released_all:int,requests_all:int}
-     */
-    private function aggregate(?string $from, ?string $to): object
-    {
-        $zero = (object) [
-            'total_blocks' => 0, 'avg_util' => 0.0, 'released' => 0, 'requests' => 0,
-            'total_blocks_all' => 0, 'avg_util_all' => 0.0, 'released_all' => 0, 'requests_all' => 0,
-        ];
-
-        if ($from === null || $to === null) {
-            return $zero;
-        }
-
         $row = DB::selectOne(
-            'SELECT
-                 COUNT(*) FILTER (WHERE bt.block_date >= ? AND bt.block_date <= ?) AS total_blocks,
-                 COALESCE(AVG(bu.utilization_percentage) FILTER (WHERE bt.block_date >= ? AND bt.block_date <= ?), 0) AS avg_util,
-                 COUNT(*) FILTER (WHERE bt.block_date >= ? AND bt.block_date <= ? AND bu.utilization_percentage < ?::numeric) AS released,
-                 COUNT(*) FILTER (WHERE bt.block_date >= ? AND bt.block_date <= ? AND (bu.utilization_percentage < ?::numeric OR bu.utilization_percentage >= ?::numeric)) AS requests,
-                 COUNT(*) AS total_blocks_all,
-                 COALESCE(AVG(bu.utilization_percentage), 0) AS avg_util_all,
-                 COUNT(*) FILTER (WHERE bu.utilization_percentage < ?::numeric) AS released_all,
-                 COUNT(*) FILTER (WHERE bu.utilization_percentage < ?::numeric OR bu.utilization_percentage >= ?::numeric) AS requests_all
+            'SELECT COUNT(*) AS total_blocks,
+                    COUNT(bu.utilization_percentage) AS recorded,
+                    AVG(bu.utilization_percentage) AS util,
+                    AVG(bu.utilization_percentage) FILTER (WHERE bt.block_date > ?::date) AS util_later,
+                    AVG(bu.utilization_percentage) FILTER (WHERE bt.block_date <= ?::date) AS util_earlier,
+                    COUNT(*) FILTER (WHERE bu.utilization_percentage < ?::numeric) AS below_70,
+                    COUNT(*) FILTER (WHERE bu.utilization_percentage >= ?::numeric) AS at_least_90
              FROM prod.block_templates bt
              LEFT JOIN prod.block_utilization bu
                     ON bu.block_id = bt.block_id
                    AND bu.date = bt.block_date
                    AND bu.is_deleted = false
              WHERE bt.is_deleted = false',
-            [
-                $from, $to,                                                 // total_blocks
-                $from, $to,                                                 // avg_util
-                $from, $to, self::RELEASE_THRESHOLD,                          // released
-                $from, $to, self::RELEASE_THRESHOLD, self::SATURATION_THRESHOLD, // requests
-                self::RELEASE_THRESHOLD,                                      // released_all
-                self::RELEASE_THRESHOLD, self::SATURATION_THRESHOLD,         // requests_all
-            ]
+            [$split, $split, self::LOW_BAND, self::HIGH_BAND]
         );
 
-        if ($row === null) {
-            return $zero;
-        }
+        $recorded = (int) $row->recorded;
 
-        return (object) [
-            'total_blocks' => (int) $row->total_blocks,
-            'avg_util' => (float) $row->avg_util,
-            'released' => (int) $row->released,
-            'requests' => (int) $row->requests,
-            'total_blocks_all' => (int) $row->total_blocks_all,
-            'avg_util_all' => (float) $row->avg_util_all,
-            'released_all' => (int) $row->released_all,
-            'requests_all' => (int) $row->requests_all,
+        return [
+            'totalBlocks' => (int) $row->total_blocks,
+            'recordedBlocks' => $recorded,
+            'utilization' => $recorded > 0 ? round((float) $row->util, 1) : null,
+            'utilizationChange' => $row->util_later !== null && $row->util_earlier !== null
+                ? round((float) $row->util_later - (float) $row->util_earlier, 1)
+                : null,
+            'below70' => $recorded > 0 ? (int) $row->below_70 : null,
+            'atLeast90' => $recorded > 0 ? (int) $row->at_least_90 : null,
         ];
     }
 
@@ -341,15 +256,10 @@ class BlockScheduleService
         if ($util >= 85) {
             return ['success', 'Optimal'];
         }
-        if ($util >= self::RELEASE_THRESHOLD) {
+        if ($util >= self::LOW_BAND) {
             return ['info', 'On track'];
         }
 
         return ['warning', 'Underutilized'];
-    }
-
-    private function dayBefore(?string $date): ?string
-    {
-        return $date === null ? null : Carbon::parse($date)->subDay()->toDateString();
     }
 }

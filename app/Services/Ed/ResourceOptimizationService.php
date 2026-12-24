@@ -15,11 +15,10 @@ use Illuminate\Support\Facades\DB;
  * historical acuity mix, expressed as required nurses / providers / beds by hour
  * versus what is currently available.
  *
- * All figures are computed from the live `prod.ed_visits` table (is_deleted = false)
- * plus a deterministic capacity baseline. The forecast is derived from the historical
- * hourly arrival profile and ESI mix, so the same database produces the same page on
- * every render (no randomness). Safe on empty tables — returns zeros / empty arrays
- * and never throws. Query idioms mirror App\Services\Dashboard\EdDashboardService.
+ * Demand comes from the hourly arrival profile and ESI mix in prod.ed_visits,
+ * converted with the productivity baselines below. Supply comes from the recorded
+ * staffing plan and census. Without arrivals there is no forecast; without a plan
+ * or census the matching `available*` value is null.
  */
 class ResourceOptimizationService
 {
@@ -56,8 +55,13 @@ class ResourceOptimizationService
 
     private const BED_CAPACITY = 1.6;       // weighted patients per bed-hour
 
+    /** Assumed only when no arrival in the lookback window has an ESI. */
+    private const TYPICAL_ACUITY_MIX = [1 => 0.03, 2 => 0.20, 3 => 0.48, 4 => 0.20, 5 => 0.09];
+
     /** Hours an ESI patient occupies a bed (drives bed demand from arrivals). */
     private const DWELL_FACTOR = 1.5;
+
+    public function __construct(private readonly EdStaffingPlan $staffingPlan) {}
 
     /**
      * Build the full Resource Optimization payload.
@@ -65,9 +69,10 @@ class ResourceOptimizationService
      * @return array{
      *     kpis: array<string,mixed>,
      *     forecast: list<array<string,mixed>>,
-     *     available: array{nurses:int,providers:int,beds:int},
+     *     staffingRecorded: bool,
+     *     arrivalsRecorded: bool,
      *     recommendations: list<array<string,mixed>>,
-     *     acuityMix: list<array{label:string,esi:int,count:int,pct:float}>,
+     *     acuityMix: list<array{label:string,esi:int,pct:float}>,
      *     generatedAt: string
      * }
      */
@@ -78,88 +83,41 @@ class ResourceOptimizationService
         $arrivalProfile = $this->hourlyArrivalProfile($now);
         $acuityMix = $this->acuityMix($now);
 
-        // First derive per-hour REQUIRED resources from predicted arrivals + acuity,
-        // then size the on-shift roster (the "available" roof) to the planned
-        // baseline — the median required across the horizon, which is how a charge
-        // nurse schedules a shift. Peak hours above that baseline surface as real,
-        // data-derived gaps; quiet hours show slack. Beds are a fixed physical roof
-        // from the live census, independent of the staffing roster.
-        $required = $this->requiredByHour($now, $arrivalProfile, $acuityMix);
-        $available = $this->availableResources($now, $required);
-        $forecast = $this->assembleForecast($required, $available);
-        $kpis = $this->kpis($forecast, $available, $acuityMix);
-        $recommendations = $this->recommendations($forecast, $available);
+        $beds = $this->staffedBeds();
+        $forecast = $arrivalProfile === []
+            ? []
+            : $this->assembleForecast($now, $this->requiredByHour($now, $arrivalProfile, $acuityMix ?? self::TYPICAL_ACUITY_MIX), $beds);
+        $kpis = $this->kpis($forecast, $beds, $acuityMix);
+        $recommendations = $this->recommendations($forecast);
 
         return [
             'kpis' => $kpis,
             'forecast' => $forecast,
-            'available' => $available,
+            'staffingRecorded' => collect($forecast)->contains(fn (array $slot): bool => $slot['availableNurses'] !== null),
+            'arrivalsRecorded' => $arrivalProfile !== [],
             'recommendations' => $recommendations,
-            'acuityMix' => $this->acuityMixView($acuityMix),
+            'acuityMix' => $acuityMix === null ? [] : $this->acuityMixView($acuityMix),
             'generatedAt' => $now->toIso8601String(),
         ];
     }
 
     // -----------------------------------------------------------------------
-    // Available resources (deterministic baseline anchored to live census)
+    // Available resources
     // -----------------------------------------------------------------------
 
-    /**
-     * On-shift roster (the "available" roof) versus a fixed physical bed roof.
-     *
-     * Beds come from the live ED census snapshot (a physical constraint). Staffing
-     * is sized to the PLANNED baseline a charge nurse would schedule: the median
-     * required across the horizon, floored so the demo is never trivially empty.
-     * Sizing to the median (not the peak) is what makes peak hours legitimately
-     * exceed the roster — surfacing the data-derived gaps the page exists to show.
-     *
-     * @param  list<array{requiredNurses:int,requiredProviders:int,requiredBeds:int}>  $required
-     * @return array{nurses:int,providers:int,beds:int}
-     */
-    private function availableResources(Carbon $now, array $required): array
+    /** Staffed ED beds from the latest census, else the bed inventory, else unknown. */
+    private function staffedBeds(): ?int
     {
-        $census = DB::table('prod.census_snapshots')
+        $staffed = (int) DB::table('prod.census_snapshots')
             ->where('unit_id', self::ED_UNIT_ID)
             ->orderByDesc('captured_at')
-            ->first(['staffed_beds']);
+            ->value('staffed_beds');
 
-        $staffedBeds = (int) ($census->staffed_beds ?? 0);
-
-        // Fall back to the physical ED bed inventory when no snapshot exists.
-        if ($staffedBeds <= 0) {
-            $staffedBeds = (int) DB::table('prod.beds')
-                ->where('unit_id', self::ED_UNIT_ID)
-                ->where('is_deleted', false)
-                ->count();
+        if ($staffed <= 0) {
+            $staffed = DB::table('prod.beds')->where('unit_id', self::ED_UNIT_ID)->where('is_deleted', false)->count();
         }
 
-        $beds = max(1, $staffedBeds);
-
-        $nurses = max(4, $this->median(array_column($required, 'requiredNurses')));
-        $providers = max(2, $this->median(array_column($required, 'requiredProviders')));
-
-        return [
-            'nurses' => $nurses,
-            'providers' => $providers,
-            'beds' => $beds,
-        ];
-    }
-
-    /**
-     * Integer median of a list (lower-median for an even count). Returns 0 when
-     * empty so callers can floor it.
-     *
-     * @param  list<int>  $values
-     */
-    private function median(array $values): int
-    {
-        if ($values === []) {
-            return 0;
-        }
-        sort($values);
-        $mid = intdiv(count($values) - 1, 2);
-
-        return (int) $values[$mid];
+        return $staffed > 0 ? $staffed : null;
     }
 
     // -----------------------------------------------------------------------
@@ -203,11 +161,10 @@ class ResourceOptimizationService
 
     /**
      * Normalized share of arrivals at each ESI level over the lookback window.
-     * Falls back to a clinically typical mix when no acuity data is present.
      *
-     * @return array<int,float> esi (1..5) => share (sums to 1.0)
+     * @return array<int,float>|null esi (1..5) => share (sums to 1.0); null when none recorded
      */
-    private function acuityMix(Carbon $now): array
+    private function acuityMix(Carbon $now): ?array
     {
         $window = $now->copy()->subDays(self::PROFILE_DAYS);
 
@@ -223,8 +180,7 @@ class ResourceOptimizationService
         $total = (int) array_sum($rows);
 
         if ($total === 0) {
-            // Typical academic-ED acuity distribution.
-            return [1 => 0.03, 2 => 0.20, 3 => 0.48, 4 => 0.20, 5 => 0.09];
+            return null;
         }
 
         $mix = [];
@@ -273,7 +229,6 @@ class ResourceOptimizationService
             $hr = (int) $slot->format('G');
 
             $predicted = (int) round($arrivalProfile[$hr] ?? 0.0);
-            $predicted = max(1, $predicted);
 
             // Weighted demand for the hour: arrivals carry their acuity load, plus
             // residual dwell load from the prior hour's arrivals occupying beds.
@@ -294,73 +249,53 @@ class ResourceOptimizationService
     }
 
     /**
-     * Merge the per-hour required figures with the (now-known) roster to produce
-     * the final required-vs-available forecast rows and per-hour status.
+     * Compare each hour with the staff scheduled for the shift that covers it.
+     * An unrecorded roster or bed count stays null and is never compared.
      *
      * @param  list<array<string,mixed>>  $required
-     * @param  array{nurses:int,providers:int,beds:int}  $available
-     * @return list<array{
-     *     hour:string,
-     *     predictedArrivals:int,
-     *     weightedDemand:float,
-     *     requiredNurses:int,
-     *     requiredProviders:int,
-     *     requiredBeds:int,
-     *     availableNurses:int,
-     *     availableProviders:int,
-     *     availableBeds:int,
-     *     status:string
-     * }>
+     * @return list<array<string,mixed>>
      */
-    private function assembleForecast(array $required, array $available): array
+    private function assembleForecast(Carbon $now, array $required, ?int $beds): array
     {
-        $forecast = [];
-        foreach ($required as $row) {
-            $forecast[] = [
-                'hour' => (string) $row['hour'],
-                'predictedArrivals' => (int) $row['predictedArrivals'],
-                'weightedDemand' => (float) $row['weightedDemand'],
-                'requiredNurses' => (int) $row['requiredNurses'],
-                'requiredProviders' => (int) $row['requiredProviders'],
-                'requiredBeds' => (int) $row['requiredBeds'],
-                'availableNurses' => $available['nurses'],
-                'availableProviders' => $available['providers'],
-                'availableBeds' => $available['beds'],
-                'status' => $this->slotStatus(
-                    (int) $row['requiredNurses'],
-                    (int) $row['requiredProviders'],
-                    (int) $row['requiredBeds'],
-                    $available
-                ),
+        return array_map(function (array $row, int $index) use ($now, $beds): array {
+            $staff = $this->staffingPlan->covering($now->copy()->addHours($index + 1));
+            $slot = $row + [
+                'availableNurses' => $staff['rn']['scheduled'] ?? null,
+                'availableProviders' => $staff['provider']['scheduled'] ?? null,
+                'availableBeds' => $beds,
             ];
-        }
 
-        return $forecast;
+            return $slot + ['status' => $this->slotStatus($slot)];
+        }, $required, array_keys($required));
     }
 
     /**
-     * Classify an hour by its worst resource gap.
+     * Classify an hour by its worst known gap. An hour is only "optimal" when
+     * every resource could be compared.
      *
-     * @param  array{nurses:int,providers:int,beds:int}  $available
-     * @return string 'critical'|'warning'|'optimal'
+     * @param  array<string,mixed>  $slot
+     * @return string 'critical'|'warning'|'optimal'|'unknown'
      */
-    private function slotStatus(int $nurses, int $providers, int $beds, array $available): string
+    private function slotStatus(array $slot): string
     {
-        $gaps = [
-            $nurses - $available['nurses'],
-            $providers - $available['providers'],
-            $beds - $available['beds'],
-        ];
-        $worst = max($gaps);
+        $gaps = array_map(
+            fn (string $resource): ?int => $this->gap($slot, $resource),
+            ['Nurses', 'Providers', 'Beds'],
+        );
+        $worst = max(0, ...array_map(intval(...), $gaps));
 
-        if ($worst >= 2) {
-            return 'critical';
-        }
-        if ($worst >= 1) {
-            return 'warning';
-        }
+        return match (true) {
+            $worst >= 2 => 'critical',
+            $worst >= 1 => 'warning',
+            in_array(null, $gaps, true) => 'unknown',
+            default => 'optimal',
+        };
+    }
 
-        return 'optimal';
+    /** @param  array<string,mixed>  $slot */
+    private function gap(array $slot, string $resource): ?int
+    {
+        return $slot['available'.$resource] === null ? null : $slot['required'.$resource] - $slot['available'.$resource];
     }
 
     // -----------------------------------------------------------------------
@@ -372,8 +307,7 @@ class ResourceOptimizationService
      * and the predicted total arrivals across the horizon.
      *
      * @param  list<array<string,mixed>>  $forecast
-     * @param  array{nurses:int,providers:int,beds:int}  $available
-     * @param  array<int,float>  $acuityMix
+     * @param  array<int,float>|null  $acuityMix
      * @return array{
      *     peakArrivals:array<string,mixed>,
      *     nurseGap:array<string,mixed>,
@@ -381,14 +315,14 @@ class ResourceOptimizationService
      *     highAcuityShare:array<string,mixed>
      * }
      */
-    private function kpis(array $forecast, array $available, array $acuityMix): array
+    private function kpis(array $forecast, ?int $beds, ?array $acuityMix): array
     {
         if ($forecast === []) {
             return [
-                'peakArrivals' => ['value' => 0, 'hour' => '--:--', 'trend' => 'down', 'trendValue' => 0],
-                'nurseGap' => ['value' => 0, 'hour' => '--:--', 'trend' => 'down', 'trendValue' => 0],
-                'bedPressure' => ['value' => 0, 'trend' => 'down', 'trendValue' => 0],
-                'highAcuityShare' => ['value' => 0, 'trend' => 'down', 'trendValue' => 0],
+                'peakArrivals' => ['value' => null, 'hour' => null],
+                'nurseGap' => ['value' => null, 'hour' => null],
+                'bedPressure' => ['value' => null],
+                'highAcuityShare' => ['value' => null],
             ];
         }
 
@@ -400,49 +334,39 @@ class ResourceOptimizationService
             }
         }
 
-        // Largest nurse shortfall across the horizon.
-        $maxNurseGap = 0;
+        // Largest nurse shortfall over the hours that have a recorded roster.
+        $maxNurseGap = null;
         $maxNurseGapHour = $forecast[0]['hour'];
         foreach ($forecast as $slot) {
-            $gap = $slot['requiredNurses'] - $available['nurses'];
-            if ($gap > $maxNurseGap) {
-                $maxNurseGap = $gap;
+            $gap = $this->gap($slot, 'Nurses');
+            if ($gap !== null && max(0, $gap) > ($maxNurseGap ?? -1)) {
+                $maxNurseGap = max(0, $gap);
                 $maxNurseGapHour = $slot['hour'];
             }
         }
 
-        // Peak bed pressure (required beds / available beds, %).
-        $maxRequiredBeds = max(array_column($forecast, 'requiredBeds'));
-        $bedPressure = $available['beds'] > 0
-            ? (int) round(100.0 * $maxRequiredBeds / $available['beds'])
-            : 0;
+        // Peak bed pressure (required beds / staffed beds, %).
+        $bedPressure = $beds === null
+            ? null
+            : (int) round(100.0 * max(array_column($forecast, 'requiredBeds')) / $beds);
 
         // High-acuity (ESI 1-2) share of the forecast mix.
-        $highAcuityShare = (int) round(100.0 * (($acuityMix[1] ?? 0.0) + ($acuityMix[2] ?? 0.0)));
+        $highAcuityShare = $acuityMix === null ? null : (int) round(100.0 * (($acuityMix[1] ?? 0.0) + ($acuityMix[2] ?? 0.0)));
 
         return [
             'peakArrivals' => [
                 'value' => (int) $peak['predictedArrivals'],
                 'hour' => $peak['hour'],
-                'trend' => 'up',
-                'trendValue' => (int) $peak['predictedArrivals'],
             ],
             'nurseGap' => [
                 'value' => $maxNurseGap,
                 'hour' => $maxNurseGapHour,
-                // A staffing gap is bad -> 'down' (critical-tinted) when positive.
-                'trend' => $maxNurseGap > 0 ? 'down' : 'up',
-                'trendValue' => $maxNurseGap,
             ],
             'bedPressure' => [
                 'value' => $bedPressure,
-                'trend' => $bedPressure >= 100 ? 'down' : 'up',
-                'trendValue' => $bedPressure,
             ],
             'highAcuityShare' => [
                 'value' => $highAcuityShare,
-                'trend' => $highAcuityShare >= 25 ? 'down' : 'up',
-                'trendValue' => $highAcuityShare,
             ],
         ];
     }
@@ -453,22 +377,25 @@ class ResourceOptimizationService
 
     /**
      * Actionable allocation recommendations derived from the forecast gaps.
-     * Deterministic, ordered by severity, and never empty (a steady-state note
-     * is surfaced when no gaps exist).
+     * Ordered by severity. When no gap exists a single note says so; without a
+     * forecast there is nothing to recommend.
      *
      * @param  list<array<string,mixed>>  $forecast
-     * @param  array{nurses:int,providers:int,beds:int}  $available
      * @return list<array{id:int,priority:string,resource:string,hour:string,detail:string,delta:int}>
      */
-    private function recommendations(array $forecast, array $available): array
+    private function recommendations(array $forecast): array
     {
+        if ($forecast === []) {
+            return [];
+        }
+
         $out = [];
         $id = 1;
 
         foreach ($forecast as $slot) {
-            $nurseGap = (int) $slot['requiredNurses'] - $available['nurses'];
-            $providerGap = (int) $slot['requiredProviders'] - $available['providers'];
-            $bedGap = (int) $slot['requiredBeds'] - $available['beds'];
+            $nurseGap = $this->gap($slot, 'Nurses') ?? 0;
+            $providerGap = $this->gap($slot, 'Providers') ?? 0;
+            $bedGap = $this->gap($slot, 'Beds') ?? 0;
 
             if ($nurseGap > 0) {
                 $out[] = [
@@ -538,7 +465,9 @@ class ResourceOptimizationService
                 'priority' => 'info',
                 'resource' => 'Staffing',
                 'hour' => 'Next 8h',
-                'detail' => 'Current allocation covers predicted demand — no changes needed',
+                'detail' => collect($forecast)->contains('status', 'unknown')
+                    ? 'No gap found, but some hours have no recorded roster to compare'
+                    : 'Scheduled staff and beds cover predicted demand',
                 'delta' => 0,
             ];
         }
@@ -554,7 +483,7 @@ class ResourceOptimizationService
      * Render the normalized acuity mix as labelled rows for the UI.
      *
      * @param  array<int,float>  $acuityMix
-     * @return list<array{label:string,esi:int,count:int,pct:float}>
+     * @return list<array{label:string,esi:int,pct:float}>
      */
     private function acuityMixView(array $acuityMix): array
     {
@@ -572,7 +501,6 @@ class ResourceOptimizationService
             $out[] = [
                 'label' => $labels[$esi],
                 'esi' => $esi,
-                'count' => 0, // share-based view; raw counts not surfaced here
                 'pct' => round(100.0 * $share, 1),
             ];
         }

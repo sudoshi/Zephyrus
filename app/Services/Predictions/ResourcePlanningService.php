@@ -22,20 +22,20 @@ use Illuminate\Support\Facades\DB;
  *     averages: required OR-hours = projected cases * avg case-hours;
  *     required rooms = ceil(OR-hours / staffed room-hours per month);
  *     surgeon sessions = ceil(OR-hours / session length);
- *     required staff = rooms * staff-per-room (anesthesia + circulating + scrub
- *     + tech crew) rounded to the suite.
+ *     required staff = rooms * staff-per-room (a planning ratio; nothing here
+ *     records how many staff are actually available).
  *
  * Output shape (consumed by Pages/Predictions/ResourcePlanning.jsx):
  *   {
  *     metrics: { requiredStaff, requiredRooms, projectedUtilization,
- *                requiredOrHours, surgeonSessions, staffingGap, ...trend keys },
+ *                requiredOrHours, surgeonSessions, avgCaseHours },
  *     series:  [ { label, actual?, forecast?, lower?, upper? } ],   // OR-hours
  *     requirements: [ { date, demand, capacity } ],                 // rooms req vs avail
  *     byMonth: [ { month, staff, rooms, sessions, orHours } ],
- *     hasData, projectionMethod, forecastMonths
+ *     available, staffPerRoom, comparedWith, hasData, projectionMethod, forecastMonths
  *   }
  *
- * Deterministic and safe on empty tables (returns plausible zeros, never throws).
+ * Safe on empty tables: without case history every figure is null, not zero.
  * All queries respect soft deletes (is_deleted = false).
  */
 class ResourcePlanningService
@@ -69,15 +69,17 @@ class ResourcePlanningService
     {
         $history = $this->monthlyHistory();
 
-        if (count($history) === 0) {
+        $avgCaseHours = $this->avgCaseHours($history);
+
+        // Without one usable case duration there is no way to turn cases into hours.
+        if ($avgCaseHours === null) {
             return $this->emptyPayload();
         }
 
-        // Available staffed capacity is anchored on the rooms that actually
-        // bear cases in the data (suite size), not the raw room catalog.
+        // Room capacity is anchored on the rooms that actually bear cases in the
+        // data (suite size), not the raw room catalog.
         $roomsAvailable = $this->activeRoomCount();
         $surgeonsAvailable = $this->surgeonCount();
-        $avgCaseHours = $this->avgCaseHours($history);
 
         // Complete months only for trend fitting (drop partial endpoints when
         // we still have >= 3 complete months to fit).
@@ -171,8 +173,9 @@ class ResourcePlanningService
             'available' => [
                 'rooms' => $roomsAvailable,
                 'surgeons' => $surgeonsAvailable,
-                'staff' => (int) ceil($roomsAvailable * self::STAFF_PER_ROOM),
             ],
+            'staffPerRoom' => self::STAFF_PER_ROOM,
+            'comparedWith' => $this->monthLabel(end($history)),
             'hasData' => true,
             'forecastMonths' => self::FORECAST_MONTHS,
             'projectionMethod' => 'OLS linear trend on monthly case volume, +/-1.5σ confidence band (sqrt-horizon widening)',
@@ -201,7 +204,7 @@ class ResourcePlanningService
         // Current realized resource footprint (most recent complete-ish month):
         // realized OR-hours of the last month -> implied rooms/staff.
         $lastOrHours = (float) end($history)['orHours'];
-        $currentRooms = max(1, $this->roomsForHours($lastOrHours));
+        $currentRooms = $this->roomsForHours($lastOrHours);
         $currentStaff = (int) ceil($currentRooms * self::STAFF_PER_ROOM);
 
         // Projected utilization: projected demanded room-hours over staffed
@@ -215,11 +218,6 @@ class ResourcePlanningService
         $currentUtilization = $monthlyRoomCapacityHours > 0
             ? min(100.0, round(100.0 * $lastOrHours / $monthlyRoomCapacityHours, 1))
             : 0.0;
-
-        // Staffing gap = projected staff need minus what the available suite
-        // can field. Positive => short-staffed.
-        $availableStaff = (int) ceil($roomsAvailable * self::STAFF_PER_ROOM);
-        $staffingGap = $next['staff'] - $availableStaff;
 
         return [
             'requiredStaff' => [
@@ -246,11 +244,6 @@ class ResourcePlanningService
             'surgeonSessions' => [
                 'value' => $next['sessions'],
                 'available' => $surgeonsAvailable,
-            ],
-            'staffingGap' => [
-                'value' => $staffingGap,
-                // A shrinking/negative gap is the good direction.
-                'trend' => $staffingGap <= 0 ? 'up' : 'down',
             ],
             'avgCaseHours' => round($avgCaseHours, 1),
         ];
@@ -326,15 +319,19 @@ class ResourcePlanningService
         return array_values($h);
     }
 
+    /** @param  array<string,mixed>  $month */
+    private function monthLabel(array $month): string
+    {
+        return $month['label'].($month['partial'] ? ' (part month)' : '');
+    }
+
     /** Suite size: distinct rooms that actually bear cases in the data. */
     private function activeRoomCount(): int
     {
-        $n = (int) DB::table('prod.or_cases')
+        return (int) DB::table('prod.or_cases')
             ->where('is_deleted', false)
             ->distinct()
             ->count('room_id');
-
-        return $n > 0 ? $n : 1;
     }
 
     /** Active surgeon count (provider type = surgeon). */
@@ -351,7 +348,7 @@ class ResourcePlanningService
      *
      * @param  list<array<string,mixed>>  $history
      */
-    private function avgCaseHours(array $history): float
+    private function avgCaseHours(array $history): ?float
     {
         $totMin = 0.0;
         $totCases = 0;
@@ -362,7 +359,7 @@ class ResourcePlanningService
 
         $avgMin = $totCases > 0 ? $totMin / $totCases : 0.0;
 
-        return $avgMin > 0 ? round($avgMin / 60.0, 3) : 2.5;
+        return $avgMin > 0 ? round($avgMin / 60.0, 3) : null;
     }
 
     // -----------------------------------------------------------------------
@@ -379,7 +376,7 @@ class ResourcePlanningService
             return 0;
         }
 
-        return max(1, (int) ceil($orHours / $perRoomMonthly));
+        return (int) ceil($orHours / $perRoomMonthly);
     }
 
     // -----------------------------------------------------------------------
@@ -452,22 +449,23 @@ class ResourcePlanningService
     /** @return array<string,mixed> */
     private function emptyPayload(): array
     {
-        $zeroCard = ['value' => 0, 'previousValue' => 0, 'trend' => 'up'];
+        $unknown = ['value' => null, 'previousValue' => null, 'trend' => null];
 
         return [
             'metrics' => [
-                'requiredStaff' => $zeroCard,
-                'requiredRooms' => $zeroCard + ['available' => 0],
-                'projectedUtilization' => ['value' => 0.0, 'previousValue' => 0.0, 'trend' => 'up'],
-                'requiredOrHours' => $zeroCard,
-                'surgeonSessions' => ['value' => 0, 'available' => 0],
-                'staffingGap' => ['value' => 0, 'trend' => 'up'],
-                'avgCaseHours' => 0.0,
+                'requiredStaff' => $unknown,
+                'requiredRooms' => $unknown + ['available' => null],
+                'projectedUtilization' => $unknown,
+                'requiredOrHours' => $unknown,
+                'surgeonSessions' => ['value' => null, 'available' => null],
+                'avgCaseHours' => null,
             ],
             'series' => [],
             'requirements' => [],
             'byMonth' => [],
-            'available' => ['rooms' => 0, 'surgeons' => 0, 'staff' => 0],
+            'available' => ['rooms' => null, 'surgeons' => null],
+            'staffPerRoom' => self::STAFF_PER_ROOM,
+            'comparedWith' => null,
             'hasData' => false,
             'forecastMonths' => self::FORECAST_MONTHS,
             'projectionMethod' => 'OLS linear trend on monthly case volume, +/-1.5σ confidence band (sqrt-horizon widening)',

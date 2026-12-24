@@ -1,9 +1,9 @@
 import React from 'react';
 
-const PageContentLayout = ({ title, subtitle, headerContent, children }) => {
+const PageContentLayout = ({ title, subtitle, headerContent, children, className = '' }) => {
   return (
-    <div className="p-4">
-      <div className="flex justify-between items-start mb-4">
+    <div className={`p-4 ${className}`}>
+      <div className="page-heading flex justify-between items-start mb-4">
         <div>
           <h1 className="text-2xl font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
             {title}

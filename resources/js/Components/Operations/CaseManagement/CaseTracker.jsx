@@ -8,12 +8,8 @@ import { formatDurationMinutes } from '@/lib/duration';
 import BloodBankGate from '@/Components/Lab/BloodBankGate';
 import FrozenSectionTimer from '@/Components/Lab/FrozenSectionTimer';
 
-// Case Management instrument rebuilt on the gold-standard design system: the KPI
-// wall is one MetricGrid of KpiTiles (status dot + value + gauge + target +
-// caption), the service-line / resource-status panels and the active-procedures
-// table live in Panels under Section headers. All live props (procedures,
-// specialties, locations, stats) and interactive state (phase filter, row
-// selection, care-journey modal) are preserved; nothing is fabricated.
+// Every number here is counted from the payload. A measure the payload does not
+// carry (turnover, on-time history, vitals) is left out, not filled in.
 
 // Map the operational status used across the case-tracker into the four-color
 // command-center vocabulary so STATUS_VAR drives every status surface here.
@@ -40,53 +36,42 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
 
   const delayedCount = procedures.filter((proc) => proc.resourceStatus === 'Delayed').length;
 
-  // KPI wall — the throughput tile is computed from live `stats`; the
-  // performance / resource / turnover tiles preserve their existing demo values
-  // (and the real 4-point turnover series renders a sparkline via trajectory).
-  const completionStatus = stats.delayed > 0 ? 'warning' : 'success';
+  const total = Number(stats.totalPatients ?? procedures.length);
+  const withoutDelay = procedures.length - delayedCount;
+  const rooms = Object.values(locations).reduce(
+    (sum, location) => ({ total: sum.total + location.total, inUse: sum.inUse + location.inUse }),
+    { total: 0, inUse: 0 },
+  );
+  const share = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+  const visibleProcedures = procedures.filter((proc) => selectedPhase === 'all' || proc.phase === selectedPhase);
 
   const kpiMetrics = [
     metric({
       key: 'procedures',
-      label: 'Procedures Today',
-      value: Number(stats.totalPatients ?? 0),
-      status: completionStatus,
+      label: 'Cases',
+      value: total,
+      status: delayedCount > 0 ? 'warning' : 'success',
       caption: `${stats.inProgress} in progress · ${stats.preOp} pre-op · ${stats.completed} done · ${stats.delayed} delayed`,
-      definition: 'Total surgical cases on the schedule for the current operating day.',
+      definition: 'Surgical cases on the simulated operating day.',
     }),
     metric({
-      key: 'time-performance',
-      label: 'Time Performance',
-      value: 86,
+      key: 'without-delay',
+      label: 'No delay flag',
+      value: share(withoutDelay, procedures.length),
       unit: '%',
-      status: 'success',
-      target: 90,
-      trajectory: [82, 84, 85, 86],
-      caption: '24/28 cases on time · ↑ 2.1%',
-      definition: 'Share of cases starting and progressing on schedule.',
+      status: onTimeStatus(share(withoutDelay, procedures.length)),
+      caption: `${withoutDelay} of ${procedures.length} cases without a delay flag`,
+      definition: 'Cases without a simulated delay flag, divided by all cases on the operating day.',
     }),
-    metric({
-      key: 'resource-usage',
-      label: 'Resource Usage',
-      value: 83,
+    ...(rooms.total > 0 ? [metric({
+      key: 'rooms-in-use',
+      label: 'Rooms in use',
+      value: share(rooms.inUse, rooms.total),
       unit: '%',
-      status: 'warning',
-      caption: '15/20 rooms · OR 6/8 · Cath 2/3',
-      definition: 'Procedure rooms currently in use across all service lines.',
-    }),
-    metric({
-      key: 'turnover',
-      label: 'Turnover Time',
-      value: 24,
-      display: formatDurationMinutes(24),
-      status: 'success',
-      target: 25,
-      targetDisplay: `${formatDurationMinutes(25)} target`,
-      trajectory: [22, 24, 23, 22],
-      goodWhenDown: true,
-      caption: `Last 4 turnovers · last ${formatDurationMinutes(22)} · ↓ ${formatDurationMinutes(1)}`,
-      definition: 'Average room turnover time between consecutive cases.',
-    }),
+      status: utilizationStatus(share(rooms.inUse, rooms.total)),
+      caption: `${rooms.inUse} of ${rooms.total} rooms`,
+      definition: 'Rooms hosting a case in the Procedure phase, divided by all rooms.',
+    })] : []),
   ];
 
   return (
@@ -178,12 +163,14 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
       <Section
         title="Active Procedures"
         icon="heroicons:queue-list"
-        summary={delayedCount > 0 ? `${delayedCount} showing delays` : undefined}
+        summary={`${visibleProcedures.length} of ${procedures.length} cases`}
         actions={
           <div className="flex space-x-2">
             {['Pre-Op', 'Procedure', 'Recovery'].map((phase) => (
               <button
                 key={phase}
+                type="button"
+                aria-pressed={selectedPhase === phase}
                 onClick={() => setSelectedPhase(phase)}
                 className={`px-3 py-1 rounded-full text-sm ${
                   selectedPhase === phase
@@ -195,6 +182,8 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
               </button>
             ))}
             <button
+              type="button"
+              aria-pressed={selectedPhase === 'all'}
               onClick={() => setSelectedPhase('all')}
               className={`px-3 py-1 rounded-full text-sm ${
                 selectedPhase === 'all'
@@ -212,7 +201,7 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
             <div className="mb-4 rounded-lg p-3 flex items-center space-x-2 border border-healthcare-warning dark:border-healthcare-warning-dark bg-healthcare-warning-light dark:bg-healthcare-warning-dark/20">
               <Icon icon="heroicons:exclamation-circle" className="h-5 w-5 text-healthcare-warning dark:text-healthcare-warning-dark" />
               <span className="text-sm text-healthcare-warning dark:text-healthcare-warning-dark">
-                {delayedCount} procedures currently showing delays. Resource adjustment recommended.
+                {delayedCount} {delayedCount === 1 ? 'case is' : 'cases are'} flagged delayed in this simulation.
               </span>
             </div>
           )}
@@ -221,16 +210,14 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
             <table className="w-full">
               <thead>
                 <tr className="text-left text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                  <th className="pb-3 font-medium">Patient & Procedure</th>
+                  <th className="pb-3 font-medium">Case & Procedure</th>
                   <th className="pb-3 font-medium">Location & Staff</th>
                   <th className="pb-3 font-medium">Timing</th>
                   <th className="pb-3 font-medium w-1/3">Status & Progress</th>
                 </tr>
               </thead>
               <tbody className="text-sm">
-                {procedures
-                  .filter((proc) => selectedPhase === 'all' || proc.phase === selectedPhase)
-                  .map((proc) => {
+                {visibleProcedures.map((proc) => {
                     const startTime = new Date(`2025-01-16T${proc.startTime}`);
                     const estimatedEnd = new Date(startTime.getTime() + proc.expectedDuration * 60000);
                     const estimatedCompletion = estimatedEnd.toLocaleTimeString('en-US', {
@@ -251,7 +238,17 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
                         }`}
                       >
                         <td className="py-3 px-2">
-                          <div className="font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">{proc.patient}</div>
+                          <button
+                            type="button"
+                            aria-haspopup="dialog"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleCaseClick(proc);
+                            }}
+                            className="rounded font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark"
+                          >
+                            {proc.patient}
+                          </button>
                           <div className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{proc.type}</div>
                           <div className="flex items-center space-x-2 mt-1">
                             <CaseStatusBadge status={proc.status} />
@@ -288,11 +285,6 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
                             <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                               Duration: {formatDurationMinutes(proc.expectedDuration)}
                             </div>
-                            {progressStatus === 'delayed' && (
-                              <div className="text-xs text-healthcare-error dark:text-healthcare-error-dark">
-                                Delay: ~{formatDurationMinutes(15)} - {formatDurationMinutes(30)}
-                              </div>
-                            )}
                           </div>
                         </td>
                         <td className="py-3 px-2">
@@ -304,24 +296,17 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
                           />
                           <div className="mt-2"><BloodBankGate gate={proc.bloodBankGate} /></div>
                           {proc.frozenSectionTimer ? <div className="mt-2"><FrozenSectionTimer timer={proc.frozenSectionTimer} /></div> : null}
-                          {proc.phase === 'Procedure' && (
-                            <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
-                              <div className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                                <span className="font-medium">Anesthesia:</span>{' '}
-                                {progressStatus === 'delayed' ? 'Delayed' : 'Ready'}
-                              </div>
-                              <div className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                                <span className="font-medium">Blood Loss:</span> Minimal
-                              </div>
-                              <div className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                                <span className="font-medium">Vitals:</span> Stable
-                              </div>
-                            </div>
-                          )}
                         </td>
                       </tr>
                     );
                   })}
+                {visibleProcedures.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-6 text-center text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+                      No cases in this phase.
+                    </td>
+                  </tr>
+                ) : null}
               </tbody>
             </table>
           </div>
@@ -329,12 +314,12 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
       </Section>
 
       {selectedCase && (
-        <CareJourneyModal open={isModalOpen} onClose={handleCloseDetail}>
-          <CareJourneyCard
-            procedure={selectedCase}
-            measurements={[]}
-            onClose={handleCloseDetail}
-          />
+        <CareJourneyModal
+          open={isModalOpen}
+          onClose={handleCloseDetail}
+          title={`Simulation · ${selectedCase.patient}`}
+        >
+          <CareJourneyCard procedure={selectedCase} />
         </CareJourneyModal>
       )}
     </div>

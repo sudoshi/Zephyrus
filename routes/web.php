@@ -55,7 +55,8 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 // Process Analysis API Routes
-Route::get('/improvement/api/nursing-operations', [ProcessAnalysisController::class, 'getNursingOperations']);
+Route::get('/improvement/api/nursing-operations', [ProcessAnalysisController::class, 'getNursingOperations'])
+    ->middleware('auth');
 
 // Rolling-demo health (FEEDBACK Wave 5) — public status for uptime monitors: last refresh,
 // source freshness, scheduler liveness. 200 healthy / 503 not. No PHI.
@@ -79,7 +80,6 @@ Route::middleware([SessionAuthMiddleware::class])
     ->group(function () {
         // RTDC Routes
         Route::prefix('rtdc')->group(function () {
-            Route::get('/global-huddle', [RTDCController::class, 'globalHuddle'])->name('rtdc.global-huddle');
             Route::post('/update-red-stretch-plan', [RTDCController::class, 'updateRedStretchPlan'])->name('rtdc.update-red-stretch-plan');
         });
 
@@ -165,9 +165,7 @@ Route::middleware([SessionAuthMiddleware::class])
                 Route::get('/', [DashboardController::class, 'pdsaIndex'])->name('index');
                 Route::post('/', [DashboardController::class, 'pdsaStore'])->name('store');
                 // /create must precede /{id} so it isn't captured as a show param.
-                Route::get('/create', function () {
-                    return Inertia::render('Improvement/PDSA/Create');
-                })->name('create');
+                Route::get('/create', [DashboardController::class, 'pdsaCreate'])->name('create');
                 Route::get('/{id}', [DashboardController::class, 'pdsaShow'])->name('show');
             });
         });

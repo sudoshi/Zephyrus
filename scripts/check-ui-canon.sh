@@ -91,7 +91,7 @@ fi
 #    was rebuilt onto healthcare-* tokens, lowering the verified inventory from
 #    180 to 76; the count may only go DOWN from that checked-in baseline. Lower
 #    the baseline as violations are fixed; a rising count fails the gate.
-RAW_PALETTE_BASELINE=76
+RAW_PALETTE_BASELINE=65
 raw_count=$(grep -rnE '\b(bg|text|border)-(gray|red|blue|green|amber|indigo|slate)-[0-9]' resources/js --include=*.jsx --include=*.tsx 2>/dev/null \
   | grep -v "/Design/" \
   | grep -v "/Auth/" \

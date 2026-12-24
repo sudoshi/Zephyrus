@@ -11,6 +11,7 @@ use App\Http\Middleware\EnsurePatientStaffMessagingEnabled;
 use App\Http\Middleware\EnsureSessionIsCurrent;
 use App\Http\Middleware\EnsureStaffRealm;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\PreventSignedInPageCaching;
 use App\Http\Middleware\ProtectMobileSessionResponse;
 use App\Http\Middleware\ProtectPatientResponse;
 use App\Http\Middleware\RequireAdminScope;
@@ -102,6 +103,7 @@ return $builder
             append: [
                 EnsureSessionIsCurrent::class,
                 HandleInertiaRequests::class,
+                PreventSignedInPageCaching::class,
                 AddLinkHeadersForPreloadedAssets::class,
             ]
         );

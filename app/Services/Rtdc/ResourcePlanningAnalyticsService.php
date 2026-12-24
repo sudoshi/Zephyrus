@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  * per role, per unit, for today's day shift).
  *
  * Returned shape:
- *   kpis: array<string,int|float>      // house-wide planning headline numbers
+ *   kpis: array<string,int|null>       // house-wide planning headline numbers
  *   demandVsCapacity: list<row>        // per-unit predicted demand vs staffed capacity (chart)
  *   recommendations: list<row>         // recommended staffing actions per gapped unit (table)
  *   horizon: string                    // the planning horizon label these numbers cover
@@ -27,9 +27,9 @@ use Illuminate\Support\Facades\DB;
  * this service plans against the `by_midnight` (end-of-day) horizon — the widest
  * forward window the data supports — and falls back to `by_2pm` if midnight rows
  * are absent. Computation is deterministic (anchored on the latest available
- * prediction service_date / staffing shift_date, not on wall-clock today) and
- * safe on empty tables: every accessor returns zeros / empty collections rather
- * than throwing. ED is excluded — it is an arrival surface, not a planned ward.
+ * prediction service_date / staffing shift_date, not on wall-clock today).
+ * Staffed capacity, gap and coverage are null where no staffing plan supports
+ * them. ED is excluded — it is an arrival surface, not a planned ward.
  */
 class ResourcePlanningAnalyticsService
 {
@@ -56,7 +56,7 @@ class ResourcePlanningAnalyticsService
      * Full Resource Planning payload.
      *
      * @return array{
-     *     kpis: array<string,int|float>,
+     *     kpis: array<string,int|null>,
      *     demandVsCapacity: list<array<string,mixed>>,
      *     recommendations: list<array<string,mixed>>,
      *     horizon: string,
@@ -255,38 +255,31 @@ class ResourcePlanningAnalyticsService
             $predictedDemand = (int) $p->demand_expected;
             $bedNeed = (int) $p->bed_need;
             $expectedDischarges = (int) round((float) $p->discharges_weighted);
-            $physicalCapacity = (int) $p->capacity_now;
 
             // Supply side from staffing.
             $rnActual = (int) ($staff['roles']['rn']['actual'] ?? 0);
             $rnRequired = (int) ($staff['roles']['rn']['required'] ?? 0);
             $census = (int) ($staff['census'] ?? 0);
             $minimumSafeRn = (int) ($staff['roles']['rn']['required'] ?? 0); // safe RN floor
-            $staffStatus = (string) ($staff['status'] ?? 'balanced');
+            $staffStatus = $staff['status'] ?? null;
 
             // Beds the present RN line can safely cover, plus capacity freed by
-            // expected discharges. Falls back to the prediction's own capacity_now
-            // when no staffing row exists for the unit.
+            // expected discharges. Physical beds are not staffed beds, so without
+            // a staffing plan the capacity is unknown.
             $perRnBeds = $minimumSafeRn > 0 && $census > 0
                 ? $census / $minimumSafeRn
-                : 0.0;
-            $staffedCapacity = $perRnBeds > 0
-                ? (int) round($rnActual * $perRnBeds) - $census + $expectedDischarges
-                : $physicalCapacity + $expectedDischarges;
-            $staffedCapacity = max(0, $staffedCapacity);
+                : null;
+            $staffedCapacity = $perRnBeds !== null
+                ? max(0, (int) round($rnActual * $perRnBeds) - $census + $expectedDischarges)
+                : null;
 
-            $gap = $predictedDemand - $staffedCapacity;
-            $coverage = $predictedDemand > 0
+            $gap = $staffedCapacity !== null ? $predictedDemand - $staffedCapacity : null;
+            $coverage = $staffedCapacity !== null && $predictedDemand > 0
                 ? (int) round($staffedCapacity / $predictedDemand * 100)
-                : 100;
+                : null;
 
-            // Recommended additional RNs to close the gap at the safe ratio.
-            $recommendedRn = 0;
-            if ($gap > 0 && $perRnBeds > 0) {
-                $recommendedRn = (int) ceil($gap / $perRnBeds);
-            } elseif ($gap > 0) {
-                $recommendedRn = (int) ceil($gap / 4); // 1:4 default safe ratio
-            }
+            // Additional RNs that close the gap at the unit's own planned ratio.
+            $recommendedRn = $gap !== null ? (int) ceil(max(0, $gap) / $perRnBeds) : null;
 
             $type = (string) $p->unit_type;
 
@@ -317,41 +310,29 @@ class ResourcePlanningAnalyticsService
     // -----------------------------------------------------------------------
 
     /**
+     * Coverage and gap compare demand with capacity over the same units: those
+     * whose staffed capacity is known.
+     *
      * @param  list<array<string,mixed>>  $rows
-     * @return array<string,int|float>
+     * @return array<string,int|null>
      */
     private function kpis(array $rows): array
     {
-        $totalDemand = 0;
-        $totalCapacity = 0;
-        $totalBedNeed = 0;
-        $totalRecommendedRn = 0;
-        $unitsAtRisk = 0;
-
-        foreach ($rows as $row) {
-            $totalDemand += (int) $row['predictedDemand'];
-            $totalCapacity += (int) $row['staffedCapacity'];
-            $totalBedNeed += (int) $row['bedNeed'];
-            $totalRecommendedRn += (int) $row['recommendedRn'];
-            if (in_array($row['status'], ['critical', 'warning'], true)) {
-                $unitsAtRisk++;
-            }
-        }
-
-        $coverage = $totalDemand > 0
-            ? (int) round($totalCapacity / $totalDemand * 100)
-            : 100;
-        $netGap = $totalDemand - $totalCapacity;
+        $staffed = array_values(array_filter($rows, static fn (array $r): bool => $r['staffedCapacity'] !== null));
+        $staffedDemand = array_sum(array_column($staffed, 'predictedDemand'));
+        $capacity = array_sum(array_column($staffed, 'staffedCapacity'));
+        $atRisk = array_filter($rows, static fn (array $r): bool => in_array($r['status'], ['critical', 'warning'], true));
 
         return [
-            'predictedDemand' => $totalDemand,
-            'staffedCapacity' => $totalCapacity,
-            'coverage' => $coverage,
-            'netGap' => $netGap,
-            'bedNeed' => $totalBedNeed,
-            'unitsAtRisk' => $unitsAtRisk,
+            'predictedDemand' => $rows === [] ? null : array_sum(array_column($rows, 'predictedDemand')),
+            'staffedCapacity' => $staffed === [] ? null : $capacity,
+            'coverage' => $staffed !== [] && $staffedDemand > 0 ? (int) round($capacity / $staffedDemand * 100) : null,
+            'netGap' => $staffed === [] ? null : $staffedDemand - $capacity,
+            'bedNeed' => $rows === [] ? null : array_sum(array_column($rows, 'bedNeed')),
+            'unitsAtRisk' => $rows === [] ? null : count($atRisk),
             'unitsPlanned' => count($rows),
-            'recommendedRn' => $totalRecommendedRn,
+            'unitsWithoutStaffing' => count($rows) - count($staffed),
+            'recommendedRn' => $staffed === [] ? null : array_sum(array_column($staffed, 'recommendedRn')),
         ];
     }
 
@@ -367,7 +348,7 @@ class ResourcePlanningAnalyticsService
     {
         $recs = array_values(array_filter(
             $rows,
-            fn (array $r): bool => (int) $r['gap'] > 0 || (int) $r['bedNeed'] > 0 || $r['status'] !== 'success'
+            fn (array $r): bool => (int) $r['gap'] > 0 || (int) $r['bedNeed'] > 0 || in_array($r['status'], ['critical', 'warning'], true)
         ));
 
         usort($recs, function (array $a, array $b): int {
@@ -376,7 +357,6 @@ class ResourcePlanningAnalyticsService
         });
 
         return array_map(function (array $r): array {
-            $gap = (int) $r['gap'];
             $recommendedRn = (int) $r['recommendedRn'];
 
             if ($recommendedRn > 0) {
@@ -400,10 +380,10 @@ class ResourcePlanningAnalyticsService
                 'type' => $r['type'],
                 'predictedDemand' => $r['predictedDemand'],
                 'staffedCapacity' => $r['staffedCapacity'],
-                'gap' => $gap,
+                'gap' => $r['gap'],
                 'coverage' => $r['coverage'],
                 'bedNeed' => $r['bedNeed'],
-                'recommendedRn' => $recommendedRn,
+                'recommendedRn' => $r['recommendedRn'],
                 'action' => $action,
                 'priority' => $priority,
                 'status' => $r['status'],
@@ -416,7 +396,7 @@ class ResourcePlanningAnalyticsService
     // -----------------------------------------------------------------------
 
     /** Map a demand/capacity gap to the four-color status vocabulary. */
-    private function gapStatus(int $gap, int $bedNeed, string $staffStatus): string
+    private function gapStatus(?int $gap, int $bedNeed, ?string $staffStatus): string
     {
         if ($gap >= 3 || $bedNeed >= 2 || $staffStatus === 'critical_gap') {
             return 'critical';
@@ -425,6 +405,6 @@ class ResourcePlanningAnalyticsService
             return 'warning';
         }
 
-        return 'success';
+        return $gap === null ? 'neutral' : 'success';
     }
 }

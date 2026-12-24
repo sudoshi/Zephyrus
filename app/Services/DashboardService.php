@@ -6,7 +6,9 @@ use App\Models\PdsaCycle;
 use App\Models\User;
 use App\Support\Hospital\HospitalManifest;
 use App\Support\Operations\DurationFormatter;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -44,311 +46,245 @@ class DashboardService
     }
 
     /**
-     * Get bottleneck stats for the improvement workflow.
-     *
-     * Returns the exact shape the Improvement/Bottlenecks page renders
-     * (bottleneckData rows + resourceData rows + a backward-compatible
-     * summary stats block). Every row is derived from real operational
-     * signals in prod.* (long-LOS vs GMLOS, blocked beds from the latest
-     * census snapshot, at-risk transports, OR turnover pressure) and is
-     * deterministic per request. All queries are guarded so empty tables
-     * never throw — they degrade to an empty bottleneck list instead.
+     * Operational signals for the Bottlenecks page. `checks` says how many records
+     * each rule could evaluate, so a source with no data never reads as clear.
      *
      * @return array{
-     *     bottleneckData: array<int, array<string, mixed>>,
-     *     resourceData: array<int, array<string, mixed>>,
-     *     stats: array{active:int, avgResolutionTime:float, patientImpact:int}
+     *     bottleneckData: list<array<string, mixed>>,
+     *     checks: list<array{key: string, label: string, evaluated: int}>,
+     *     stats: array{active: int, patientImpact: int}
      * }
      */
     public function getBottleneckStats(): array
     {
-        $candidates = array_values(array_filter([
-            $this->bottleneckLongStay(),
-            $this->bottleneckOrTurnover(),
-            $this->bottleneckBlockedBeds(),
-            $this->bottleneckAtRiskTransports(),
-            $this->bottleneckEdBoarding(),
-        ]));
+        $checks = [
+            $this->longStayCheck(),
+            $this->orGapCheck(),
+            $this->blockedBedCheck(),
+            $this->urgentTransportCheck(),
+            $this->edStayCheck(),
+        ];
 
-        // Rank by impact score (desc) and assign a stable 1-based rank.
-        usort($candidates, fn (array $a, array $b): int => $b['impactScore'] <=> $a['impactScore']);
-        $bottleneckData = [];
-        foreach ($candidates as $index => $row) {
-            $row['rank'] = $index + 1;
-            $bottleneckData[] = $row;
-        }
-
-        $patientImpact = array_sum(array_column($bottleneckData, 'patientsAffected'));
-        $avgImpact = count($bottleneckData) > 0
-            ? array_sum(array_column($bottleneckData, 'impactScore')) / count($bottleneckData)
-            : 0.0;
+        $rows = collect($checks)->pluck('row')->filter()->sortByDesc('impactScore')->values()
+            ->map(fn (array $row, int $index): array => ['rank' => $index + 1] + $row);
 
         return [
-            'bottleneckData' => $bottleneckData,
-            'resourceData' => $this->bottleneckResourceData(),
+            'bottleneckData' => $rows->all(),
+            'checks' => array_map(fn (array $check): array => [
+                'key' => $check['key'], 'label' => $check['label'], 'evaluated' => $check['evaluated'],
+            ], $checks),
             'stats' => [
-                'active' => count($bottleneckData),
-                'avgResolutionTime' => round($avgImpact / 20, 1),
-                'patientImpact' => (int) $patientImpact,
+                'active' => $rows->count(),
+                // Beds, room gaps and transport requests are not patients.
+                'patientImpact' => (int) $rows->where('countUnit', 'patients')->sum('count'),
             ],
         ];
     }
 
     /**
-     * Inpatient long-stay bottleneck: active encounters whose live LOS exceeds
-     * the GMLOS reference for their unit type, focused on the worst med_surg unit.
-     *
-     * @return array<string, mixed>|null
+     * @param  array<string, mixed>|null  $row
+     * @return array{key: string, label: string, evaluated: int, row: array<string, mixed>|null}
      */
-    private function bottleneckLongStay(): ?array
+    private function bottleneckCheck(string $key, string $label, int $evaluated, ?array $row = null): array
     {
-        if (! Schema::hasTable('prod.encounters') || ! Schema::hasTable('prod.units')) {
-            return null;
+        return ['key' => $key, 'label' => $label, 'evaluated' => $evaluated, 'row' => $row];
+    }
+
+    /** Active inpatient stays past the GMLOS reference, for the unit with the most of them. */
+    private function longStayCheck(): array
+    {
+        $units = $this->staysAgainstReference(['med_surg', 'step_down']);
+        $evaluated = (int) $units->sum('evaluated');
+        $worst = $units->sortByDesc('affected')->first();
+        $affected = (int) ($worst->affected ?? 0);
+        $label = 'Inpatient stays against the GMLOS reference';
+        if ($affected === 0) {
+            return $this->bottleneckCheck('long_stay', $label, $evaluated);
         }
 
-        $row = DB::table('prod.encounters as en')
+        $excess = (float) $worst->excess_days;
+
+        return $this->bottleneckCheck('long_stay', $label, $evaluated, [
+            'type' => 'Stays Past the GMLOS Reference',
+            'location' => $worst->unit_name,
+            'count' => $affected,
+            'countUnit' => 'patients',
+            'measure' => DurationFormatter::minutes($excess * 24 * 60).' past the reference on average',
+            'basis' => 'Current stays in the unit with the most stays past its GMLOS reference. The reason for each stay is not recorded here.',
+            'observedAt' => null,
+            'stressScore' => $affected >= 20 ? 3 : ($affected >= 8 ? 2 : 1),
+            'impactScore' => round(min(95.0, 35.0 + $affected * 1.8 + $excess * 4), 1),
+        ]);
+    }
+
+    /** Active ED stays past the ED reference. This is dwell time, not a boarding status. */
+    private function edStayCheck(): array
+    {
+        $units = $this->staysAgainstReference(['ed']);
+        $evaluated = (int) $units->sum('evaluated');
+        $affected = (int) $units->sum('affected');
+        $label = 'ED stays against the ED reference';
+        if ($affected === 0) {
+            return $this->bottleneckCheck('ed_stay', $label, $evaluated);
+        }
+
+        return $this->bottleneckCheck('ed_stay', $label, $evaluated, [
+            'type' => 'ED Stays Past the Reference',
+            'location' => 'Emergency Department',
+            'count' => $affected,
+            'countUnit' => 'patients',
+            'measure' => null,
+            'basis' => 'Current ED stays longer than the ED length-of-stay reference. Includes patients who are not waiting for an inpatient bed.',
+            'observedAt' => null,
+            'stressScore' => $affected >= 20 ? 3 : ($affected >= 8 ? 2 : 1),
+            'impactScore' => round(min(70.0, 22.0 + $affected * 1.4), 1),
+        ]);
+    }
+
+    /**
+     * @param  list<string>  $unitTypes
+     * @return Collection<int, object>
+     */
+    private function staysAgainstReference(array $unitTypes): Collection
+    {
+        if (! Schema::hasTable('prod.encounters') || ! Schema::hasTable('prod.units') || ! Schema::hasTable('prod.gmlos_references')) {
+            return collect();
+        }
+
+        $stayDays = 'EXTRACT(EPOCH FROM (now() - en.admitted_at)) / 86400.0';
+
+        return DB::table('prod.encounters as en')
             ->join('prod.units as u', function ($join): void {
                 $join->on('u.unit_id', '=', 'en.unit_id')->where('u.is_deleted', false);
             })
-            ->leftJoin('prod.gmlos_references as g', 'g.unit_type', '=', 'u.type')
+            ->join('prod.gmlos_references as g', 'g.unit_type', '=', 'u.type')
             ->where('en.is_deleted', false)
             ->whereNull('en.discharged_at')
             ->whereNotNull('en.admitted_at')
-            ->whereIn('u.type', ['med_surg', 'step_down'])
-            ->whereNotNull('g.gmlos_days')
-            ->whereRaw('EXTRACT(EPOCH FROM (now() - en.admitted_at)) / 86400.0 > g.gmlos_days')
+            ->whereIn('u.type', $unitTypes)
             ->groupBy('u.name')
-            ->selectRaw('u.name as unit_name, count(*) as affected, avg(EXTRACT(EPOCH FROM (now() - en.admitted_at)) / 86400.0 - g.gmlos_days) as excess_days')
-            ->orderByRaw('count(*) DESC')
-            ->first();
-
-        if (! $row || (int) $row->affected === 0) {
-            return null;
-        }
-
-        $affected = (int) $row->affected;
-        $excess = (float) $row->excess_days;
-        $impact = round(min(95.0, 35.0 + $affected * 1.8 + $excess * 4), 1);
-
-        return [
-            'type' => 'Discharge Documentation Delays',
-            'location' => $row->unit_name,
-            'avgDelay' => DurationFormatter::minutes($excess * 24 * 60).' over GMLOS',
-            'patientsAffected' => $affected,
-            'stressScore' => $affected >= 20 ? 3 : ($affected >= 8 ? 2 : 1),
-            'cascadingImpact' => 'Bed availability pressure, downstream admission delays',
-            'impactScore' => $impact,
-            'trend' => $this->stableTrend('longstay', $affected),
-            'keyFactors' => [
-                'Medication reconciliation delays',
-                'Pending specialist sign-off',
-                'Discharge summary documentation lag',
-            ],
-        ];
+            ->orderBy('u.name')
+            ->selectRaw("u.name as unit_name, count(*) as evaluated,
+                count(*) filter (where {$stayDays} > g.gmlos_days) as affected,
+                avg({$stayDays} - g.gmlos_days) filter (where {$stayDays} > g.gmlos_days) as excess_days")
+            ->get();
     }
 
     /**
-     * OR turnover bottleneck: scheduled gaps between consecutive same-room,
-     * same-day cases that exceed the 30-minute turnover target (last 30 days).
-     *
-     * @return array<string, mixed>|null
+     * Scheduled gaps between consecutive cases in one room on one day. Schedule times
+     * only: actual turnover and PACU handoff are not measured by this query.
      */
-    private function bottleneckOrTurnover(): ?array
+    private function orGapCheck(): array
     {
+        $label = 'Scheduled gaps between OR cases';
         if (! Schema::hasTable('prod.or_cases')) {
-            return null;
+            return $this->bottleneckCheck('or_gap', $label, 0);
         }
 
         $row = DB::query()
             ->fromSub(function ($query): void {
                 $query->from('prod.or_cases')
                     ->where('is_deleted', false)
-                    ->whereRaw('surgery_date >= current_date - 30')
+                    ->whereRaw('surgery_date between current_date - 30 and current_date')
                     ->whereNotNull('scheduled_start_time')
                     ->whereNotNull('scheduled_duration')
-                    ->selectRaw('EXTRACT(EPOCH FROM (lead(scheduled_start_time) OVER (PARTITION BY room_id, surgery_date ORDER BY scheduled_start_time) - (scheduled_start_time + (scheduled_duration || \' minutes\')::interval))) / 60.0 as turnover_min');
+                    ->selectRaw('EXTRACT(EPOCH FROM (lead(scheduled_start_time) OVER (PARTITION BY room_id, surgery_date ORDER BY scheduled_start_time) - (scheduled_start_time + (scheduled_duration || \' minutes\')::interval))) / 60.0 as gap_min');
             }, 'gaps')
-            ->whereNotNull('turnover_min')
-            ->selectRaw('count(*) filter (where turnover_min > 30) as over_target, avg(turnover_min) as avg_turnover')
+            ->whereNotNull('gap_min')
+            ->selectRaw('count(*) as evaluated, count(*) filter (where gap_min > 30) as over_target, avg(gap_min) filter (where gap_min > 30) as avg_over')
             ->first();
 
-        $overTarget = $row ? (int) $row->over_target : 0;
-        if ($overTarget === 0) {
-            return null;
+        $evaluated = (int) ($row->evaluated ?? 0);
+        $over = (int) ($row->over_target ?? 0);
+        if ($over === 0) {
+            return $this->bottleneckCheck('or_gap', $label, $evaluated);
         }
 
-        $avgTurnover = (float) ($row->avg_turnover ?? 30);
-        $impact = round(min(90.0, 30.0 + $overTarget * 0.6), 1);
-
-        return [
-            'type' => 'OR to PACU Handoff',
+        return $this->bottleneckCheck('or_gap', $label, $evaluated, [
+            'type' => 'Scheduled OR Gaps Over 30 Minutes',
             'location' => 'Surgical Services',
-            'avgDelay' => DurationFormatter::minutes($avgTurnover),
-            'patientsAffected' => $overTarget,
-            'stressScore' => $overTarget >= 40 ? 3 : ($overTarget >= 15 ? 2 : 1),
-            'cascadingImpact' => 'OR schedule slippage, extended PACU hours',
-            'impactScore' => $impact,
-            'trend' => $this->stableTrend('turnover', $overTarget),
-            'keyFactors' => [
-                'Complex post-op order sets',
-                'Staff shift-change overlap',
-                'Room turnover not parallel-processed',
-            ],
-        ];
+            'count' => $over,
+            'countUnit' => 'scheduled gaps',
+            'measure' => DurationFormatter::minutes((float) $row->avg_over).' average scheduled gap',
+            'basis' => 'Scheduled time between consecutive cases in the same room over the last 30 days. Actual turnover is not measured here.',
+            'observedAt' => null,
+            'stressScore' => $over >= 40 ? 3 : ($over >= 15 ? 2 : 1),
+            'impactScore' => round(min(90.0, 30.0 + $over * 0.6), 1),
+        ]);
     }
 
-    /**
-     * Blocked-bed bottleneck: beds out of service in the latest census snapshot
-     * per unit, attributed to the unit type carrying the most blocked beds.
-     *
-     * @return array<string, mixed>|null
-     */
-    private function bottleneckBlockedBeds(): ?array
+    /** Beds out of service in each unit's latest census, for the unit type with the most. */
+    private function blockedBedCheck(): array
     {
+        $label = 'Blocked beds in the latest unit census';
         if (! Schema::hasTable('prod.census_snapshots') || ! Schema::hasTable('prod.units')) {
-            return null;
+            return $this->bottleneckCheck('blocked_beds', $label, 0);
         }
 
-        $row = DB::query()
+        $types = DB::query()
             ->fromSub(function ($query): void {
                 $query->from('prod.census_snapshots')
-                    ->selectRaw('DISTINCT ON (unit_id) unit_id, blocked')
+                    ->selectRaw('DISTINCT ON (unit_id) unit_id, blocked, captured_at')
                     ->orderByRaw('unit_id, captured_at DESC');
             }, 'latest')
             ->join('prod.units as u', function ($join): void {
                 $join->on('u.unit_id', '=', 'latest.unit_id')->where('u.is_deleted', false);
             })
             ->groupBy('u.type')
-            ->selectRaw('u.type as unit_type, sum(latest.blocked) as blocked')
             ->orderByRaw('sum(latest.blocked) DESC')
-            ->first();
+            ->selectRaw('u.type as unit_type, count(*) as evaluated, sum(latest.blocked) as blocked, min(latest.captured_at) as observed_at')
+            ->get();
 
-        $blocked = $row ? (int) $row->blocked : 0;
+        $evaluated = (int) $types->sum('evaluated');
+        $blocked = (int) ($types->first()->blocked ?? 0);
         if ($blocked === 0) {
-            return null;
+            return $this->bottleneckCheck('blocked_beds', $label, $evaluated);
         }
 
-        $label = $this->unitTypeLabel((string) $row->unit_type);
-        $impact = round(min(80.0, 25.0 + $blocked * 6), 1);
-
-        return [
+        return $this->bottleneckCheck('blocked_beds', $label, $evaluated, [
             'type' => 'Blocked / Out-of-Service Beds',
-            'location' => $label,
-            'avgDelay' => $blocked.' beds offline',
-            'patientsAffected' => $blocked,
+            'location' => $this->unitTypeLabel((string) $types->first()->unit_type),
+            'count' => $blocked,
+            'countUnit' => 'beds',
+            'measure' => null,
+            'basis' => 'Blocked beds in the latest census for each unit of this type. Block reasons are not recorded here.',
+            // The oldest snapshot in the sum, so a stale unit is not hidden by a fresh one.
+            'observedAt' => Carbon::parse($types->first()->observed_at)->toIso8601String(),
             'stressScore' => $blocked >= 4 ? 3 : ($blocked >= 2 ? 2 : 1),
-            'cascadingImpact' => 'Reduced effective capacity, ED boarding risk',
-            'impactScore' => $impact,
-            'trend' => $this->stableTrend('blocked', $blocked),
-            'keyFactors' => [
-                'EVS turnaround on isolation rooms',
-                'Maintenance / biomed holds',
-                'Staffing ratio caps on staffed beds',
-            ],
-        ];
+            'impactScore' => round(min(80.0, 25.0 + $blocked * 6), 1),
+        ]);
     }
 
-    /**
-     * At-risk transport bottleneck: active transports that are escalated or
-     * carry a stat/urgent priority (in-flight, not yet completed/canceled).
-     *
-     * @return array<string, mixed>|null
-     */
-    private function bottleneckAtRiskTransports(): ?array
+    private function urgentTransportCheck(): array
     {
+        $label = 'Open transport requests';
         if (! Schema::hasTable('prod.transport_requests')) {
-            return null;
+            return $this->bottleneckCheck('urgent_transport', $label, 0);
         }
 
         $row = DB::table('prod.transport_requests')
             ->where('is_deleted', false)
             ->whereNotIn('status', ['completed', 'canceled'])
-            ->selectRaw("count(*) filter (where status = 'escalated' or priority in ('stat', 'urgent')) as at_risk, count(*) as active_total")
+            ->selectRaw("count(*) as evaluated, count(*) filter (where status = 'escalated' or priority in ('stat', 'urgent')) as urgent")
             ->first();
 
-        $atRisk = $row ? (int) $row->at_risk : 0;
-        if ($atRisk === 0) {
-            return null;
+        $evaluated = (int) ($row->evaluated ?? 0);
+        $urgent = (int) ($row->urgent ?? 0);
+        if ($urgent === 0) {
+            return $this->bottleneckCheck('urgent_transport', $label, $evaluated);
         }
 
-        $impact = round(min(75.0, 28.0 + $atRisk * 5), 1);
-
-        return [
-            'type' => 'At-Risk Patient Transports',
+        return $this->bottleneckCheck('urgent_transport', $label, $evaluated, [
+            'type' => 'Urgent or Escalated Transports',
             'location' => 'Transport Operations',
-            'avgDelay' => $atRisk.' urgent in-flight',
-            'patientsAffected' => $atRisk,
-            'stressScore' => $atRisk >= 6 ? 3 : ($atRisk >= 3 ? 2 : 1),
-            'cascadingImpact' => 'Procedure delays, discharge slippage',
-            'impactScore' => $impact,
-            'trend' => $this->stableTrend('transport', $atRisk),
-            'keyFactors' => [
-                'Dispatch assignment latency',
-                'Transport team availability at peak',
-                'Origin not ready at pickup',
-            ],
-        ];
-    }
-
-    /**
-     * ED boarding bottleneck: active ED encounters whose live dwell exceeds the
-     * ED GMLOS reference (a proxy for boarded / admitted-but-held patients).
-     *
-     * @return array<string, mixed>|null
-     */
-    private function bottleneckEdBoarding(): ?array
-    {
-        if (! Schema::hasTable('prod.encounters') || ! Schema::hasTable('prod.units')) {
-            return null;
-        }
-
-        $affected = (int) DB::table('prod.encounters as en')
-            ->join('prod.units as u', function ($join): void {
-                $join->on('u.unit_id', '=', 'en.unit_id')->where('u.is_deleted', false);
-            })
-            ->leftJoin('prod.gmlos_references as g', 'g.unit_type', '=', 'u.type')
-            ->where('en.is_deleted', false)
-            ->whereNull('en.discharged_at')
-            ->whereNotNull('en.admitted_at')
-            ->where('u.type', 'ed')
-            ->whereNotNull('g.gmlos_days')
-            ->whereRaw('EXTRACT(EPOCH FROM (now() - en.admitted_at)) / 86400.0 > g.gmlos_days')
-            ->count();
-
-        if ($affected === 0) {
-            return null;
-        }
-
-        $impact = round(min(70.0, 22.0 + $affected * 1.4), 1);
-
-        return [
-            'type' => 'ED to Inpatient Admission',
-            'location' => 'Emergency Department',
-            'avgDelay' => 'Boarding past target dwell',
-            'patientsAffected' => $affected,
-            'stressScore' => $affected >= 20 ? 3 : ($affected >= 8 ? 2 : 1),
-            'cascadingImpact' => 'Increased ED LOS, ambulance diversion risk',
-            'impactScore' => $impact,
-            'trend' => $this->stableTrend('edboarding', $affected),
-            'keyFactors' => [
-                'Bed assignment delays',
-                'Inpatient unit capacity',
-                'Specialty consult timing',
-            ],
-        ];
-    }
-
-    /**
-     * Deterministic week-over-week trend string for a bottleneck row. The
-     * magnitude is a stable hash of the seed + value so the demo reads as a
-     * plausible trend without per-mount randomness.
-     */
-    private function stableTrend(string $seed, int $value): string
-    {
-        $magnitude = (abs(crc32($seed.':'.$value)) % 16) + 2; // 2..17
-        $up = (crc32($seed) % 2) === 0;
-
-        return ($up ? '+' : '-').$magnitude.'% vs last week';
+            'count' => $urgent,
+            'countUnit' => 'transport requests',
+            'measure' => null,
+            'basis' => "Open requests that are escalated, stat or urgent, out of {$evaluated} open. Priority does not by itself mean late.",
+            'observedAt' => null,
+            'stressScore' => $urgent >= 6 ? 3 : ($urgent >= 3 ? 2 : 1),
+            'impactScore' => round(min(75.0, 28.0 + $urgent * 5), 1),
+        ]);
     }
 
     /**
@@ -366,13 +302,12 @@ class DashboardService
     }
 
     /**
-     * Resource utilization & stress rows for the Bottlenecks page. These are a
-     * stable, curated reference set (the page renders them read-only); they are
-     * not tied to a live staffing feed and intentionally match the prior demo.
+     * Invented rows for demonstrations. No staffing or service-time feed is connected,
+     * so callers must send them only in demo mode and label them as sample data.
      *
-     * @return array<int, array<string, mixed>>
+     * @return list<array<string, mixed>>
      */
-    private function bottleneckResourceData(): array
+    public function getSampleResourceUtilization(): array
     {
         return [
             [
@@ -459,7 +394,10 @@ class DashboardService
     }
 
     /**
-     * Get root cause analysis data.
+     * Invented examples for demonstrations. No source records root causes, so callers
+     * must send them only in demo mode and label them as sample data.
+     *
+     * @return list<array<string, mixed>>
      */
     public function getRootCauses(): array
     {
@@ -563,7 +501,7 @@ class DashboardService
     }
 
     /**
-     * Get sample opportunities data.
+     * Get recorded improvement opportunities.
      */
     public function getOpportunities(): array
     {
@@ -605,230 +543,106 @@ class DashboardService
     }
 
     /**
-     * Get active PDSA cycles in the exact shape the Improvement/Active page
-     * renders. Maps live prod.pdsa_cycles rows (status = 'active') onto the
-     * card shape; deterministic and safe on empty tables (returns []).
+     * PDSA cycles, newest start first. The Active page is this list filtered by status.
      *
-     * @return array<int, array<string, mixed>>
+     * @return list<array<string, mixed>>
      */
-    public function getActiveCycles(): array
+    public function getPdsaCycles(?string $status = null): array
     {
         return PdsaCycle::with('unit')
             ->where('is_deleted', false)
-            ->where('status', 'active')
-            ->orderByDesc('started_at')
+            ->when($status, fn ($query) => $query->where('status', $status))
+            ->orderByRaw('started_at DESC NULLS LAST')
+            ->orderByDesc('pdsa_cycle_id')
             ->get()
-            ->map(fn (PdsaCycle $cycle) => $this->mapActiveCycle($cycle))
+            ->map(fn (PdsaCycle $cycle): array => $this->mapPdsaCycle($cycle))
             ->all();
     }
 
-    /**
-     * Map a flat prod.pdsa_cycles row onto the card shape the Improvement/Active
-     * page consumes: { id, title, status, domain, description, currentPhase,
-     * lastUpdated, owner, metrics: { baseline, current, target }, progress }.
-     *
-     * Phase, progress, and metrics are deterministically derived from the cycle
-     * (keyed on pdsa_cycle_id + the objective text) so the demo renders
-     * plausible, internally-consistent content without extra detail tables.
-     *
-     * @return array<string, mixed>
-     */
-    private function mapActiveCycle(PdsaCycle $cycle): array
+    /** @return array{total: int, planned: int, active: int, completed: int} */
+    public function getPdsaCycleCounts(): array
     {
-        // Active cards always sit on an in-flight PDSA phase (never 'Act').
-        $phases = ['Plan', 'Do', 'Study'];
-        $phase = $phases[$cycle->pdsa_cycle_id % count($phases)];
-        $progressByPhase = ['Plan' => 30, 'Do' => 55, 'Study' => 75];
-        $progress = $progressByPhase[$phase] ?? 45;
-
-        [$baseline, $current, $target] = $this->deriveCycleMetrics(
-            (string) ($cycle->objective ?? ''),
-            $progress
-        );
-
-        $started = $cycle->started_at instanceof Carbon ? $cycle->started_at : now()->subDays(21);
-        $updated = $cycle->updated_at instanceof Carbon ? $cycle->updated_at : $started;
-
-        $unitName = $cycle->unit?->name;
-        $owner = ($cycle->owner && strtolower($cycle->owner) !== 'seeder')
-            ? $cycle->owner
-            : 'Improvement Team';
+        $byStatus = PdsaCycle::where('is_deleted', false)
+            ->selectRaw('status, count(*) as cycles')->groupBy('status')->pluck('cycles', 'status');
 
         return [
-            'id' => $cycle->pdsa_cycle_id,
-            'title' => $cycle->title,
-            'status' => 'in-progress',
-            'domain' => $unitName ? 'Unit: '.$unitName : 'House-wide',
-            'description' => $cycle->objective ?: 'Structured PDSA improvement cycle with weekly run-chart review.',
-            'currentPhase' => $phase,
-            'lastUpdated' => $updated->diffForHumans(),
-            'owner' => $owner,
-            'metrics' => [
-                'baseline' => $baseline,
-                'current' => $current,
-                'target' => $target,
-            ],
-            'progress' => $progress,
+            'total' => (int) $byStatus->sum(),
+            'planned' => (int) $byStatus->get('planned', 0),
+            'active' => (int) $byStatus->get('active', 0),
+            'completed' => (int) $byStatus->get('completed', 0),
         ];
     }
 
-    /**
-     * Deterministically derive [baseline, current, target] metric strings from a
-     * PDSA objective sentence. Recognizes 'from X to Y' framings (with optional
-     * %/unit suffixes) and lone '>=N%'-style targets; falls back to neutral
-     * placeholders so the card always renders even when the objective is empty
-     * or unparseable. 'current' is interpolated between baseline and target by
-     * the cycle's progress fraction.
-     *
-     * @return array{0: string, 1: string, 2: string}
-     */
-    private function deriveCycleMetrics(string $objective, int $progress): array
+    /** @return array<string, mixed>|null */
+    public function getPdsaCycle(string $id): ?array
     {
-        $baselineNum = null;
-        $targetNum = null;
-        $suffix = '';
-
-        if (preg_match(
-            '/from\s+([0-9][0-9.,]*)\s*(%|[a-zA-Z]+)?\s+to\s+[<>]?\s*([0-9][0-9.,]*)\s*(%|[a-zA-Z]+)?/i',
-            $objective,
-            $m
-        )) {
-            $unit = $m[2] ?: ($m[4] ?? '');
-            $suffix = $unit === '%' ? '%' : ($unit ? ' '.$unit : '');
-            $baselineNum = (float) str_replace(',', '', $m[1]);
-            $targetNum = (float) str_replace(',', '', $m[3]);
-        } elseif (preg_match('/[<>]?\s*([0-9][0-9.,]*)\s*(%)/', $objective, $m)) {
-            $suffix = '%';
-            $targetNum = (float) str_replace(',', '', $m[1]);
+        // Anything longer overflows bigint and would raise a database error, not a 404.
+        if (! ctype_digit($id) || strlen($id) > 18) {
+            return null;
         }
 
-        if ($baselineNum === null && $targetNum === null) {
-            return ['Establishing baseline', 'Pending', 'Target TBD'];
-        }
+        $cycle = PdsaCycle::with('unit')->where('is_deleted', false)->find((int) $id);
 
-        if ($baselineNum === null) {
-            $current = $progress < 35 ? 'Pending' : 'In progress';
+        return $cycle
+            ? $this->mapPdsaCycle($cycle) + ['barriers' => $this->barriers(fn ($query) => $query->where('b.pdsa_cycle_id', $cycle->pdsa_cycle_id))]
+            : null;
+    }
 
-            return ['Establishing baseline', $current, $this->formatMetric($targetNum, $suffix)];
-        }
-
-        $currentNum = $baselineNum + (($targetNum - $baselineNum) * ($progress / 100));
-
-        return [
-            $this->formatMetric($baselineNum, $suffix),
-            $this->formatMetric($currentNum, $suffix),
-            $this->formatMetric($targetNum, $suffix),
-        ];
+    /** @return list<array<string, mixed>> */
+    public function getOpenBarriers(): array
+    {
+        return $this->barriers(fn ($query) => $query->where('b.status', 'open')->limit(20));
     }
 
     /**
-     * Format a derived metric value: integers render without a decimal, others
-     * to one decimal place; the unit suffix (e.g. '%', ' minutes') is appended.
-     */
-    private function formatMetric(float $value, string $suffix): string
-    {
-        $formatted = fmod($value, 1.0) === 0.0
-            ? (string) (int) round($value)
-            : number_format($value, 1);
-
-        return $formatted.$suffix;
-    }
-
-    /**
-     * Get all PDSA cycles for the index list, newest first.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    public function getPdsaCycles(): array
-    {
-        return PdsaCycle::with('unit')
-            ->where('is_deleted', false)
-            ->orderByDesc('started_at')
-            ->get()
-            ->map(fn (PdsaCycle $cycle) => $this->mapPdsaCycle($cycle))
-            ->all();
-    }
-
-    /**
-     * Get a single PDSA cycle by ID in the nested shape the detail page renders.
-     * Returns null-safe defaults if the cycle is missing so the page never crashes.
-     */
-    public function getPdsaCycle(string $id): array
-    {
-        $cycle = PdsaCycle::with('unit')->find($id);
-
-        if (! $cycle) {
-            return [
-                'id' => $id,
-                'title' => 'PDSA Cycle Not Found',
-                'status' => 'Plan',
-                'dueDate' => now()->toIso8601String(),
-                'progress' => 0,
-                'plan' => ['objective' => 'This PDSA cycle could not be found.', 'details' => ''],
-                'study' => ['metrics' => []],
-                'barriers' => [],
-                'dischargeFailures' => [],
-            ];
-        }
-
-        return $this->mapPdsaCycle($cycle);
-    }
-
-    /**
-     * Map the flat prod.pdsa_cycles row onto the nested shape the React PDSA
-     * Index/Show pages consume. The PDSA phase, progress, due date, plan detail,
-     * study metrics and barriers are deterministically derived from the cycle so
-     * the demo renders plausible, actionable content without extra detail tables.
+     * The only mapping of a cycle for the web pages. It returns recorded fields; a phase,
+     * progress, measures and findings are not stored, so they are not sent.
      *
      * @return array<string, mixed>
      */
     private function mapPdsaCycle(PdsaCycle $cycle): array
     {
-        $isComplete = $cycle->status === 'completed';
-        $phases = ['Plan', 'Do', 'Study', 'Act'];
-        $phase = $isComplete ? 'Act' : $phases[$cycle->pdsa_cycle_id % count($phases)];
-        $progressByPhase = ['Plan' => 20, 'Do' => 55, 'Study' => 80, 'Act' => 95];
-        $progress = $isComplete ? 100 : ($progressByPhase[$phase] ?? 40);
-
-        $started = $cycle->started_at instanceof Carbon ? $cycle->started_at : now()->subDays(21);
-        $due = $cycle->completed_at instanceof Carbon
-            ? $cycle->completed_at
-            : (clone $started)->addDays(45);
-
-        $unitName = $cycle->unit?->name;
-        $owner = $cycle->owner ?: 'Improvement Team';
-
         return [
             'id' => $cycle->pdsa_cycle_id,
             'title' => $cycle->title,
-            'status' => $phase,
-            'dueDate' => $due->toIso8601String(),
-            'progress' => $progress,
-            'plan' => [
-                'objective' => $cycle->objective ?? '',
-                'details' => sprintf(
-                    'Owner: %s.%s Tracked as a structured PDSA cycle with weekly review of the primary run chart and balancing measures.',
-                    $owner,
-                    $unitName ? ' Unit: '.$unitName.'.' : ''
-                ),
-            ],
-            'study' => [
-                'metrics' => [
-                    'Primary measure trending toward target over the last 4 weeks.',
-                    'Balancing measures remain within control limits.',
-                    'Weekly sample size adequate for SPC interpretation (n > 20).',
-                ],
-            ],
-            // Barriers/discharge-failures detail tables do not yet exist; surface a
-            // single plausible open barrier for in-flight cycles, empty otherwise.
-            'barriers' => $isComplete ? [] : [[
-                'id' => $cycle->pdsa_cycle_id * 10 + 1,
-                'description' => 'Awaiting informatics build for the order-set change.',
-                'mitigation' => 'Escalated to informatics; interim paper workaround in place.',
-                'status' => $phase,
-                'priority' => 'High',
-            ]],
-            'dischargeFailures' => [],
+            'status' => $cycle->status,
+            // Seeded rows carry the seeder's name, which is not a person who owns the work.
+            'owner' => strtolower((string) $cycle->owner) === 'seeder' ? null : ($cycle->owner ?: null),
+            'unit' => $cycle->unit?->name,
+            'objective' => $cycle->objective ?: null,
+            'rationale' => $cycle->rationale ?: null,
+            'prediction' => $cycle->prediction ?: null,
+            'startedAt' => $cycle->started_at?->toIso8601String(),
+            'completedAt' => $cycle->completed_at?->toIso8601String(),
+            'targetDate' => $cycle->target_date?->format('Y-m-d'),
+            'updatedAt' => $cycle->updated_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * @param  callable(Builder): mixed  $scope
+     * @return list<array<string, mixed>>
+     */
+    private function barriers(callable $scope): array
+    {
+        return DB::table('prod.barriers as b')
+            ->leftJoin('prod.units as u', 'u.unit_id', '=', 'b.unit_id')
+            ->leftJoin('hosp_ref.ancillary_barrier_reasons as r', 'r.reason_code', '=', 'b.reason_code')
+            ->where('b.is_deleted', false)
+            ->tap($scope)
+            ->orderByDesc('b.opened_at')
+            ->get(['b.barrier_id', 'b.category', 'b.reason_code', 'b.description', 'b.owner', 'b.status', 'b.opened_at', 'u.name as unit_name', 'r.department', 'r.label as reason_label'])
+            ->map(fn (object $barrier): array => [
+                'barrierId' => (int) $barrier->barrier_id,
+                'category' => $barrier->category,
+                'reasonCode' => $barrier->reason_code,
+                'label' => $barrier->reason_label ?? 'Operational barrier',
+                'description' => $barrier->description,
+                'owner' => $barrier->owner,
+                'status' => $barrier->status,
+                'unitLabel' => $barrier->unit_name,
+                'department' => $barrier->department,
+                'openedAt' => $barrier->opened_at ? Carbon::parse($barrier->opened_at)->toAtomString() : null,
+            ])->all();
     }
 }

@@ -5,18 +5,16 @@ namespace App\Services\Analytics;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Builds the Turnover Times analytics payload from the live `prod` schema,
- * matching the exact shape of the `mockTurnoverTimes` object in
- * resources/js/mock-data/turnover-times.js consumed by TurnoverTimesDashboard
- * and its five Views (Overview / Trends / Hourly / Location / Service).
+ * Builds the Turnover Times analytics payload from the live `prod` schema for
+ * TurnoverTimesDashboard and its five Views (Overview / Trends / Hourly /
+ * Location / Service).
  *
  * Sources: prod.case_metrics (turnover_time), prod.or_cases, prod.or_logs,
  * prod.locations, prod.rooms, prod.services.
  *
  * Design notes:
- *  - Deterministic and safe on empty tables: every section short-circuits to an
- *    empty map/array, never throws. The page keeps its mock import as the
- *    default fallback, so an empty DB still renders the original demo.
+ *  - Safe on empty tables: every section short-circuits to an empty map/array.
+ *    A site or service with cases but no recorded turnovers has null durations.
  *  - Median is PERCENTILE_CONT(0.5); average is AVG(turnover_time), both over
  *    case_metrics.turnover_time. All queries respect is_deleted = false.
  *  - The seeded demo carries ~6 months of history, which feeds the per-month
@@ -77,8 +75,8 @@ class TurnoverTimesService
         foreach ($rows as $r) {
             $name = (string) $r->site;
             $sites[$name] = [
-                'medianTurnoverTime' => (int) round((float) ($r->median_to ?? 0)),
-                'averageTurnoverTime' => round((float) ($r->avg_to ?? 0), 1),
+                'medianTurnoverTime' => $r->median_to === null ? null : (int) round((float) $r->median_to),
+                'averageTurnoverTime' => $r->avg_to === null ? null : round((float) $r->avg_to, 1),
                 'totalCases' => (int) $r->total_cases,
                 'totalTurnovers' => (int) $r->total_turnovers,
                 'turnoverDistribution' => $this->distribution($name),
@@ -205,7 +203,7 @@ class TurnoverTimesService
      * reads locationData.dayOfWeek as an array of {day, medianTurnoverTime,
      * averageTurnoverTime}.
      *
-     * @return list<array{day:string,medianTurnoverTime:int,averageTurnoverTime:float}>
+     * @return list<array{day:string,medianTurnoverTime:int,averageTurnoverTime:float,turnovers:int}>
      */
     private function dayOfWeekSeries(string $site): array
     {
@@ -213,7 +211,8 @@ class TurnoverTimesService
             "SELECT TRIM(TO_CHAR(oc.surgery_date, 'Day')) AS day,
                     EXTRACT(DOW FROM oc.surgery_date)::int AS dnum,
                     ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY cm.turnover_time)::numeric) AS median_to,
-                    ROUND(AVG(cm.turnover_time)::numeric, 1) AS avg_to
+                    ROUND(AVG(cm.turnover_time)::numeric, 1) AS avg_to,
+                    COUNT(*) AS turnovers
              FROM prod.case_metrics cm
              JOIN prod.or_cases oc ON oc.case_id = cm.case_id
              JOIN prod.locations l ON l.location_id = oc.location_id
@@ -232,6 +231,7 @@ class TurnoverTimesService
                 'day' => (string) $r->day,
                 'medianTurnoverTime' => (int) round((float) ($r->median_to ?? 0)),
                 'averageTurnoverTime' => round((float) ($r->avg_to ?? 0), 1),
+                'turnovers' => (int) $r->turnovers,
             ];
         }
 
@@ -242,14 +242,15 @@ class TurnoverTimesService
      * Per-site time-of-day series bucketed into 2-hour windows by
      * procedure_start_time, returned as an array of objects.
      *
-     * @return list<array{range:string,medianTurnoverTime:int,averageTurnoverTime:float}>
+     * @return list<array{range:string,medianTurnoverTime:int,averageTurnoverTime:float,turnovers:int}>
      */
     private function timeOfDaySeries(string $site): array
     {
         $rows = DB::select(
             'SELECT (FLOOR(EXTRACT(HOUR FROM lg.procedure_start_time) / 2) * 2)::int AS bucket_start,
                     ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY cm.turnover_time)::numeric) AS median_to,
-                    ROUND(AVG(cm.turnover_time)::numeric, 1) AS avg_to
+                    ROUND(AVG(cm.turnover_time)::numeric, 1) AS avg_to,
+                    COUNT(*) AS turnovers
              FROM prod.case_metrics cm
              JOIN prod.or_cases oc ON oc.case_id = cm.case_id
              JOIN prod.or_logs lg ON lg.case_id = oc.case_id AND lg.is_deleted = false
@@ -272,6 +273,7 @@ class TurnoverTimesService
                 'range' => sprintf('%d:00-%d:00', $start, $end),
                 'medianTurnoverTime' => (int) round((float) ($r->median_to ?? 0)),
                 'averageTurnoverTime' => round((float) ($r->avg_to ?? 0), 1),
+                'turnovers' => (int) $r->turnovers,
             ];
         }
 
@@ -282,7 +284,7 @@ class TurnoverTimesService
     // services — keyed by service name (collapsed across duplicate ids)
     // -----------------------------------------------------------------------
 
-    /** @return array<string,array{medianTurnoverTime:int,averageTurnoverTime:float,totalCases:int,totalTurnovers:int}> */
+    /** @return array<string,array{medianTurnoverTime:?int,averageTurnoverTime:?float,totalCases:int,totalTurnovers:int}> */
     private function services(): array
     {
         $rows = DB::select(
@@ -303,8 +305,8 @@ class TurnoverTimesService
         $services = [];
         foreach ($rows as $r) {
             $services[(string) $r->service] = [
-                'medianTurnoverTime' => (int) round((float) ($r->median_to ?? 0)),
-                'averageTurnoverTime' => round((float) ($r->avg_to ?? 0), 1),
+                'medianTurnoverTime' => $r->median_to === null ? null : (int) round((float) $r->median_to),
+                'averageTurnoverTime' => $r->avg_to === null ? null : round((float) $r->avg_to, 1),
                 'totalCases' => (int) $r->total_cases,
                 'totalTurnovers' => (int) $r->total_turnovers,
             ];

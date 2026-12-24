@@ -8,35 +8,8 @@ import { Section, MetricGrid, Panel, EmptyState, metric } from '@/Components/sys
 // operational question for the next planning horizon: does each unit's STAFFED
 // capacity cover its PREDICTED demand, and where should the next nursing
 // resource go? KPI wall (Section + MetricGrid) → per-unit demand-vs-capacity
-// chart → recommended-staffing table. Values are computed live from prod.* by
-// ResourcePlanningAnalyticsService; the authored demo literals below keep the
-// page legible when the page is opened before props are wired.
-
-// --- demo fallbacks (used only when no live props arrive) -------------------
-const DEMO_KPIS = {
-  predictedDemand: 132,
-  staffedCapacity: 118,
-  coverage: 89,
-  netGap: 14,
-  bedNeed: 6,
-  unitsAtRisk: 5,
-  unitsPlanned: 28,
-  recommendedRn: 7,
-};
-
-const DEMO_DEMAND_VS_CAPACITY = [
-  { unitId: 5, unit: 'ICU', type: 'Critical', predictedDemand: 7, staffedCapacity: 4, bedNeed: 2, gap: 3, coverage: 57, recommendedRn: 2, status: 'critical' },
-  { unitId: 4, unit: '6E', type: 'Med/Surg', predictedDemand: 8, staffedCapacity: 6, bedNeed: 0, gap: 2, coverage: 75, recommendedRn: 1, status: 'warning' },
-  { unitId: 25, unit: 'BURN3', type: 'Critical', predictedDemand: 6, staffedCapacity: 4, bedNeed: 1, gap: 2, coverage: 67, recommendedRn: 1, status: 'warning' },
-  { unitId: 2, unit: '5E', type: 'Med/Surg', predictedDemand: 7, staffedCapacity: 7, bedNeed: 0, gap: 0, coverage: 100, recommendedRn: 0, status: 'success' },
-  { unitId: 13, unit: 'MS4A', type: 'Med/Surg', predictedDemand: 4, staffedCapacity: 6, bedNeed: 0, gap: -2, coverage: 100, recommendedRn: 0, status: 'success' },
-];
-
-const DEMO_RECOMMENDATIONS = [
-  { unitId: 5, unit: 'ICU', unitName: 'Intensive Care Unit', type: 'Critical', predictedDemand: 7, staffedCapacity: 4, gap: 3, coverage: 57, bedNeed: 2, recommendedRn: 2, action: 'Add 2 RNs', priority: 'High', status: 'critical' },
-  { unitId: 4, unit: '6E', unitName: '6 East', type: 'Med/Surg', predictedDemand: 8, staffedCapacity: 6, gap: 2, coverage: 75, bedNeed: 0, recommendedRn: 1, action: 'Add 1 RN', priority: 'Medium', status: 'warning' },
-  { unitId: 25, unit: 'BURN3', unitName: 'Burn Unit', type: 'Critical', predictedDemand: 6, staffedCapacity: 4, gap: 2, coverage: 67, bedNeed: 1, recommendedRn: 1, action: 'Add 1 RN', priority: 'Medium', status: 'warning' },
-];
+// chart → recommended-staffing table. Values come from prod.* through
+// ResourcePlanningAnalyticsService; null means nothing recorded supports them.
 
 // --- status → token helpers (healthcare-* only) -----------------------------
 const STATUS_TEXT = {
@@ -44,6 +17,7 @@ const STATUS_TEXT = {
   warning: 'text-healthcare-warning dark:text-healthcare-warning-dark',
   success: 'text-healthcare-success dark:text-healthcare-success-dark',
   info: 'text-healthcare-info dark:text-healthcare-info-dark',
+  neutral: 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark',
 };
 
 const PRIORITY_BADGE = {
@@ -65,72 +39,88 @@ export default function ResourcePlanning({
   horizon = 'By midnight',
   serviceDate = null,
 }) {
-  const k = kpis ?? DEMO_KPIS;
-  const rows =
-    demandVsCapacity && demandVsCapacity.length > 0 ? demandVsCapacity : DEMO_DEMAND_VS_CAPACITY;
-  const recs =
-    recommendations && recommendations.length > 0 ? recommendations : DEMO_RECOMMENDATIONS;
+  const k = kpis ?? {};
+  const rows = demandVsCapacity ?? [];
+  const recs = recommendations ?? [];
+  const planned = k.unitsPlanned ?? rows.length;
+  const unstaffed = k.unitsWithoutStaffing ?? 0;
+  const hasPredictions = rows.length > 0;
 
-  const coverageStatus = k.coverage >= 95 ? 'success' : k.coverage >= 85 ? 'warning' : 'critical';
-  const gapStatus = k.netGap <= 0 ? 'success' : k.netGap <= 5 ? 'warning' : 'critical';
+  const noCapacity = hasPredictions ? 'No staffing plan recorded' : 'No predictions recorded';
+  const partial = unstaffed > 0 ? `${unstaffed} of ${planned} units not included: no staffed capacity recorded` : undefined;
+
+  // An unknown value shows a dash in neutral, with no gauge or target.
+  const tile = (value, status, input) => (value == null
+    ? metric({ ...input, unit: undefined, target: null, value: 0, display: '—', status: 'neutral', caption: input.missing ?? noCapacity })
+    : metric({ ...input, value, status: status(value) }));
 
   const kpiMetrics = [
-    metric({
+    tile(k.predictedDemand, () => 'info', {
       key: 'predicted-demand',
       label: 'Predicted demand',
-      value: k.predictedDemand,
-      status: 'info',
+      missing: 'No predictions recorded',
       definition: `Expected incoming bed demand house-wide at the ${horizon.toLowerCase()} horizon.`,
       drillHref: '/rtdc/predictions/demand',
     }),
-    metric({
+    tile(k.staffedCapacity, () => 'neutral', {
       key: 'staffed-capacity',
       label: 'Staffed capacity',
-      value: k.staffedCapacity,
-      status: 'neutral',
-      definition: 'Beds the present nursing line can safely cover at target ratios.',
+      caption: partial,
+      definition: 'Estimated beds the present nursing line can cover at each unit’s planned patients per nurse, plus expected discharges.',
     }),
-    metric({
+    tile(k.coverage, (v) => (v < 85 ? 'critical' : v < 95 ? 'warning' : unstaffed > 0 ? 'neutral' : 'success'), {
       key: 'coverage',
       label: 'Coverage',
-      value: k.coverage,
       unit: '%',
-      status: coverageStatus,
       target: 100,
       goodWhenDown: false,
-      definition: 'Staffed capacity ÷ predicted demand. Below 85% signals a resourcing gap.',
+      missing: k.staffedCapacity == null ? noCapacity : 'No demand predicted',
+      caption: partial,
+      definition: 'Staffed capacity ÷ predicted demand, over units with a staffing plan. Below 85% signals a resourcing gap.',
     }),
-    metric({
+    tile(k.netGap, (v) => (v > 5 ? 'critical' : v > 0 ? 'warning' : unstaffed > 0 ? 'neutral' : 'success'), {
       key: 'net-gap',
       label: 'Net bed gap',
-      value: k.netGap,
-      display: `${k.netGap > 0 ? '+' : ''}${k.netGap.toLocaleString('en-US')}`,
-      status: gapStatus,
+      display: k.netGap == null ? undefined : `${k.netGap > 0 ? '+' : ''}${k.netGap.toLocaleString('en-US')}`,
       goodWhenDown: true,
-      definition: 'Predicted demand minus staffed capacity across all planned units.',
+      caption: partial,
+      definition: 'Predicted demand minus staffed capacity, over units with a staffing plan.',
     }),
-    metric({
+    tile(k.unitsAtRisk, (v) => (v > 3 ? 'critical' : v > 0 ? 'warning' : unstaffed > 0 ? 'neutral' : 'success'), {
       key: 'units-at-risk',
       label: 'Units at risk',
-      value: k.unitsAtRisk,
-      display: `${k.unitsAtRisk} / ${k.unitsPlanned}`,
-      status: k.unitsAtRisk === 0 ? 'success' : k.unitsAtRisk <= 3 ? 'warning' : 'critical',
+      display: `${k.unitsAtRisk} / ${planned}`,
       goodWhenDown: true,
-      definition: 'Units whose staffed capacity does not cover predicted demand.',
+      missing: 'No predictions recorded',
+      caption: unstaffed > 0 ? `${unstaffed} more cannot be judged without a staffing plan` : undefined,
+      definition: 'Units with a bed gap, a bed need, or a staffing plan marked short.',
     }),
-    metric({
+    tile(k.recommendedRn, (v) => (v > 0 ? 'warning' : unstaffed > 0 ? 'neutral' : 'success'), {
       key: 'recommended-rn',
       label: 'Recommended RNs',
-      value: k.recommendedRn,
-      status: k.recommendedRn === 0 ? 'success' : 'warning',
       goodWhenDown: true,
-      definition: 'Additional registered nurses to close every gap at the safe ratio.',
+      caption: partial,
+      definition: 'Additional registered nurses that would close every known gap at each unit’s planned patients per nurse.',
       drillHref: '/rtdc/huddle/service',
     }),
   ];
 
+  const headline = !hasPredictions
+    ? 'No predictions recorded for this horizon'
+    : k.coverage == null
+      ? 'Coverage unknown'
+      : `${k.coverage}% of predicted demand covered${unstaffed > 0 ? ` in ${planned - unstaffed} of ${planned} units` : ' house-wide'}`;
+
+  const allClear = !hasPredictions
+    ? 'No predictions recorded for this horizon'
+    : unstaffed === planned
+      ? 'No staffing plans recorded, so no staffing gap can be worked out'
+      : unstaffed > 0
+        ? `No gap where staffed capacity is known. ${unstaffed} of ${planned} units ${unstaffed === 1 ? 'has' : 'have'} none recorded.`
+        : 'All units staffed to predicted demand — no action needed';
+
   // Bar chart: per-unit predicted demand vs staffed capacity (worst gaps first).
-  const chartRows = [...rows].sort((a, b) => b.gap - a.gap).slice(0, 12);
+  const chartRows = [...rows].sort((a, b) => (b.gap ?? -Infinity) - (a.gap ?? -Infinity) || 0).slice(0, 12);
   const chartData = {
     labels: chartRows.map((r) => r.unit),
     datasets: [
@@ -166,7 +156,7 @@ export default function ResourcePlanning({
         <Section
           title="Planning headline"
           icon="heroicons:scale"
-          summary={`${k.staffedCapacity}/${k.predictedDemand} beds covered · ${k.coverage}% house-wide`}
+          summary={headline}
           drillHref="/rtdc/predictions/demand"
           drillLabel="Demand forecast"
         >
@@ -185,7 +175,7 @@ export default function ResourcePlanning({
                 <BarChart data={chartData} options={chartOptions} />
               </div>
             ) : (
-              <EmptyState message="No predictions reporting for this horizon" />
+              <EmptyState message="No predictions recorded for this horizon" />
             )}
           </Panel>
         </Section>
@@ -194,7 +184,7 @@ export default function ResourcePlanning({
         <Section
           title="Recommended staffing"
           icon="heroicons:clipboard-document-list"
-          summary={`${recs.length} unit${recs.length === 1 ? '' : 's'} need attention · prioritized by gap`}
+          summary={recs.length > 0 ? `${recs.length} unit${recs.length === 1 ? ' needs' : 's need'} attention · prioritized by gap` : 'Prioritized by gap'}
           drillHref="/rtdc/huddle/service"
           drillLabel="Service huddle"
         >
@@ -233,20 +223,22 @@ export default function ResourcePlanning({
                           {r.predictedDemand}
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                          {r.staffedCapacity}
+                          {r.staffedCapacity ?? '—'}
                         </td>
-                        <td className={`px-4 py-3 text-right tabular-nums font-medium ${r.gap > 0 ? STATUS_TEXT[r.status] ?? STATUS_TEXT.warning : STATUS_TEXT.success}`}>
-                          {r.gap > 0 ? `+${r.gap}` : r.gap}
+                        <td className={`px-4 py-3 text-right tabular-nums font-medium ${r.gap == null ? STATUS_TEXT.neutral : r.gap > 0 ? STATUS_TEXT[r.status] ?? STATUS_TEXT.warning : STATUS_TEXT.success}`}>
+                          {r.gap == null ? '—' : r.gap > 0 ? `+${r.gap}` : r.gap}
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                          <span className="inline-flex items-center gap-1">
-                            <Icon
-                              icon={r.coverage >= 100 ? 'heroicons:check-circle' : 'heroicons:exclamation-triangle'}
-                              className={`h-3.5 w-3.5 ${r.coverage >= 100 ? STATUS_TEXT.success : STATUS_TEXT[r.status] ?? STATUS_TEXT.warning}`}
-                              aria-hidden="true"
-                            />
-                            {r.coverage}%
-                          </span>
+                          {r.coverage == null ? '—' : (
+                            <span className="inline-flex items-center gap-1">
+                              <Icon
+                                icon={r.coverage >= 100 ? 'heroicons:check-circle' : 'heroicons:exclamation-triangle'}
+                                className={`h-3.5 w-3.5 ${r.coverage >= 100 ? STATUS_TEXT.success : STATUS_TEXT[r.status] ?? STATUS_TEXT.warning}`}
+                                aria-hidden="true"
+                              />
+                              {r.coverage}%
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
                           {r.action}
@@ -263,7 +255,7 @@ export default function ResourcePlanning({
               </div>
             ) : (
               <div className="p-4">
-                <EmptyState message="All units staffed to predicted demand — no action needed" />
+                <EmptyState message={allClear} />
               </div>
             )}
           </Panel>

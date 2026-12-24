@@ -7,6 +7,7 @@ use App\Models\Ops\InterventionMetric;
 use App\Models\Ops\OperationalAction;
 use App\Models\Ops\OutcomeAttribution;
 use App\Models\PdsaCycle;
+use App\Services\Transport\TransportOperationsService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -434,7 +435,7 @@ class InterventionAttributionService
     private function transportAtRiskAt(Carbon $windowEnd): int
     {
         return $this->countAt('prod.transport_requests', function (Builder $query) use ($windowEnd): void {
-            $query->whereIn('status', ['requested', 'assigned', 'in_progress', 'escalated'])
+            $query->whereIn('status', TransportOperationsService::ACTIVE_STATUSES)
                 ->where('requested_at', '<=', $windowEnd)
                 ->where(function (Builder $inner) use ($windowEnd): void {
                     $inner->where('priority', 'stat')

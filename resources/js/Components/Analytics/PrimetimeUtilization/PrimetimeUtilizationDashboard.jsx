@@ -40,10 +40,10 @@ const PrimetimeUtilizationDashboard = ({ activeView = 'overview', primetime }) =
     );
   }
 
-  // Get available hospitals, locations, and specialties from mock data
-  const hospitals = ['MARH', 'MASH', 'MACH'];
+  // Filter choices come from the payload; a location starts with its hospital's name.
   const locations = Object.keys(data.sites || {});
-  const specialties = ['Orthopedics', 'General Surgery', 'Cardiology', 'Neurosurgery', 'Urology'];
+  const hospitals = [...new Set(locations.map((location) => location.split(' ')[0]))];
+  const specialties = Object.keys(data.services || {});
 
   // Animation variants for view transitions
   const variants = {

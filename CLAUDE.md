@@ -38,8 +38,10 @@ tokens. The **impeccable design hook** flags violations on every edit — keep i
 - **Surfaces:** ONE primitive — `Components/ui/Surface.tsx`. Use `<Card>` /
   `<Panel>` (both delegate to Surface) or the `bg-healthcare-surface
   dark:bg-healthcare-surface-dark` + `border-healthcare-border` + `shadow-sm`
-  treatment. **Never** `bg-white` / `bg-gray-*` surfaces or glassmorphism
-  (`backdrop-blur`). Resting panels = `shadow-sm` (Quiet-Lift); only floating
+  treatment. **Never** use `bg-white` / `bg-gray-*` surfaces. Keep data panels
+  opaque. Use the shared Liquid Glass material in `resources/css/command-glass.css`
+  only for the desktop controls and navigation described in DESIGN.md.
+  Resting panels = `shadow-sm` (Quiet-Lift); only floating
   elements (modals/dropdowns/tooltips) get `shadow-lg`.
 - **Color:** `healthcare-*` tokens with a `dark:` pair, always. **No raw Tailwind
   palette** (`bg-gray/red/blue/green/amber/indigo/slate/white-*`) in `resources/js`.

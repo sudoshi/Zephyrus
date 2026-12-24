@@ -33,17 +33,16 @@ describe('RTDC duration formatting', () => {
       <TrendsModal
         isOpen
         onClose={vi.fn()}
-        units={[{ id: 1, name: 'Unit A', services: { lab: true } }]}
-        data={{ allTrends: [{ unitName: 'Unit A', serviceName: 'Lab', trend }] }}
+        units={[{ id: 1, name: 'Unit A', services: { lab: { value: 61.5, trend } } }]}
       />,
     );
 
     await waitFor(() => expect(screen.getByText('1 hr 0 min 53 sec')).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /Table View/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show as table' }));
 
-    expect(screen.getByText('Wait Duration')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Wait' })).toBeInTheDocument();
     expect(screen.getAllByText('1 hr 0 min 15 sec').length).toBeGreaterThan(0);
-    expect(screen.getAllByText(new Date(firstTime).toLocaleTimeString()).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(new Date(firstTime).toLocaleString()).length).toBeGreaterThan(0);
     expect(screen.queryByText('Wait Time (min)')).not.toBeInTheDocument();
   });
 });
