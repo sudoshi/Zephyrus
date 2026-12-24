@@ -40,6 +40,8 @@ export interface PageProps {
       view_patient_communications?: boolean;
       respond_patient_communications?: boolean;
       view_care_pathway_catalog?: boolean;
+      view_cockpit_policy?: boolean;
+      view_controlled_substances?: boolean;
     };
   };
   eddy?: {
@@ -57,6 +59,7 @@ export interface PageProps {
     pathway_progress_enabled?: boolean;
   };
   features?: {
+    arena?: boolean;
     care_pathways_demo?: boolean;
     care_pathways_catalog?: boolean;
     virtual_rounds?: boolean;

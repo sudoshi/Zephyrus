@@ -1,20 +1,10 @@
 import { Fragment } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Menu, Transition } from '@headlessui/react';
-import {
-  Building2,
-  ChevronDown,
-  LayoutDashboard,
-  LogOut,
-  ScrollText,
-  Settings,
-  ShieldCheck,
-  User,
-  Users,
-} from 'lucide-react';
+import { ChevronDown, LogOut, User } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import UserAvatar from '@/Components/UserAvatar';
-import type { NavigationAccess } from '@/config/navigationConfig';
+import { domainLocalNavigation, type NavigationAccess } from '@/config/navigationConfig';
 
 export interface UserMenuItem {
   readonly label: string;
@@ -25,54 +15,13 @@ export interface UserMenuItem {
 }
 
 export function getUserMenuItems(access: NavigationAccess): UserMenuItem[] {
-  const items: UserMenuItem[] = [
+  return [
     { label: 'Profile', icon: User, href: '/profile', section: 'account' },
+    ...domainLocalNavigation('admin', access).map(({ label, icon, href }) => (
+      { label, icon, href, section: 'administration' as const }
+    )),
+    { label: 'Logout', icon: LogOut, action: 'logout', section: 'account' },
   ];
-  if (access.isAdmin || access.can?.view_administration) {
-    items.push({
-      label: 'Administration Overview',
-      icon: LayoutDashboard,
-      href: '/admin',
-      section: 'administration',
-    });
-  }
-  if (access.isAdmin || access.can?.view_user_audit) {
-    items.push({
-      label: 'User Audit',
-      icon: ScrollText,
-      href: '/admin/user-audit',
-      section: 'administration',
-    });
-  }
-  if (access.isAdmin || access.can?.view_access_reviews) {
-    items.push({
-      label: 'Access Reviews',
-      icon: ShieldCheck,
-      href: '/admin/access-reviews',
-      section: 'administration',
-    });
-  }
-  if (access.isAdmin) {
-    items.push(
-      { label: 'User Management', icon: Users, href: '/users', section: 'administration' },
-      {
-        label: 'Cockpit Thresholds',
-        icon: Settings,
-        href: '/admin/cockpit/thresholds',
-        section: 'administration',
-      },
-    );
-  }
-  if (access.can?.view_enterprise_setup) {
-    items.push({
-      label: 'Enterprise Setup',
-      icon: Building2,
-      href: '/admin/enterprise-setup',
-      section: 'administration',
-    });
-  }
-  items.push({ label: 'Logout', icon: LogOut, action: 'logout', section: 'account' });
-  return items;
 }
 
 interface UserMenuProps {

@@ -93,12 +93,11 @@ The backend serves as a thin layer that passes data to React via Inertia.js — 
 **Entry point:** `resources/js/app.tsx` — bootstraps Inertia with the `Providers` wrapper.
 
 **Provider hierarchy** (in `Providers/HeroUIProvider.tsx`):
-`QueryClientProvider` → `HeroUIProvider` → `ModeProvider`
+`QueryClientProvider` → `HeroUIProvider`
 
-**Key contexts:**
-- `ModeContext` — Toggles between `dev` (mock data) and `live` (API) mode, persisted in sessionStorage
+**Theme:** `useDarkMode` from `hooks/useDarkMode.ts` is the shared preference (`localStorage.darkMode`, dark by default). `DashboardLayout` provides the same value through `Contexts/DarkModeContext.tsx`.
 
-**Data fetching pattern:** `services/data-service.js` provides a `DataService` class that checks `ModeContext`. In `dev` mode it returns mock data from `mock-data/`; in `live` mode it hits `/api/` endpoints. Use `DataService.useDataService()` hook in components.
+**Data:** Pages receive an Inertia payload from a domain service and refresh through TanStack Query or a partial reload. Do not default a prop to mock data: a missing payload shows `OperationalDataError`, an unrecorded field reads "Not recorded". Demo mode (`DEMO_MODE`) may fill unrecorded fields only when the payload names them in `simulatedFields` and the page shows `SimulatedFieldsNote`. Never simulate a patient's name, vital signs or diagnosis.
 
 **Page organization mirrors the workflows** (under `resources/js/Pages/`):
 - `Home/` — Landing/home page
@@ -146,6 +145,6 @@ Do not use automated GitHub Actions deploy jobs, ad hoc SSH command blocks, dire
 
 - New pages: Create a React component in `Pages/`, add an Inertia route in `routes/web.php`, and create a controller method that calls `Inertia::render()`.
 - New API endpoints: Add to `routes/api.php` with a controller in `Http/Controllers/Api/`.
-- Mock data for development: Add mock data files in `resources/js/mock-data/` and wire them into `DataService`.
+- Gate a navigation leaf with the capability and feature its route checks. After changing `navigationConfig.ts`, run `npx vitest run tests/js/config/navigationDestinations.test.ts -u`; `NavigationRouteParityTest` then compares the menu with the server for every role.
 - Navigation: `resources/js/config/navigationConfig.ts` is the single source for the desktop section menu, mobile drawer, command palette, and active route ownership. Do not create a parallel workflow navigation list.
 - Documentation: `docs/` is organized by kind — `product/`, `architecture/`, `plans/`, `devlog/`, `audits/`, `guides/`, `operations/` (runbooks), `evidence/`, plus per-surface folders (`hummingbird/`, `home-hospital/`). See [docs/README.md](docs/README.md) for the map and filing rules before adding a doc; an initiative plan in `docs/plans/` pairs with its execution log in `docs/devlog/`.

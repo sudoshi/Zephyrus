@@ -16,7 +16,7 @@
 // stripped and no drill, patient, inbox, or assistant surface is mounted.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { priorityTasks } from '@/config/navigationConfig';
+import { navigationAccess, priorityTasks } from '@/config/navigationConfig';
 import type { PageProps } from '@/types';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
@@ -104,10 +104,7 @@ export default function CommandCenter({
   data: unknown;
   cockpitEnabled?: boolean;
 }) {
-  const { auth, features } = usePage<PageProps>().props;
-  const tasks = priorityTasks({
-    isAdmin: Boolean(auth?.is_admin), can: auth?.can, features, effectiveRoles: auth?.effective_roles,
-  });
+  const tasks = priorityTasks(navigationAccess(usePage<PageProps>().props));
   const query = useCockpitSnapshot(data, payloadTimestampMs(data));
   // P6 WS-7: Reverb reload ping — a fresh snapshot invalidates the poll cache
   // so the wall updates within seconds instead of at the next 45s tick.

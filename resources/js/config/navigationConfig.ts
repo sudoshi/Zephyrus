@@ -7,6 +7,7 @@
 // complete domain/page tree is projected into desktop and mobile navigation,
 // the command palette, and route-ownership tests from this file.
 import type { LucideIcon } from 'lucide-react';
+import type { PageProps } from '@/types';
 import {
   Activity,
   AlertCircle,
@@ -66,6 +67,9 @@ export interface NavigationCapabilities {
   readonly view_enterprise_setup?: boolean;
   readonly manage_staffing_alignment?: boolean;
   readonly view_administration?: boolean;
+  readonly view_identity?: boolean;
+  readonly view_cockpit_policy?: boolean;
+  readonly view_controlled_substances?: boolean;
   readonly view_user_audit?: boolean;
   readonly view_access_reviews?: boolean;
   readonly manage_access_reviews?: boolean;
@@ -83,15 +87,24 @@ export interface NavigationFeatures {
   readonly care_pathways_demo?: boolean;
   readonly care_pathways_catalog?: boolean;
   readonly virtual_rounds?: boolean;
+  readonly arena?: boolean;
   readonly home_hospital?: boolean;
   readonly patient_communications?: boolean;
 }
 
 export interface NavigationAccess {
   readonly effectiveRoles?: readonly string[];
-  readonly isAdmin: boolean;
   readonly can?: NavigationCapabilities;
   readonly features?: NavigationFeatures;
+}
+
+/** The one place that turns shared page props into navigation access. */
+export function navigationAccess(props: Partial<PageProps>): NavigationAccess {
+  return {
+    can: props.auth?.can,
+    features: props.features,
+    effectiveRoles: props.auth?.effective_roles,
+  };
 }
 
 export interface NavLeaf {
@@ -100,9 +113,8 @@ export interface NavLeaf {
   readonly label: string;
   readonly href: string;
   readonly icon: LucideIcon;
-  readonly adminOnly?: boolean;
+  /** The capability its route checks. NavigationRouteParityTest compares them. */
   readonly requiredCapability?: keyof NavigationCapabilities;
-  readonly adminOrCapability?: keyof NavigationCapabilities;
   /** Hidden unless this server-shared feature flag is on. */
   readonly requiredFeature?: keyof NavigationFeatures;
 }
@@ -126,7 +138,6 @@ export interface NavDomain {
    *  altitude (P5: workspace trend pages glow Study, not their old domain). */
   readonly excludePrefixes?: readonly string[];
   readonly groups: readonly NavGroup[];
-  readonly adminOnly?: boolean;
   readonly requiredCapability?: keyof NavigationCapabilities;
   /** Entire domain hidden unless this server-shared feature flag is on
    *  (mirrors NavLeaf.requiredFeature — never a dead link that 404s). */
@@ -339,11 +350,12 @@ const PHARMACY: NavDomain = {
         { label: 'Discharge Med Readiness', href: '/pharmacy/discharge-meds', icon: ArrowRightCircle },
         { label: 'IV Room & Batches', href: '/pharmacy/iv-room', icon: Syringe },
         { label: 'Dispense & Delivery', href: '/pharmacy/dispense', icon: Truck },
-        // Controlled-substance operational view: server-gated by the dedicated
-        // viewControlledSubstanceOperations capability. The route 403s for an
-        // unauthorized user regardless of the nav link; the leaf is always
-        // listed so the ownership projection stays complete and deterministic.
-        { label: 'Controlled Substances', href: '/pharmacy/controlled', icon: Shield },
+        {
+          label: 'Controlled Substances',
+          href: '/pharmacy/controlled',
+          icon: Shield,
+          requiredCapability: 'view_controlled_substances',
+        },
       ],
     },
   ],
@@ -460,7 +472,7 @@ const ANALYTICS: NavDomain = {
         { label: 'Retrospective Review', href: '/analytics/retrospective', icon: TrendingUp },
         { label: 'Process Intelligence', href: '/analytics/process-intelligence', icon: Workflow },
         // Part X (X1) — object-centric process maps discovered from the OCEL log.
-        { label: 'Patient-Flow Arena', href: '/analytics/arena', icon: GitBranch },
+        { label: 'Patient-Flow Arena', href: '/analytics/arena', icon: GitBranch, requiredFeature: 'arena' },
         { label: 'Opportunity Portfolio', href: '/analytics/opportunities', icon: AlertCircle },
       ],
     },
@@ -552,19 +564,19 @@ const ADMIN: NavDomain = {
           label: 'Administration Overview',
           href: '/admin',
           icon: LayoutDashboard,
-          adminOrCapability: 'view_administration',
+          requiredCapability: 'view_administration',
         },
         {
           label: 'User Audit',
           href: '/admin/user-audit',
           icon: ScrollText,
-          adminOrCapability: 'view_user_audit',
+          requiredCapability: 'view_user_audit',
         },
         {
           label: 'Access Reviews',
           href: '/admin/access-reviews',
           icon: ShieldCheck,
-          adminOrCapability: 'view_access_reviews',
+          requiredCapability: 'view_access_reviews',
         },
         {
           label: 'System Health',
@@ -578,9 +590,9 @@ const ADMIN: NavDomain = {
           icon: Shield,
           requiredCapability: 'view_authorization',
         },
-        { label: 'User Management', href: '/users', icon: Users, adminOnly: true },
+        { label: 'User Management', href: '/users', icon: Users, requiredCapability: 'view_identity' },
         // P8 WS-6b — the cockpit threshold editor (band-edge tuning, audited).
-        { label: 'Cockpit Thresholds', href: '/admin/cockpit/thresholds', icon: Settings, adminOnly: true },
+        { label: 'Cockpit Thresholds', href: '/admin/cockpit/thresholds', icon: Settings, requiredCapability: 'view_cockpit_policy' },
         {
           label: 'Enterprise Setup',
           href: '/admin/enterprise-setup',
@@ -591,7 +603,7 @@ const ADMIN: NavDomain = {
           label: 'Authentication Providers',
           href: '/admin/auth-providers',
           icon: KeyRound,
-          adminOrCapability: 'view_administration',
+          requiredCapability: 'view_identity',
         },
       ],
     },
@@ -676,7 +688,6 @@ export function isDomainActive(domain: NavDomain, url: string): boolean {
 
 export function isDomainVisible(domain: NavDomain, access: NavigationAccess): boolean {
   if (domain.requiredFeature && access.features?.[domain.requiredFeature] !== true) return false;
-  if (domain.adminOnly) return access.isAdmin;
   if (domain.requiredCapability) return access.can?.[domain.requiredCapability] === true;
   if (domain.key === 'admin' || domain.key === 'care-pathways') {
     return domain.groups.some((group) => group.items.some((item) => isLeafVisible(item, access)));
@@ -717,10 +728,6 @@ export function priorityTasks(access: NavigationAccess): readonly NavLeaf[] {
 
 export function isLeafVisible(item: NavLeaf, access: NavigationAccess): boolean {
   if (item.requiredFeature && access.features?.[item.requiredFeature] !== true) return false;
-  if (item.adminOnly && !access.isAdmin) return false;
-  if (item.adminOrCapability) {
-    return access.isAdmin || access.can?.[item.adminOrCapability] === true;
-  }
   if (item.requiredCapability) return access.can?.[item.requiredCapability] === true;
   return true;
 }

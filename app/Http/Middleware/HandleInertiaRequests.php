@@ -78,6 +78,8 @@ class HandleInertiaRequests extends Middleware
                     'view_patient_communications' => $allows(Capability::ViewPatientCommunications),
                     'respond_patient_communications' => $allows(Capability::RespondPatientCommunications),
                     'view_care_pathway_catalog' => $allows(Capability::ViewCarePathwayCatalog),
+                    'view_cockpit_policy' => $allows(Capability::ViewCockpitPolicy),
+                    'view_controlled_substances' => $user?->can('viewControlledSubstanceOperations') ?? false,
                 ],
             ],
             'adminScope' => $usesAdminScope
@@ -113,6 +115,7 @@ class HandleInertiaRequests extends Middleware
             // link) until VIRTUAL_ROUNDS_ENABLED is on — matching the server
             // route gate (EnsureRoundsEnabled) so nav and route never disagree.
             'features' => [
+                'arena' => (bool) config('services.arena.enabled'),
                 // A read-only synthetic journey; independent from every real
                 // catalog, assignment, patient, Hummingbird, and Eddy gate.
                 'care_pathways_demo' => (bool) config('care-pathways.demo.enabled'),

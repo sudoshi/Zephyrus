@@ -80,7 +80,6 @@ Route::middleware([SessionAuthMiddleware::class])
     ->group(function () {
         // RTDC Routes
         Route::prefix('rtdc')->group(function () {
-            Route::get('/global-huddle', [RTDCController::class, 'globalHuddle'])->name('rtdc.global-huddle');
             Route::post('/update-red-stretch-plan', [RTDCController::class, 'updateRedStretchPlan'])->name('rtdc.update-red-stretch-plan');
         });
 

@@ -13,10 +13,17 @@ import {
   domainLocalNavigation,
 } from '@/config/navigationConfig';
 
-const USER_ACCESS = { isAdmin: false } as const;
-const ADMIN_ACCESS = { isAdmin: true } as const;
+const USER_ACCESS = {} as const;
+const ADMIN_ACCESS = {
+  can: {
+    view_administration: true,
+    view_identity: true,
+    view_user_audit: true,
+    view_access_reviews: true,
+    view_cockpit_policy: true,
+  },
+} as const;
 const SUPERUSER_ACCESS = {
-  isAdmin: false,
   can: {
     view_integrations: true,
     view_enterprise_setup: true,
@@ -24,7 +31,6 @@ const SUPERUSER_ACCESS = {
   },
 } as const;
 const AUDITOR_ACCESS = {
-  isAdmin: false,
   can: {
     view_administration: true,
     view_user_audit: true,
@@ -114,40 +120,35 @@ describe('navigationConfig', () => {
 
   it('shows the care-pathway journey only when its synthetic demo gate is on', () => {
     const carePathways = NAVIGATION.find((d) => d.key === 'care-pathways')!;
-    expect(isDomainVisible(carePathways, { isAdmin: false })).toBe(false);
+    expect(isDomainVisible(carePathways, {})).toBe(false);
     expect(isDomainVisible(carePathways, {
-      isAdmin: false,
       features: { care_pathways_demo: false },
     })).toBe(false);
     expect(isDomainVisible(carePathways, {
-      isAdmin: false,
       features: { care_pathways_demo: true },
     })).toBe(true);
   });
 
   it('hides the Home Hospital domain unless the home_hospital feature is on', () => {
     const home = NAVIGATION.find((d) => d.key === 'home')!;
-    expect(isDomainVisible(home, { isAdmin: false })).toBe(false);
-    expect(isDomainVisible(home, { isAdmin: false, features: { home_hospital: false } })).toBe(false);
-    expect(isDomainVisible(home, { isAdmin: false, features: { home_hospital: true } })).toBe(true);
+    expect(isDomainVisible(home, {})).toBe(false);
+    expect(isDomainVisible(home, { features: { home_hospital: false } })).toBe(false);
+    expect(isDomainVisible(home, { features: { home_hospital: true } })).toBe(true);
     // Admin does not bypass the feature flag — nav and route gate must agree.
     expect(isDomainVisible(home, { isAdmin: true })).toBe(false);
   });
 
   it('shows Patient Communications only with its feature and read capability', () => {
     const communications = NAVIGATION.find((d) => d.key === 'patient-communications')!;
-    expect(isDomainVisible(communications, { isAdmin: false })).toBe(false);
+    expect(isDomainVisible(communications, {})).toBe(false);
     expect(isDomainVisible(communications, {
-      isAdmin: false,
       features: { patient_communications: true },
     })).toBe(false);
     expect(isDomainVisible(communications, {
-      isAdmin: false,
       can: { view_patient_communications: true },
       features: { patient_communications: false },
     })).toBe(false);
     expect(isDomainVisible(communications, {
-      isAdmin: false,
       can: { view_patient_communications: true },
       features: { patient_communications: true },
     })).toBe(true);
@@ -363,8 +364,10 @@ describe('navigationConfig', () => {
     const hrefs = ['/pharmacy', '/pharmacy/discharge-meds', '/pharmacy/iv-room', '/pharmacy/dispense', '/pharmacy/controlled'];
 
     expect(pharmacy.groups.flatMap((group) => group.items.map((item) => item.href))).toEqual(hrefs);
-    expect(domainLocalNavigation('pharmacy', USER_ACCESS).map((item) => item.href)).toEqual(hrefs);
-    expect(flattenNavigation(USER_ACCESS).filter((entry) => entry.group === 'Pharmacy Operations').map((entry) => entry.href)).toEqual(hrefs);
+    const permitted = { can: { view_controlled_substances: true } };
+    expect(domainLocalNavigation('pharmacy', permitted).map((item) => item.href)).toEqual(hrefs);
+    expect(flattenNavigation(permitted).filter((entry) => entry.group === 'Pharmacy Operations').map((entry) => entry.href)).toEqual(hrefs);
+    expect(domainLocalNavigation('pharmacy', USER_ACCESS).map((item) => item.href)).toEqual(hrefs.slice(0, -1));
     for (const href of hrefs) {
       expect(navigationOwners(href).map((domain) => domain.key), href).toEqual(['pharmacy']);
     }
@@ -476,7 +479,7 @@ describe('navigationConfig', () => {
 
 describe('role-aware navigation', () => {
   it('ranks visible work without changing the destination set or canonical order', () => {
-    const access = { isAdmin: false, effectiveRoles: ['or_nurse', 'ed_nurse'] };
+    const access = { effectiveRoles: ['or_nurse', 'ed_nurse'] };
     expect(priorityTasks(access).map((task) => task.label)).toEqual(['Triage', 'Room Status']);
     expect(visibleSections(access).find((s) => s.key === 'workspaces')?.domains[0].key).toBe('emergency');
     expect(flattenNavigation(access)[0]).toMatchObject({ group: 'Your work', label: 'Triage' });
@@ -494,7 +497,7 @@ describe('role-aware navigation', () => {
     [false, false, true, []],
   ] as const)('respects independent demo %s, catalog %s and permission %s', (demo, catalog, grant, expected) => {
     const access = {
-      isAdmin: false, effectiveRoles: ['care_pathway_author'],
+      effectiveRoles: ['care_pathway_author'],
       features: { care_pathways_demo: demo, care_pathways_catalog: catalog },
       can: { view_care_pathway_catalog: grant },
     };

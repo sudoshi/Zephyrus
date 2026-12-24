@@ -9,7 +9,7 @@ const admin = NAVIGATION.find((d) => d.key === 'admin')!;
 
 describe('MegaMenuPanel', () => {
   it('renders the dashboard header link and every group title', () => {
-    render(<MegaMenuPanel domain={rtdc} access={{ isAdmin: false }} />);
+    render(<MegaMenuPanel domain={rtdc} access={{}} />);
     // P4a: the header link is the primary live workspace, not a dead overview.
     expect(screen.getByText('Bed Tracking Board').closest('a')).toHaveAttribute(
       'href',
@@ -22,7 +22,7 @@ describe('MegaMenuPanel', () => {
   });
 
   it('renders each item as a link with the correct href', () => {
-    render(<MegaMenuPanel domain={rtdc} access={{ isAdmin: false }} />);
+    render(<MegaMenuPanel domain={rtdc} access={{}} />);
     const bedTracking = screen.getByText('Bed Tracking').closest('a');
     expect(bedTracking).toHaveAttribute('href', '/rtdc/bed-tracking');
     // HFE audit §4.1: prediction labels carry decision intent, not bare nouns.
@@ -30,12 +30,12 @@ describe('MegaMenuPanel', () => {
   });
 
   it('hides admin-only items when not an admin', () => {
-    render(<MegaMenuPanel domain={admin} access={{ isAdmin: false }} />);
+    render(<MegaMenuPanel domain={admin} access={{}} />);
     expect(screen.queryByText('User Management')).not.toBeInTheDocument();
   });
 
   it('shows admin-only items for an admin', () => {
-    render(<MegaMenuPanel domain={admin} access={{ isAdmin: true }} />);
+    render(<MegaMenuPanel domain={admin} access={{ can: { view_administration: true, view_identity: true } }} />);
     expect(screen.getByText('User Management').closest('a')).toHaveAttribute('href', '/users');
   });
 });

@@ -6,7 +6,7 @@ import { MobileNavDrawer } from '@/Components/Navigation/MobileNavDrawer';
 
 describe('MobileNavDrawer', () => {
   it('exposes the complete workspace tree through nested disclosures', async () => {
-    const access = { isAdmin: false } as const;
+    const access = {} as const;
     render(
       <MobileNavDrawer sections={visibleSections(access)} access={access} url="/dashboard" />,
     );
@@ -42,7 +42,7 @@ describe('MobileNavDrawer', () => {
   });
 
   it('closes with Escape and returns focus to the trigger', async () => {
-    const access = { isAdmin: false } as const;
+    const access = {} as const;
     render(
       <MobileNavDrawer sections={visibleSections(access)} access={access} url="/dashboard" />,
     );
@@ -57,7 +57,7 @@ describe('MobileNavDrawer', () => {
   });
 
   it('shows Integrations only when the capability is present', async () => {
-    const access = { isAdmin: false, can: { view_integrations: true } } as const;
+    const access = { can: { view_integrations: true } } as const;
     render(
       <MobileNavDrawer sections={visibleSections(access)} access={access} url="/dashboard" />,
     );

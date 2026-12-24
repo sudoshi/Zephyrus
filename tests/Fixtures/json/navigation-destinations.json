@@ -1,0 +1,642 @@
+[
+  {
+    "href": "/dashboard",
+    "domain": "cockpit",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/bed-tracking",
+    "domain": "rtdc",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/patient-flow-navigator",
+    "domain": "rtdc",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/virtual-rounds",
+    "domain": "rtdc",
+    "features": [
+      "virtual_rounds"
+    ],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/bed-placement",
+    "domain": "rtdc",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/ancillary-services",
+    "domain": "rtdc",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/global-huddle",
+    "domain": "rtdc",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/unit-huddle",
+    "domain": "rtdc",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/service-huddle",
+    "domain": "rtdc",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/predictions/demand",
+    "domain": "rtdc",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/predictions/resources",
+    "domain": "rtdc",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/predictions/discharge",
+    "domain": "rtdc",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/predictions/risk",
+    "domain": "rtdc",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/care-pathways/catalog",
+    "domain": "care-pathways",
+    "features": [
+      "care_pathways_catalog"
+    ],
+    "capabilities": [
+      "view_care_pathway_catalog"
+    ]
+  },
+  {
+    "href": "/care-pathways/demo",
+    "domain": "care-pathways",
+    "features": [
+      "care_pathways_demo"
+    ],
+    "capabilities": []
+  },
+  {
+    "href": "/ed/operations/triage",
+    "domain": "emergency",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/ed/operations/treatment",
+    "domain": "emergency",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/ed/operations/resources",
+    "domain": "emergency",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/ed/analytics/flow",
+    "domain": "emergency",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/ed/predictions/arrival",
+    "domain": "emergency",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/ed/predictions/acuity",
+    "domain": "emergency",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/ed/predictions/resources",
+    "domain": "emergency",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/operations/room-status",
+    "domain": "perioperative",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/operations/block-schedule",
+    "domain": "perioperative",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/operations/cases",
+    "domain": "perioperative",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/predictions/forecast",
+    "domain": "perioperative",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/predictions/demand",
+    "domain": "perioperative",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/predictions/resources",
+    "domain": "perioperative",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/radiology",
+    "domain": "radiology",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/radiology/worklist",
+    "domain": "radiology",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/radiology/modality",
+    "domain": "radiology",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/radiology/reads",
+    "domain": "radiology",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/lab",
+    "domain": "lab",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/lab/specimens",
+    "domain": "lab",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/lab/pending-decisions",
+    "domain": "lab",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/lab/blood-bank",
+    "domain": "lab",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/lab/anatomic-path",
+    "domain": "lab",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/pharmacy",
+    "domain": "pharmacy",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/pharmacy/discharge-meds",
+    "domain": "pharmacy",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/pharmacy/iv-room",
+    "domain": "pharmacy",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/pharmacy/dispense",
+    "domain": "pharmacy",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/pharmacy/controlled",
+    "domain": "pharmacy",
+    "features": [],
+    "capabilities": [
+      "view_controlled_substances"
+    ]
+  },
+  {
+    "href": "/transport/requests",
+    "domain": "transport",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/transport/dispatch",
+    "domain": "transport",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/transport/inpatient",
+    "domain": "transport",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/transport/transfers",
+    "domain": "transport",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/transport/discharge",
+    "domain": "transport",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/transport/ems",
+    "domain": "transport",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/transport/care-transitions",
+    "domain": "transport",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/transport/resources",
+    "domain": "transport",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/staffing/administration",
+    "domain": "staffing",
+    "features": [],
+    "capabilities": [
+      "manage_staffing_alignment"
+    ]
+  },
+  {
+    "href": "/patient-communications",
+    "domain": "patient-communications",
+    "features": [
+      "patient_communications"
+    ],
+    "capabilities": [
+      "view_patient_communications"
+    ]
+  },
+  {
+    "href": "/home/command",
+    "domain": "home",
+    "features": [
+      "home_hospital"
+    ],
+    "capabilities": []
+  },
+  {
+    "href": "/home/census",
+    "domain": "home",
+    "features": [
+      "home_hospital"
+    ],
+    "capabilities": []
+  },
+  {
+    "href": "/home/referrals",
+    "domain": "home",
+    "features": [
+      "home_hospital"
+    ],
+    "capabilities": []
+  },
+  {
+    "href": "/home/transitions",
+    "domain": "home",
+    "features": [
+      "home_hospital"
+    ],
+    "capabilities": []
+  },
+  {
+    "href": "/home/logistics",
+    "domain": "home",
+    "features": [
+      "home_hospital"
+    ],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/live",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/ops/executive-brief",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/ops/agent-inbox",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/data-quality",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/retrospective",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/process-intelligence",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/arena",
+    "domain": "analytics",
+    "features": [
+      "arena"
+    ],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/opportunities",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/predictive",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/workbench",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/block-utilization",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/or-utilization",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/primetime-utilization",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/room-running",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/turnover-times",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/radiology-tat",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/lab-tat",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/pharmacy-tat",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/analytics/ir-utilization",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/analytics/utilization",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/analytics/performance",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/analytics/resources",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/rtdc/analytics/trends",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/ed/analytics/wait-time",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/ed/analytics/resources",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/transport/analytics",
+    "domain": "analytics",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/improvement/bottlenecks",
+    "domain": "improvement",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/improvement/process",
+    "domain": "improvement",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/improvement/root-cause",
+    "domain": "improvement",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/improvement/active",
+    "domain": "improvement",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/improvement/pdsa",
+    "domain": "improvement",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/improvement/library",
+    "domain": "improvement",
+    "features": [],
+    "capabilities": []
+  },
+  {
+    "href": "/admin",
+    "domain": "admin",
+    "features": [],
+    "capabilities": [
+      "view_administration"
+    ]
+  },
+  {
+    "href": "/admin/user-audit",
+    "domain": "admin",
+    "features": [],
+    "capabilities": [
+      "view_user_audit"
+    ]
+  },
+  {
+    "href": "/admin/access-reviews",
+    "domain": "admin",
+    "features": [],
+    "capabilities": [
+      "view_access_reviews"
+    ]
+  },
+  {
+    "href": "/admin/system-health",
+    "domain": "admin",
+    "features": [],
+    "capabilities": [
+      "view_system_health"
+    ]
+  },
+  {
+    "href": "/admin/roles-capabilities",
+    "domain": "admin",
+    "features": [],
+    "capabilities": [
+      "view_authorization"
+    ]
+  },
+  {
+    "href": "/users",
+    "domain": "admin",
+    "features": [],
+    "capabilities": [
+      "view_identity"
+    ]
+  },
+  {
+    "href": "/admin/cockpit/thresholds",
+    "domain": "admin",
+    "features": [],
+    "capabilities": [
+      "view_cockpit_policy"
+    ]
+  },
+  {
+    "href": "/admin/enterprise-setup",
+    "domain": "admin",
+    "features": [],
+    "capabilities": [
+      "view_enterprise_setup"
+    ]
+  },
+  {
+    "href": "/admin/auth-providers",
+    "domain": "admin",
+    "features": [],
+    "capabilities": [
+      "view_identity"
+    ]
+  }
+]
