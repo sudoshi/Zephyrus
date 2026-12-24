@@ -15,7 +15,7 @@ class EvsRequestApiTest extends TestCase
 
     public function test_create_assign_update_and_complete_evs_request(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'evs']);
         $ids = $this->seedLocationFixture();
 
         $created = $this->actingAs($user)->postJson('/api/evs/requests', [
@@ -66,7 +66,7 @@ class EvsRequestApiTest extends TestCase
 
     public function test_overview_reports_active_evs_mix(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'evs']);
         $ids = $this->seedLocationFixture();
 
         EvsRequest::create([
@@ -100,7 +100,7 @@ class EvsRequestApiTest extends TestCase
 
     public function test_create_rejects_invalid_turn_type(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'evs']);
 
         $this->actingAs($user)->postJson('/api/evs/requests', [
             'request_type' => 'bed_clean',

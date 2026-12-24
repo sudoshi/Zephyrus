@@ -49,6 +49,13 @@ enum Capability: string
     case ViewAiGovernance = 'viewAiGovernance';
     case ManageAiGovernance = 'manageAiGovernance';
     case UseEddyActions = 'useEddyActions';
+    case ApproveOperationalActions = 'approveOperationalActions';
+    case ManageHomeHospitalClinical = 'manageHomeHospitalClinical';
+    case ManageRtdcOperations = 'manageRtdcOperations';
+    case ManageEvsOperations = 'manageEvsOperations';
+    case UseArenaCopilot = 'useArenaCopilot';
+    case ManagePdsaCycles = 'managePdsaCycles';
+    case ManageClinicalSafety = 'manageClinicalSafety';
     case WriteOrCases = 'writeOrCases';
     case AssumeAnyMobilePersona = 'assumeAnyMobilePersona';
     case MobileRead = 'mobileRead';

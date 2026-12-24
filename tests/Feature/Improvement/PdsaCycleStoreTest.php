@@ -13,7 +13,7 @@ class PdsaCycleStoreTest extends TestCase
 
     public function test_store_persists_a_pdsa_cycle_and_redirects_to_its_detail_page(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'pi_lead']);
 
         $response = $this->actingAs($user)->post('/improvement/pdsa', [
             'title' => 'Reduce AM discharge order delays on 5-West',
@@ -40,7 +40,7 @@ class PdsaCycleStoreTest extends TestCase
 
     public function test_store_requires_a_title(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'pi_lead']);
 
         $this->actingAs($user)
             ->post('/improvement/pdsa', ['title' => ''])

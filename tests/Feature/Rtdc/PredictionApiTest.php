@@ -14,7 +14,7 @@ class PredictionApiTest extends TestCase
 
     public function test_full_four_step_cycle_over_http(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'charge_nurse']);
         $unit = Unit::create(['name' => '5 East', 'type' => 'med_surg', 'staffed_bed_count' => 30, 'ratio_floor' => 5]);
         for ($i = 0; $i < 5; $i++) {
             Bed::create(['unit_id' => $unit->unit_id, 'label' => "5E-0$i", 'status' => 'available']);
@@ -38,7 +38,7 @@ class PredictionApiTest extends TestCase
 
     public function test_capacity_rejects_invalid_horizon(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'charge_nurse']);
         $unit = Unit::create(['name' => 'ICU', 'type' => 'icu', 'staffed_bed_count' => 12, 'ratio_floor' => 2]);
 
         $this->actingAs($user)->postJson("/api/rtdc/units/{$unit->unit_id}/capacity", [

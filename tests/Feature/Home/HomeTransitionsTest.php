@@ -25,7 +25,7 @@ class HomeTransitionsTest extends TestCase
         parent::setUp();
         config()->set('home_hospital.enabled', true);
         $this->seed(HomeHospitalDemoSeeder::class);
-        $this->user = User::factory()->create();
+        $this->user = User::factory()->create(['role' => 'charge_nurse']);
     }
 
     public function test_referral_traverses_the_funnel_and_activates_onto_the_virtual_unit(): void

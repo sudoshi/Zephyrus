@@ -14,7 +14,7 @@ class BedPlacementFlowTest extends TestCase
 
     public function test_full_flow_request_to_live_census(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'bed_manager']);
         $unit = Unit::create(['name' => 'ICU', 'type' => 'icu', 'staffed_bed_count' => 4, 'ratio_floor' => 2]);
         $bed = Bed::create(['unit_id' => $unit->unit_id, 'label' => 'ICU-01', 'status' => 'available', 'isolation_capable' => true]);
 

@@ -30,7 +30,8 @@ class AuthServiceProvider extends ServiceProvider
 
     /** @var list<string> */
     private const ANCILLARY_BARRIER_ROLES = [
-        'super_admin', 'superuser', 'ops_leader', 'admin', 'bed_manager', 'radiology_manager',
+        'super_admin', 'superuser', 'ops_leader', 'admin', 'bed_manager',
+        'radiology_manager', 'pharmacy_manager', 'lab_manager', 'charge_nurse',
     ];
 
     /** @var list<string> */
@@ -102,6 +103,13 @@ class AuthServiceProvider extends ServiceProvider
             'viewAiGovernance' => Capability::ViewAiGovernance,
             'manageAiGovernance' => Capability::ManageAiGovernance,
             'useEddyActions' => Capability::UseEddyActions,
+            'approveOperationalActions' => Capability::ApproveOperationalActions,
+            'manageHomeHospitalClinical' => Capability::ManageHomeHospitalClinical,
+            'manageRtdcOperations' => Capability::ManageRtdcOperations,
+            'manageEvsOperations' => Capability::ManageEvsOperations,
+            'useArenaCopilot' => Capability::UseArenaCopilot,
+            'managePdsaCycles' => Capability::ManagePdsaCycles,
+            'manageClinicalSafety' => Capability::ManageClinicalSafety,
             'writeOrCases' => Capability::WriteOrCases,
         ];
 

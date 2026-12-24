@@ -57,7 +57,7 @@ class SimulationWorkbenchTest extends TestCase
 
     public function test_simulation_scenario_can_be_promoted_to_approval_gated_action_plan(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'ops_leader']);
         $this->seedCapacityFixture();
 
         $simulation = $this->actingAs($user)
@@ -90,7 +90,7 @@ class SimulationWorkbenchTest extends TestCase
 
     public function test_no_action_simulation_cannot_be_promoted(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'ops_leader']);
         $this->seedCapacityFixture();
 
         $simulation = $this->actingAs($user)

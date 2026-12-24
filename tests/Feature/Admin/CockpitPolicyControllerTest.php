@@ -171,18 +171,18 @@ final class CockpitPolicyControllerTest extends TestCase
         ]);
     }
 
-    public function test_legacy_band_edge_editor_still_works_and_never_bypasses_the_version_ledger(): void
+    public function test_legacy_band_edge_editor_is_retired_so_governed_workflow_cannot_be_bypassed(): void
     {
         $definition = $this->metricDefinition('ed.lwbs_rate', 'ED');
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true, 'must_change_password' => false]);
 
         $this->actingAs($admin)
             ->putJson("/api/cockpit/kpi-definitions/{$definition->metric_key}", ['warn_edge' => 42.5])
-            ->assertOk()
-            ->assertJsonPath('key', $definition->metric_key);
+            ->assertStatus(410)
+            ->assertJsonPath('error.code', 'governed_change_required');
 
-        $this->assertSame(42.5, (float) $definition->fresh()->warn_edge);
-        $this->assertDatabaseHas('governance.cockpit_threshold_policy_versions', [
+        $this->assertNotSame(42.5, (float) $definition->fresh()->warn_edge);
+        $this->assertDatabaseMissing('governance.cockpit_threshold_policy_versions', [
             'metric_key' => $definition->metric_key,
             'change_kind' => 'direct_update',
         ]);

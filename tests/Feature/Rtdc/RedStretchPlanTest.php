@@ -14,7 +14,7 @@ class RedStretchPlanTest extends TestCase
 
     public function test_red_stretch_plan_is_persisted_and_upserted(): void
     {
-        $user = User::factory()->create(['name' => 'Charge Nurse']);
+        $user = User::factory()->create(['name' => 'Charge Nurse', 'role' => 'charge_nurse']);
         $unit = Unit::create(['name' => '5 East', 'type' => 'med_surg', 'staffed_bed_count' => 30, 'ratio_floor' => 5]);
 
         $this->actingAs($user)
@@ -49,7 +49,7 @@ class RedStretchPlanTest extends TestCase
 
     public function test_red_stretch_plan_rejects_unknown_unit(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'charge_nurse']);
 
         $this->actingAs($user)
             ->postJson('/rtdc/update-red-stretch-plan', [

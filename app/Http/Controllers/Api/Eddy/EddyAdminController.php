@@ -25,7 +25,7 @@ class EddyAdminController extends Controller
     /** Cloud spend + redaction aggregates (per-provider, per-surface, and budget). */
     public function usage(Request $request): JsonResponse
     {
-        $this->authorizeAdmin($request);
+        $this->authorizeRead($request);
 
         $byProvider = EddyCloudUsage::query()
             ->selectRaw('provider, count(*) as calls, coalesce(sum(cost_usd),0) as cost_usd, '
@@ -62,7 +62,7 @@ class EddyAdminController extends Controller
     /** Dry-run the surface→provider routing decision (no model is called). */
     public function simulate(Request $request): JsonResponse
     {
-        $this->authorizeAdmin($request);
+        $this->authorizeRead($request);
 
         $validated = $request->validate([
             'surface' => ['required', 'string', 'max:80'],
@@ -75,7 +75,7 @@ class EddyAdminController extends Controller
     /** The auto-curated knowledge awaiting review. */
     public function proposedKnowledge(Request $request): JsonResponse
     {
-        $this->authorizeAdmin($request);
+        $this->authorizeRead($request);
 
         $proposed = EddyKnowledge::query()
             ->proposed()
@@ -89,7 +89,7 @@ class EddyAdminController extends Controller
     /** Approve (→ RAG-eligible) or retire a proposed knowledge entry. */
     public function reviewKnowledge(Request $request, string $uuid): JsonResponse
     {
-        $this->authorizeAdmin($request);
+        $this->authorizeManage($request);
 
         $validated = $request->validate([
             'decision' => ['required', 'string', 'in:approved,retired'],
@@ -112,8 +112,23 @@ class EddyAdminController extends Controller
         ]]);
     }
 
-    private function authorizeAdmin(Request $request): void
+    private function authorizeRead(Request $request): void
     {
-        abort_unless($request->user()?->hasRole(['super-admin', 'admin']) ?? false, 403, 'Super-admin access required.');
+        $user = $request->user();
+        abort_unless(
+            $user !== null && ($user->can('viewAiGovernance') || $user->hasRole(['super-admin', 'admin'])),
+            403,
+            'AI governance access required.',
+        );
+    }
+
+    private function authorizeManage(Request $request): void
+    {
+        $user = $request->user();
+        abort_unless(
+            $user !== null && ($user->can('manageAiGovernance') || $user->hasRole(['super-admin', 'admin'])),
+            403,
+            'AI governance write access required.',
+        );
     }
 }

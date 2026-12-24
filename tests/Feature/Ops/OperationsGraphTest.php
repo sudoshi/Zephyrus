@@ -93,7 +93,7 @@ class OperationsGraphTest extends TestCase
 
     public function test_ops_graph_api_returns_snapshot_and_node_timeline(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'ops_leader']);
         $ids = $this->seedOperationalFixture();
 
         $this->actingAs($user)->getJson('/api/ops/graph/snapshot')
@@ -120,7 +120,7 @@ class OperationsGraphTest extends TestCase
 
     public function test_ops_recommendations_api_generates_graph_backed_draft_actions(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'ops_leader']);
         $ids = $this->seedOperationalFixture();
         $boarderId = (int) DB::table('prod.ed_visits')->insertGetId([
             'patient_ref' => 'ops-boarder-1',
@@ -217,7 +217,7 @@ class OperationsGraphTest extends TestCase
 
     public function test_ops_recommendations_include_blocked_beds_and_or_pacu_pressure(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'ops_leader']);
         $ids = $this->seedOperationalFixture();
         DB::table('prod.beds')
             ->where('bed_id', $ids['bedId'])
@@ -273,7 +273,7 @@ class OperationsGraphTest extends TestCase
 
     public function test_agent_inbox_lists_pending_approvals_and_active_actions(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'ops_leader']);
         $this->seedOperationalFixture();
 
         $this->actingAs($user)
@@ -289,7 +289,7 @@ class OperationsGraphTest extends TestCase
 
     public function test_ops_action_lifecycle_can_approve_assign_start_and_complete(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'ops_leader']);
         $this->seedOperationalFixture();
 
         $recommendations = $this->actingAs($user)
@@ -352,7 +352,7 @@ class OperationsGraphTest extends TestCase
 
     public function test_ops_action_lifecycle_rejects_assignment_before_approval(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'ops_leader']);
         $this->seedOperationalFixture();
 
         $recommendations = $this->actingAs($user)
@@ -371,7 +371,7 @@ class OperationsGraphTest extends TestCase
 
     public function test_ops_action_lifecycle_does_not_duplicate_approved_active_work_on_regeneration(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'ops_leader']);
         $this->seedOperationalFixture();
 
         $recommendations = $this->actingAs($user)

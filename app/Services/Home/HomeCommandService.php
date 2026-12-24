@@ -112,6 +112,12 @@ class HomeCommandService
             'hews' => $hews === null ? null : [
                 'score' => $hews['score'],
                 'band' => $hews['band'],
+                'completeness' => $hews['completeness'],
+                'observedVitalCount' => $hews['observed_vital_count'],
+                'requiredVitalCount' => $hews['required_vital_count'],
+                'missingVitals' => $hews['missing_vitals'],
+                'singleParamRed' => $hews['single_param_red'],
+                'spo2Scale' => $hews['spo2_scale'],
                 'components' => $hews['components'],
             ],
             'hewsScore' => $hews['score'] ?? -1,

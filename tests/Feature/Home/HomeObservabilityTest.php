@@ -47,7 +47,7 @@ class HomeObservabilityTest extends TestCase
         config()->set('integrations.synthetic.facility_key', $facility->facility_key);
         config()->set('home_hospital.enabled', true);
         $this->seed(HomeHospitalDemoSeeder::class);
-        $this->user = User::factory()->create();
+        $this->user = User::factory()->create(['role' => 'charge_nurse']);
     }
 
     public function test_demo_seed_opens_exactly_one_critical_alert(): void

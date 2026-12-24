@@ -13,7 +13,7 @@ class HuddleApiTest extends TestCase
 
     public function test_open_close_unit_huddle_and_rollup(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'charge_nurse']);
         $unit = Unit::create(['name' => '5 East', 'type' => 'med_surg', 'staffed_bed_count' => 10, 'ratio_floor' => 5]);
         $date = today()->toDateString();
 
@@ -30,7 +30,7 @@ class HuddleApiTest extends TestCase
 
     public function test_barrier_create_and_resolve(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'charge_nurse']);
         $unit = Unit::create(['name' => '5 East', 'type' => 'med_surg', 'staffed_bed_count' => 10, 'ratio_floor' => 5]);
 
         $barrier = $this->actingAs($user)->postJson('/api/rtdc/barriers', [
@@ -43,7 +43,7 @@ class HuddleApiTest extends TestCase
 
     public function test_barrier_rejects_invalid_category(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'charge_nurse']);
         $unit = Unit::create(['name' => '5 East', 'type' => 'med_surg', 'staffed_bed_count' => 10, 'ratio_floor' => 5]);
 
         $this->actingAs($user)->postJson('/api/rtdc/barriers', [

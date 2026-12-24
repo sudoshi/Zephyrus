@@ -36,9 +36,32 @@ class HewsService
 
     private const LOINC_TEMP = '8310-5';
 
+    private const LOINC_ACVPU = '80288-4';
+
+    private const CORE_VITAL_LABELS = [
+        self::LOINC_RR => 'respiratory_rate',
+        self::LOINC_SPO2 => 'spo2',
+        self::LOINC_SBP => 'systolic_bp',
+        self::LOINC_HR => 'heart_rate',
+        self::LOINC_TEMP => 'temperature',
+    ];
+
     /**
-     * @return array{score:int,band:string,components:array<string,int>,vitals:array<string,float|null>,computed_at:string}|null
-     *                                                                                                                           null when no scoreable observations exist in the lookback window.
+     * @return array{
+     *     score:int,
+     *     band:string,
+     *     completeness:string,
+     *     observed_vital_count:int,
+     *     required_vital_count:int,
+     *     missing_vitals:list<string>,
+     *     single_param_red:bool,
+     *     spo2_scale:string,
+     *     supplemental_o2:bool,
+     *     components:array<string,int>,
+     *     vitals:array<string,float|null>,
+     *     computed_at:string
+     * }|null
+     *        null when no scoreable observations exist in the lookback window.
      */
     public function computeForEpisode(HomeEpisode $episode): ?array
     {
@@ -76,8 +99,30 @@ class HewsService
             self::LOINC_TEMP => $latest(self::LOINC_TEMP),
         ];
 
+        $plan = (array) ($enrollment->monitoring_plan ?? []);
+        $spo2Scale = ($plan['spo2_scale'] ?? 'scale_1') === 'scale_2' ? 'scale_2' : 'scale_1';
+        $supplementalO2 = (bool) ($plan['supplemental_o2'] ?? false);
+        $acvpu = $this->resolveAcvpu($plan, $observations);
+
+        $missingVitals = [];
+        foreach (self::CORE_VITAL_LABELS as $loinc => $label) {
+            if ($vitals[$loinc] === null) {
+                $missingVitals[] = $label;
+            }
+        }
+        $observedCount = count(self::CORE_VITAL_LABELS) - count($missingVitals);
+        $minRequired = max(1, min(5, (int) config('home_hospital.hews.min_vitals_required', 4)));
+        $isComplete = $observedCount >= $minRequired;
+
+        [$news2Points, $singleParamRed] = $this->scoreNews2(
+            $vitals,
+            $spo2Scale,
+            $supplementalO2,
+            $acvpu,
+        );
+
         $components = [
-            'news2' => $this->news2Points($vitals),
+            'news2' => $news2Points,
             'baseline_deviation' => $this->baselineDeviationPoints($enrollment, $vitals),
             'trend' => $this->trendPoints($observations),
             'adherence' => $this->adherencePoints($enrollment, $observations),
@@ -87,21 +132,35 @@ class HewsService
 
         return [
             'score' => $score,
-            'band' => $this->band($score),
+            'band' => $this->band($score, $singleParamRed, $isComplete),
+            'completeness' => $isComplete ? 'complete' : 'incomplete',
+            'observed_vital_count' => $observedCount,
+            'required_vital_count' => $minRequired,
+            'missing_vitals' => $missingVitals,
+            'single_param_red' => $singleParamRed,
+            'spo2_scale' => $spo2Scale,
+            'supplemental_o2' => $supplementalO2,
             'components' => $components,
             'vitals' => $vitals,
             'computed_at' => now()->toIso8601String(),
         ];
     }
 
-    /** NEWS2 absolute banding (0–3 points per parameter, RPM-observable set). */
-    private function news2Points(array $vitals): int
+    /**
+     * RCP NEWS2 absolute banding (0–3 points per parameter) plus single-parameter
+     * red-score detection (any individual parameter = 3 mandates urgent clinical
+     * review even when the aggregate score is < 5).
+     *
+     * @param  array<string, float|null>  $vitals
+     * @return array{0:int, 1:bool} [totalPoints, singleParameterRed]
+     */
+    private function scoreNews2(array $vitals, string $spo2Scale, bool $supplementalO2, ?string $acvpu): array
     {
-        $points = 0;
+        $perParam = [];
 
         $rr = $vitals[self::LOINC_RR];
         if ($rr !== null) {
-            $points += match (true) {
+            $perParam['rr'] = match (true) {
                 $rr <= 8 => 3,
                 $rr <= 11 => 1,
                 $rr <= 20 => 0,
@@ -112,17 +171,32 @@ class HewsService
 
         $spo2 = $vitals[self::LOINC_SPO2];
         if ($spo2 !== null) {
-            $points += match (true) {
-                $spo2 <= 91 => 3,
-                $spo2 <= 93 => 2,
-                $spo2 <= 95 => 1,
-                default => 0,
-            };
+            if ($spo2Scale === 'scale_2') {
+                // RCP NEWS2 Scale 2 (hypercapnic respiratory failure / COPD):
+                // target SpO2 88–92%; on supplemental O2, >=93% adds points.
+                $perParam['spo2'] = match (true) {
+                    $spo2 <= 83 => 3,
+                    $spo2 <= 85 => 2,
+                    $spo2 <= 87 => 1,
+                    $spo2 <= 92 => 0,
+                    ! $supplementalO2 => 0,
+                    $spo2 <= 94 => 1,
+                    $spo2 <= 96 => 2,
+                    default => 3,
+                };
+            } else {
+                $perParam['spo2'] = match (true) {
+                    $spo2 <= 91 => 3,
+                    $spo2 <= 93 => 2,
+                    $spo2 <= 95 => 1,
+                    default => 0,
+                };
+            }
         }
 
         $sbp = $vitals[self::LOINC_SBP];
         if ($sbp !== null) {
-            $points += match (true) {
+            $perParam['sbp'] = match (true) {
                 $sbp <= 90 => 3,
                 $sbp <= 100 => 2,
                 $sbp <= 110 => 1,
@@ -133,7 +207,7 @@ class HewsService
 
         $hr = $vitals[self::LOINC_HR];
         if ($hr !== null) {
-            $points += match (true) {
+            $perParam['hr'] = match (true) {
                 $hr <= 40 => 3,
                 $hr <= 50 => 1,
                 $hr <= 90 => 0,
@@ -145,7 +219,7 @@ class HewsService
 
         $temp = $vitals[self::LOINC_TEMP];
         if ($temp !== null) {
-            $points += match (true) {
+            $perParam['temp'] = match (true) {
                 $temp <= 35.0 => 3,
                 $temp <= 36.0 => 1,
                 $temp <= 38.0 => 0,
@@ -154,7 +228,34 @@ class HewsService
             };
         }
 
-        return $points;
+        if ($acvpu !== null && $acvpu !== 'alert') {
+            $perParam['acvpu'] = 3;
+        }
+
+        $points = (int) array_sum($perParam);
+        if ($supplementalO2) {
+            $points += 2;
+        }
+
+        $singleParamRed = $perParam !== [] && max($perParam) >= 3;
+
+        return [$points, $singleParamRed];
+    }
+
+    /** @param array<string, mixed> $plan */
+    private function resolveAcvpu(array $plan, Collection $observations): ?string
+    {
+        $obs = $observations->get(self::LOINC_ACVPU)?->last();
+        if ($obs !== null) {
+            return (float) $obs->value > 0.0 ? 'impaired' : 'alert';
+        }
+
+        $fromPlan = $plan['latest_acvpu'] ?? null;
+        if (is_string($fromPlan) && $fromPlan !== '') {
+            return strtolower(trim($fromPlan));
+        }
+
+        return null;
     }
 
     /**
@@ -241,14 +342,24 @@ class HewsService
         return ($expected > 0 && $received < $expected / 2) ? 1 : 0;
     }
 
-    private function band(int $score): string
+    private function band(int $score, bool $singleParamRed, bool $isComplete): string
     {
         $bands = (array) config('home_hospital.hews.bands', ['low' => 0, 'medium' => 5, 'high' => 7]);
 
-        return match (true) {
-            $score >= (int) ($bands['high'] ?? 7) => 'high',
-            $score >= (int) ($bands['medium'] ?? 5) => 'medium',
-            default => 'low',
-        };
+        // Escalation always wins over incompleteness: a critical score or any
+        // single-parameter red score (3 points per RCP NEWS2) must surface
+        // immediately even if other vitals have not yet reported. Conversely,
+        // an incomplete vital set must never falsely reassure as "low".
+        if ($score >= (int) ($bands['high'] ?? 7)) {
+            return 'high';
+        }
+        if ($score >= (int) ($bands['medium'] ?? 5) || $singleParamRed) {
+            return 'medium';
+        }
+        if (! $isComplete) {
+            return 'incomplete';
+        }
+
+        return 'low';
     }
 }

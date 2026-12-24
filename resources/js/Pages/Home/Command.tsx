@@ -39,7 +39,14 @@ interface EpisodeTile {
   dayOfStay: number | null;
   targetLosDays: number | null;
   expectedDischargeDate: string | null;
-  hews: { score: number; band: 'low' | 'medium' | 'high'; components: Record<string, number> } | null;
+  hews: {
+    score: number;
+    band: 'low' | 'medium' | 'high' | 'incomplete';
+    completeness?: 'complete' | 'incomplete';
+    singleParamRed?: boolean;
+    missingVitals?: string[];
+    components: Record<string, number>;
+  } | null;
   vitals: VitalSeries[];
   alerts: { open: number; acknowledged: number; critical: number; items: EpisodeAlertItem[] };
   nextVisit: { type: string; scheduledStart: string | null; isWaiverRequired: boolean } | null;
@@ -54,10 +61,11 @@ interface CommandProps {
   summary: { active: number; breaches: number; highRisk: number; openAlerts: number };
 }
 
-const HEWS_STYLE: Record<'low' | 'medium' | 'high', { label: string; dotClass: string }> = {
+const HEWS_STYLE: Record<'low' | 'medium' | 'high' | 'incomplete', { label: string; dotClass: string }> = {
   low: { label: 'Low', dotClass: 'bg-healthcare-success dark:bg-healthcare-success-dark' },
   medium: { label: 'Medium', dotClass: 'bg-healthcare-warning dark:bg-healthcare-warning-dark' },
   high: { label: 'High', dotClass: 'bg-healthcare-critical dark:bg-healthcare-critical-dark' },
+  incomplete: { label: 'Incomplete vitals', dotClass: 'bg-healthcare-info dark:bg-healthcare-info-dark' },
 };
 
 const VISIT_LABELS: Record<string, string> = {

@@ -16,8 +16,6 @@ use App\Support\Hospital\HospitalManifest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Zephyrus 2.0 P1 cockpit serving API. /snapshot is a cached read of the
@@ -171,69 +169,33 @@ class CockpitController extends Controller
     }
 
     /**
-     * Audited band-edge edit (admin-gated in routes). Additive fields only —
-     * identity/direction/domain are immutable here; clinicians tune bands,
-     * they do not redefine metrics. ADM-POLICY: the effective policy is never
-     * mutated without a version row — the post-change policy is appended to
-     * the append-only threshold ledger as a direct_update version in the same
-     * transaction.
+     * Retired direct-mutation endpoint (DEF-05 governance hardening).
+     *
+     * Cockpit threshold edits must pass through the dual-controlled, step-up
+     * authenticated GovernedChangeService workflow at
+     * `/admin/cockpit/thresholds/{metricKey}/changes`. Direct single-admin
+     * mutation is closed so band-edge changes cannot bypass independent review.
      */
     public function updateKpiDefinition(
         Request $request,
         string $metricKey,
         CockpitThresholdPolicyService $thresholdPolicy,
     ): JsonResponse {
-        $validated = $request->validate([
-            'ok_edge' => ['nullable', 'numeric'],
-            'warn_edge' => ['nullable', 'numeric'],
-            'crit_edge' => ['nullable', 'numeric'],
-            'refresh_secs' => ['sometimes', 'integer', 'min:30', 'max:86400'],
-            'alert_template' => ['nullable', 'string', 'max:500'],
-            'is_active' => ['sometimes', 'boolean'],
+        unset($thresholdPolicy);
+
+        $this->audit->bestEffort('administration.cockpit_threshold.direct_update_blocked', 'administration', 'denied', [
+            'request' => $request,
+            'target_type' => 'cockpit_metric',
+            'target_id' => $metricKey,
+            'reason' => 'governed_change_workflow_required',
         ]);
 
-        $definition = DB::transaction(function () use ($request, $metricKey, $validated, $thresholdPolicy): MetricDefinition {
-            $definition = MetricDefinition::query()->where('metric_key', $metricKey)->firstOrFail();
-            $before = $definition->only(array_keys($validated));
-            $definition->fill($validated)->save();
-            $thresholdPolicy->recordDirectUpdate($definition, $request->user()?->getKey());
-
-            $changes = [];
-            foreach (['ok_edge', 'warn_edge', 'crit_edge', 'refresh_secs', 'is_active'] as $field) {
-                if (array_key_exists($field, $validated) && $definition->wasChanged($field)) {
-                    $changes[$field] = [
-                        'from' => $before[$field] ?? null,
-                        'to' => $definition->{$field},
-                    ];
-                }
-            }
-            if (array_key_exists('alert_template', $validated)) {
-                $changes['alert_template_changed'] = [
-                    'from' => false,
-                    'to' => $definition->wasChanged('alert_template'),
-                ];
-            }
-
-            $this->audit->record('administration.cockpit_threshold.updated', 'administration', 'success', [
-                'request' => $request,
-                'target_type' => 'cockpit_metric',
-                'target_id' => $metricKey,
-                'changes' => $changes,
-                'metadata' => [
-                    'metric_key' => $metricKey,
-                    'changed_fields' => array_values(array_keys($validated)),
-                ],
-            ]);
-
-            Log::info('cockpit.kpi_definition.updated', [
-                'metric_key' => $metricKey,
-                'actor_id' => $request->user()?->getKey(),
-                'changed_fields' => array_values(array_keys($validated)),
-            ]);
-
-            return $definition;
-        });
-
-        return response()->json(['key' => $metricKey, 'edges' => $definition->edges()]);
+        return response()->json([
+            'error' => [
+                'code' => 'governed_change_required',
+                'message' => 'Direct KPI threshold updates are disabled. Submit a governed change request via /admin/cockpit/thresholds.',
+                'governed_url' => route('admin.cockpit.thresholds'),
+            ],
+        ], 410);
     }
 }

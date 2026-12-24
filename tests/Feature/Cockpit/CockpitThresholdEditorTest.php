@@ -46,16 +46,14 @@ class CockpitThresholdEditorTest extends TestCase
         $this->assertArrayHasKey('edges', $definitions[0]);
     }
 
-    public function test_admin_can_tune_a_band_edge_and_it_persists(): void
+    public function test_direct_band_edge_put_is_retired_and_requires_governed_changes(): void
     {
         $definition = MetricDefinition::query()->firstOrFail();
 
         $this->actingAs($this->admin())
             ->putJson("/api/cockpit/kpi-definitions/{$definition->metric_key}", ['warn_edge' => 42.5])
-            ->assertOk()
-            ->assertJsonPath('key', $definition->metric_key);
-
-        $this->assertSame(42.5, (float) $definition->fresh()->warn_edge);
+            ->assertStatus(410)
+            ->assertJsonPath('error.code', 'governed_change_required');
     }
 
     public function test_a_non_admin_is_denied_the_editor_endpoints(): void
@@ -69,10 +67,10 @@ class CockpitThresholdEditorTest extends TestCase
             ->assertStatus(403);
     }
 
-    public function test_an_unknown_metric_key_is_a_404(): void
+    public function test_an_unknown_metric_key_on_retired_put_still_returns_410(): void
     {
         $this->actingAs($this->admin())
             ->putJson('/api/cockpit/kpi-definitions/not.a.real.metric', ['warn_edge' => 1])
-            ->assertStatus(404);
+            ->assertStatus(410);
     }
 }

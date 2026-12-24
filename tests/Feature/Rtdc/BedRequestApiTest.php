@@ -14,7 +14,7 @@ class BedRequestApiTest extends TestCase
 
     public function test_create_request_then_get_recommendations_then_accept(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'bed_manager']);
         $unit = Unit::create(['name' => '5 East', 'type' => 'med_surg', 'staffed_bed_count' => 10, 'ratio_floor' => 5]);
         $bed = Bed::create(['unit_id' => $unit->unit_id, 'label' => '5E-01', 'status' => 'available']);
 
@@ -36,7 +36,7 @@ class BedRequestApiTest extends TestCase
 
     public function test_create_rejects_invalid_source(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'bed_manager']);
         $this->actingAs($user)->postJson('/api/rtdc/bed-requests', [
             'patient_ref' => 'p', 'source' => 'walkin', 'acuity_tier' => 2,
         ])->assertStatus(422);

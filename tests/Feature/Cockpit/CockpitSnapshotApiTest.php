@@ -129,18 +129,17 @@ class CockpitSnapshotApiTest extends TestCase
             ->putJson('/api/cockpit/kpi-definitions/rtdc.occupancy', $payload)
             ->assertStatus(403);
 
-        // Admin: edges update.
+        // Admin: direct mutation is retired in favor of dual-controlled governed changes.
         $admin = User::factory()->create();
         $admin->assignRole('admin');
 
         $this->actingAs($admin)
             ->putJson('/api/cockpit/kpi-definitions/rtdc.occupancy', $payload)
-            ->assertOk()
-            ->assertJsonPath('edges.warn', 88)
-            ->assertJsonPath('edges.crit', 96);
+            ->assertStatus(410)
+            ->assertJsonPath('error.code', 'governed_change_required');
 
         $this->assertSame(
-            96.0,
+            95.0,
             (float) MetricDefinition::query()->where('metric_key', 'rtdc.occupancy')->value('crit_edge'),
         );
     }
