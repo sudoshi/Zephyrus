@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import axios from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { GovernedDecisionControls, GovernedExecutionControl } from '@/Pages/Integrations/Index';
+import { GovernedDecisionControls, GovernedExecutionControl } from '@/Components/Integrations/ControlPlane/GovernancePanels';
 
 vi.mock('axios', () => ({
   default: {

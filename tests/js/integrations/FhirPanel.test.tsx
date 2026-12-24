@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FhirPanel } from '@/Pages/Integrations/Index';
+import { FhirPanel } from '@/Components/Integrations/ControlPlane/FhirPanel';
 import {
   useConfigureFhirResourceProfile,
   useFhirConformance,

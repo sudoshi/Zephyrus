@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ObservabilityPanel } from '@/Pages/Integrations/Index';
+import { ObservabilityPanel } from '@/Components/Integrations/ControlPlane/ObservabilityPanels';
 import { useCollectSourceObservation, useSourceObservability } from '@/features/integrations/hooks';
 
 const idleMutation = () => ({ mutate: vi.fn(), isPending: false });
