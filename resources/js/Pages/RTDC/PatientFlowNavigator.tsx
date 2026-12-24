@@ -43,6 +43,7 @@ export default function PatientFlowNavigator({ flowLens = null, flowUnits = [] }
   return (
     <DashboardLayout fullBleed>
       <Head title="Patient Flow 4D Navigator - RTDC" />
+      <h1 className="sr-only">Patient Flow 4D Navigator</h1>
       <div className="text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
         <PatientFlowNavigatorView lens={flowLens} units={flowUnits} />
       </div>

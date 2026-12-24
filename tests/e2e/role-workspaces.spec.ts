@@ -4,6 +4,9 @@ import { assertNoAxeViolations } from './support/axe';
 
 const heading = 'Hospital Operations Command Center';
 
+const firstTaskPages = ['/dashboard', '/operations/room-status', '/operations/cases', '/rtdc/bed-tracking', '/rtdc/unit-huddle',
+  '/rtdc/predictions/discharge', '/improvement/bottlenecks', '/improvement/pdsa/create', '/analytics/or-utilization'];
+
 async function openCommand(page: Page, query = '') {
   await page.goto(`/dashboard${query}`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: heading })).toBeVisible();
@@ -132,14 +135,40 @@ test.describe('Display preferences', () => {
     await expect(search).toHaveCount(0);
   });
 
+  test('the interrupted-updates banner is readable in both themes', async ({ page }) => {
+    await loginAsTestUser(page);
+    await page.clock.install();
+    for (const dark of [true, false]) {
+      await page.evaluate((value) => localStorage.setItem('darkMode', String(value)), dark);
+      await openCommand(page);
+      await page.route('**/api/cockpit/snapshot', (route) => route.fulfill({ status: 503, body: '{}' }));
+      await page.clock.fastForward('03:00');
+      await expect(page.getByRole('alert').filter({ hasText: 'Live updates interrupted' })).toBeVisible();
+      await assertNoAxeViolations(page, `/dashboard interrupted (${dark ? 'dark' : 'light'})`);
+      await page.unroute('**/api/cockpit/snapshot');
+    }
+  });
+
+  test('first-task pages fit at 200% zoom, on a landscape tablet and at 1920 px', async ({ page }) => {
+    test.setTimeout(180_000);
+    await loginAsTestUser(page);
+    for (const path of [...firstTaskPages, '/rtdc/predictions/risk', '/admin/cockpit/thresholds']) {
+      await page.goto(path, { waitUntil: 'networkidle' });
+      for (const [width, height] of [[640, 400], [1024, 768], [1920, 1080]] as const) {
+        await page.setViewportSize({ width, height });
+        await expect.soft(page.getByRole('heading', { level: 1 }), `${path} at ${width}px`).toHaveCount(1);
+        await expect.soft.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { message: `${path} at ${width}px` }).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+
   for (const theme of ['dark', 'light'] as const) {
     test(`first-task pages have no detectable WCAG 2.2 AA violations (${theme})`, async ({ page }) => {
       test.setTimeout(120_000);
       await page.setViewportSize({ width: 1366, height: 900 });
       await page.addInitScript((dark) => localStorage.setItem('darkMode', String(dark)), theme === 'dark');
       await loginAsTestUser(page);
-      for (const path of ['/dashboard', '/operations/room-status', '/operations/cases', '/rtdc/bed-tracking', '/rtdc/unit-huddle',
-        '/rtdc/predictions/discharge', '/improvement/bottlenecks', '/improvement/pdsa/create', '/analytics/or-utilization']) {
+      for (const path of firstTaskPages) {
         await test.step(path, async () => {
           await page.goto(path, { waitUntil: 'networkidle' });
           await expect.soft(assertNoAxeViolations(page, `${path} (${theme})`)).resolves.toBeUndefined();

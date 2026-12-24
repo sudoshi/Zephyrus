@@ -51,9 +51,9 @@ const Create = ({ prefill = null }) => {
           <div className="border-b border-healthcare-border dark:border-healthcare-border-dark p-6">
             <div className="flex items-center gap-2">
               <ClipboardList className="h-5 w-5 text-healthcare-primary dark:text-healthcare-primary-dark" />
-              <h2 className="text-2xl font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
+              <h1 className="text-2xl font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
                 New PDSA Cycle
-              </h2>
+              </h1>
             </div>
             <p className="mt-1 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
               Define the <span className="font-medium">Plan</span> — what you will test and what you

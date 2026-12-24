@@ -36,7 +36,7 @@ const Show = ({ cycle }) => {
 
         <div className="healthcare-card">
           <div className="border-b border-healthcare-border dark:border-healthcare-border-dark p-4 space-y-3">
-            <h2 className="text-2xl font-semibold">{cycle.title}</h2>
+            <h1 className="text-2xl font-semibold">{cycle.title}</h1>
             <CycleStatus status={cycle.status} />
             <dl className="grid grid-cols-2 gap-4 text-sm tabular-nums md:grid-cols-3">
               {facts.map(([label, value]) => (
@@ -52,26 +52,26 @@ const Show = ({ cycle }) => {
             <section aria-label="Plan" className="space-y-4">
               {plan.map(([label, value]) => (
                 <div key={label}>
-                  <h3 className="text-lg font-semibold mb-1">{label}</h3>
+                  <h2 className="text-lg font-semibold mb-1">{label}</h2>
                   <p className={`whitespace-pre-line ${muted}`}>{value ?? NOT_RECORDED}</p>
                 </div>
               ))}
             </section>
 
             <section aria-label="Do, Study and Act">
-              <h3 className="text-lg font-semibold mb-1">Do, Study, Act</h3>
+              <h2 className="text-lg font-semibold mb-1">Do, Study, Act</h2>
               <p className={muted}>Do, Study and Act notes are not recorded in Zephyrus.</p>
             </section>
 
             <section aria-label="Barriers">
-              <h3 className="text-lg font-semibold mb-2">Linked Barriers</h3>
+              <h2 className="text-lg font-semibold mb-2">Linked Barriers</h2>
               {barriers.length === 0 && <p className={muted}>No barriers are linked to this cycle.</p>}
               <div className="space-y-4">
                 {barriers.map((barrier) => (
                   <div key={barrier.barrierId} className="healthcare-card">
                     <div className="flex justify-between items-start gap-4">
                       <div>
-                        <h4 className="font-medium">{barrier.label}</h4>
+                        <h3 className="font-medium">{barrier.label}</h3>
                         <p className={`mt-1 text-sm ${muted}`}>{barrier.description || 'No operational detail documented.'}</p>
                       </div>
                       <span className={`rounded-full bg-healthcare-background px-2 py-1 text-xs font-medium capitalize dark:bg-healthcare-background-dark ${muted}`}>
