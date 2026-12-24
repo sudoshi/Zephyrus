@@ -50,7 +50,7 @@ The controller and gate columns come from the registered routes and the menu's o
 
 | Page | Controller | Gate beyond sign-in | Source | Missing, stale or failed | Writes |
 |---|---|---|---|---|---|
-| `/care-pathways/catalog` | CarePathwayCatalogPageController@index | `viewCarePathwayCatalog`, flag `care_pathways_catalog` | `care_pathways.*` | Shows the source cutoff and an error message. "250 pathways" is fixed text | None on this page |
+| `/care-pathways/catalog` | CarePathwayCatalogPageController@index | `viewCarePathwayCatalog`, flag `care_pathways_catalog` | `care_pathways.*` | Shows the source cutoff and an error message. Says so when no catalog is imported | None on this page |
 | `/care-pathways/demo` | CarePathwayDemoPageController | flag `care_pathways_demo` | Invented scenario, labeled as such | If the catalog cannot be read, configured counts appear under "Real catalog" | None |
 
 ### Emergency

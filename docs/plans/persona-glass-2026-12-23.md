@@ -107,7 +107,7 @@ Desktop first per product direction. Run B, the catalog item of A and C on the c
 
 ### F · Scale and release
 - [ ] Apply validated primitives to login, cockpit, workspace headers, filters, detail sheets and Study. Document exceptions in DESIGN.md. Compare layouts at 200% zoom, tablet landscape and 1920px wall.
-  - **Partly done.** The menu pages were checked at 640, 1024 and 1920 px, except the care pathway catalog, which did not open in the test. Glass stays on floating controls only; DESIGN.md lists what stays solid and why. Restyling sign-in needs separate approval, because that area is protected.
+  - **Partly done.** The menu pages were checked at 640, 1024 and 1920 px, except the care pathway catalog, which had no data in the test. Glass stays on floating controls only; DESIGN.md lists what stays solid and why. Restyling sign-in needs separate approval, because that area is protected.
 - [ ] Map web intents to Hummingbird role catalog and native materials. Test reduced transparency, older platform fallback, offline recovery and patient isolation.
   - **Open.** The native apps now live in their own repository.
 - [ ] Measure baseline and pilot time to first correct action, wrong-scope actions, missed stale states, task completion and navigation reversals per persona. Proposed acceptance is zero wrong-scope writes or simulated-as-live readings, no critical accessibility findings and no regression in task completion or p95 interaction latency. Review with operators before expansion.

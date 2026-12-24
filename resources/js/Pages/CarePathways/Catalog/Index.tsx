@@ -27,6 +27,35 @@ interface IndexProps {
 }
 
 export default function Index({ initialSummary, initialPathways }: IndexProps) {
+    if (initialSummary === null) return <EmptyCatalog />;
+
+    return (
+        <CatalogIndex
+            initialSummary={initialSummary}
+            initialPathways={initialPathways}
+        />
+    );
+}
+
+function EmptyCatalog() {
+    return (
+        <DashboardLayout>
+            <Head title="Care Pathways Catalog" />
+            <PageContentLayout
+                title="Care Pathways Catalog"
+                subtitle="Governed DRG catalog"
+                headerContent={undefined}
+            >
+                <p className="rounded-md border border-healthcare-border p-4 text-sm text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark">
+                    No pathway catalog has been imported here yet. A data
+                    steward can import one.
+                </p>
+            </PageContentLayout>
+        </DashboardLayout>
+    );
+}
+
+function CatalogIndex({ initialSummary, initialPathways }: IndexProps) {
     // Server-rendered props pass through the same Zod gate as live fetches.
     const [seedSummary] = useState<SummaryEnvelope>(() =>
         summaryEnvelopeSchema.parse(initialSummary),
@@ -54,7 +83,7 @@ export default function Index({ initialSummary, initialPathways }: IndexProps) {
             <Head title="Care Pathways Catalog" />
             <PageContentLayout
                 title="Care Pathways Catalog"
-                subtitle="Governed DRG catalog — 250 pathways under evidence verification and institutional review"
+                subtitle="Governed DRG catalog under evidence verification and institutional review"
                 headerContent={
                     demoEnabled ? (
                         <Link
