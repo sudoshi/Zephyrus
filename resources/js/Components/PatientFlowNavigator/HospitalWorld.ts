@@ -1,3 +1,4 @@
+import { HospitalMarkers } from './HospitalMarkers';
 import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -18,6 +19,7 @@ export class HospitalWorld {
   scene = new T.Scene();
   camera = new T.PerspectiveCamera(46, 1, 0.025, 1500);
   controls: OrbitControls;
+  readonly markers: HospitalMarkers;
   private batches = new Map<Shape, Part[]>();
   private picks = new Map<T.InstancedMesh, Part[]>();
   private start?: T.Vector2;
@@ -54,6 +56,7 @@ export class HospitalWorld {
     sun.shadow.autoUpdate = false;
     sun.shadow.needsUpdate = true;
     this.finish();
+    this.markers = new HospitalMarkers(this.scene, visit);
     this.resize();
     canvas.addEventListener('pointerdown', this.down);
     canvas.addEventListener('pointerup', this.up);
@@ -69,6 +72,11 @@ export class HospitalWorld {
       new T.Vector2((2 * (e.clientX - b.left)) / b.width - 1, 1 - (2 * (e.clientY - b.top)) / b.height),
       this.camera,
     );
+    const target = this.markers.pick(ray);
+    if (target) {
+      this.navigate(target);
+      return;
+    }
     for (const hit of ray.intersectObjects<T.Mesh>([...this.picks.keys(), ...this.signs.keys()], false)) {
       const v =
         this.signs.get(hit.object) ??
@@ -88,13 +96,14 @@ export class HospitalWorld {
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
     if (!aspect || aspect === this.aspect) return;
     this.aspect = this.camera.aspect = aspect;
-    const d = this.distance * Math.max(1, 1.38 / aspect);
+    const sidebar = this.canvas.clientWidth > 960 ? 306 / this.canvas.clientWidth : 0;
+    const d = this.distance * Math.max(1.14, 1.32 / (aspect * (1 - sidebar)));
     if (this.scene.fog instanceof T.Fog) {
       this.scene.fog.near = d + 90;
       this.scene.fog.far = d + 310;
     }
     // Keep the centre of the model clear of the upper directory controls.
-    this.camera.setViewOffset(1, 1, 0, -0.058, 1, 1);
+    this.camera.setViewOffset(1, 1, sidebar / 2, 0.025, 1, 1);
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     this.camera.position.copy(this.controls.target).addScaledVector(this.direction, d);
@@ -490,11 +499,7 @@ export class HospitalWorld {
     p(1.18, 0.08, -1.22, 0.57, 0.12, 0.57, steel, 'drum');
     p(1.18, 1.67, -1.22, 0.77, 0.6, 0.13, white, 'round');
     p(1.18, 1.68, -1.14, 0.68, 0.48, 0.04, navy);
-    for (let i = 0; i < 3; i++) {
-      p(1.14, 1.81 - i * 0.13, -1.115, 0.46, 0.018, 0.01, [0x64efd5, blue, 0xf7cb68][i]);
-      for (let j = -1; j < 2; j++)
-        p(1.05 + j * 0.055, 1.82 - i * 0.13, -1.11, 0.017, 0.05 + (j === 0 ? 0.05 : 0), 0.01, white);
-    }
+    // Leave the screen blank. The flow feed contains no bedside waveforms.
     p(-0.92, 1.12, -0.63, 0.036, 2.2, 0.036, steel, 'drum');
     p(-0.92, 0.07, -0.63, 0.44, 0.09, 0.44, steel, 'drum');
     p(-0.92, 2.2, -0.63, 0.4, 0.034, 0.035, steel);

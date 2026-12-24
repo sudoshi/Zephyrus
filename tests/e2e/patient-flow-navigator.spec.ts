@@ -112,6 +112,18 @@ test.describe('Patient Flow 4D Navigator — rendered scene (F5)', () => {
     await page.goto('/rtdc/patient-flow-navigator');
     test.skip(!(await waitForSceneReady(page)), 'WebGL unavailable');
     const guide = page.getByRole('navigation', { name: 'Virtual hospital' });
+    await expect(page.locator('.hospital-clock').getByLabel('Step back 15 minutes')).toBeVisible();
+    const panel = page.locator('.hospital-panel');
+    const drawer = page.locator('.hospital-open');
+    if (await drawer.isVisible()) await drawer.click();
+    await panel.getByRole('button', { name: /^Operations/ }).click();
+    await expect(panel.getByRole('heading', { name: /Open barriers/ })).toBeVisible();
+    await panel.getByRole('button', { name: 'Layers' }).click();
+    const census = panel.getByLabel('Census', { exact: true });
+    const checked = await census.isChecked();
+    await census.click();
+    await expect(census).toBeChecked({ checked: !checked });
+    if (await drawer.isVisible()) await panel.getByLabel('Close flow panel').click();
     await guide.getByLabel('Floor').selectOption('FLOOR-L4');
     await guide.getByLabel('Department').selectOption('Adult Med/Surg A');
     await guide.getByLabel('Room or space').selectOption('MS4A-R001');
@@ -120,7 +132,7 @@ test.describe('Patient Flow 4D Navigator — rendered scene (F5)', () => {
     await expect(guide.getByLabel('Room or space')).toHaveValue('MS4A-R002');
     await guide.getByLabel('Previous space').click();
     await expect(page.locator('.hospital-guide footer')).toContainText('MS4A-B001');
-    await page.getByRole('button', { name: 'Patient Flow 4D' }).click();
+    await page.getByRole('button', { name: /Analysis/ }).click();
     await expect(guide).toBeHidden();
   });
 
@@ -130,7 +142,7 @@ test.describe('Patient Flow 4D Navigator — rendered scene (F5)', () => {
     const ready = await waitForSceneReady(page);
     test.skip(!ready, 'scene did not boot');
 
-    await page.getByRole('button', { name: /Patient Flow 4D/ }).click();
+    await page.getByRole('button', { name: /Analysis/ }).click();
     // Toggling the Census layer forces a bucketed heavy-layer rebuild.
     const census = page.getByRole('switch', { name: 'Census' });
     await expect(census).toBeVisible({ timeout: 10_000 });

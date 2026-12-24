@@ -2448,7 +2448,7 @@
   pointer-events: none;
 }
 
-.patient-flow-shell.is-visiting > :not(.patient-flow-canvas,.hospital-guide,.patient-flow-context-lost,.patient-flow-error) {
+.patient-flow-shell.is-visiting > :not(.patient-flow-canvas,.hospital-guide,.hospital-open,.hospital-panel,.hospital-clock,.patient-flow-toast,.patient-flow-journey,.patient-flow-rebuild-notice,.patient-flow-context-lost,.patient-flow-error) {
   display: none !important;
 }
 .hospital-guide {
@@ -2505,4 +2505,341 @@
   .hospital-guide strong { order: -1; width: 100%; text-align: center; font-size: 13px; }
   .hospital-guide label { flex: 1 1 80px; }
   .hospital-guide nav div { flex-basis: 100%; justify-content: center; }
+}
+
+/* The replay dock and operational panel sit outside the model's framing area. */
+.patient-flow-shell.is-visiting {
+  --flow-panel: rgb(14 41 57 / 96%);
+  --flow-muted: #bfd7df;
+  --flow-rule: #ffffff25;
+  --flow-gutter: 316px;
+  --flow-ink: #f5fcff;
+}
+.hospital-panel,
+.hospital-clock,
+.hospital-open {
+  position: absolute;
+  border-radius: 16px;
+  background: var(--flow-panel);
+  color: var(--flow-ink);
+  box-shadow: 0 6px 24px #1233;
+  font:
+    13px/1.45 system-ui,
+    sans-serif;
+  border: 1px solid var(--flow-rule);
+}
+.is-visiting .hospital-guide {
+  right: var(--flow-gutter);
+}
+.is-visiting .hospital-guide footer {
+  margin: 0;
+  padding: 3px 12px;
+  font-size: 11px;
+}
+.is-visiting .hospital-guide header {
+  padding: 5px 10px;
+  min-height: 34px;
+}
+.is-visiting .hospital-guide header button {
+  padding: 5px 9px;
+}
+.is-visiting .hospital-guide nav {
+  padding: 6px 10px;
+}
+.hospital-panel {
+  right: 14px;
+  top: 14px;
+  bottom: 14px;
+  width: 288px;
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.hospital-head,
+.hospital-row,
+.hospital-tabs,
+.hospital-stats,
+.hospital-transport,
+.hospital-toggle,
+.hospital-clock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hospital-head,
+.hospital-row {
+  justify-content: space-between;
+}
+.hospital-head strong {
+  font-size: 17px;
+}
+.hospital-source,
+.hospital-panel small,
+.hospital-panel p {
+  color: var(--flow-muted);
+  overflow-wrap: anywhere;
+}
+.hospital-source {
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.hospital-panel small {
+  display: block;
+  font-size: 11px;
+  margin-top: 3px;
+}
+.hospital-panel h3 {
+  font-size: 14px;
+  font-weight: 650;
+  margin: 10px 0;
+}
+.hospital-panel p {
+  margin: 8px 0;
+}
+.hospital-head button,
+.hospital-transport button,
+.hospital-tabs button,
+.hospital-link,
+.hospital-open {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  background: #ffffff12;
+  border: 1px solid var(--flow-rule);
+  border-radius: 8px;
+  padding: 7px;
+  font-size: 12px;
+}
+.hospital-link,
+.hospital-transport button,
+.hospital-tabs button[aria-pressed="true"] {
+  background: #096d72;
+  color: white;
+}
+.hospital-tabs button {
+  flex: auto;
+}
+.hospital-panel button:not(:disabled):hover,
+.hospital-toggle:hover {
+  background: #ffffff21;
+}
+.hospital-panel button:disabled {
+  cursor: default;
+}
+.hospital-stats {
+  padding: 10px 0;
+  border-block: 1px solid var(--flow-rule);
+  font-size: 12px;
+}
+.hospital-stats div {
+  flex: 1;
+  text-align: center;
+}
+.hospital-stats b {
+  display: block;
+  font-size: 23px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.hospital-panel .ok {
+  color: #a3e69c;
+}
+.hospital-panel .watch {
+  color: #ffd795;
+}
+.hospital-panel .delayed {
+  color: #ff9e91;
+}
+.hospital-body {
+  overflow: auto;
+  scrollbar-width: thin;
+  min-height: 0;
+}
+.hospital-row,
+.hospital-toggle,
+.hospital-timer {
+  width: 100%;
+  text-align: left;
+  padding: 10px 3px;
+  border-bottom: 1px solid var(--flow-rule);
+  overflow-wrap: anywhere;
+}
+.hospital-row span + span {
+  text-align: right;
+  flex: none;
+}
+.hospital-find,
+.hospital-transport select {
+  border-radius: 8px;
+  border: 1px solid var(--flow-rule);
+  background-color: #173f53;
+  color: white;
+  font-size: 12px;
+}
+.hospital-panel .hospital-find {
+  width: 100%;
+  padding: 8px;
+  background: #ffffff10;
+  color: inherit;
+  border-color: var(--flow-rule);
+}
+.hospital-find::placeholder {
+  color: var(--flow-muted);
+}
+.hospital-link {
+  margin-top: 12px;
+}
+.hospital-clock {
+  bottom: 14px;
+  left: 14px;
+  right: var(--flow-gutter);
+  padding: 10px 16px;
+  gap: 16px;
+}
+.hospital-clock .patient-flow-chronobar {
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+}
+.hospital-clock .patient-flow-chronobar-presets {
+  justify-self: start;
+  width: 210px;
+}
+.hospital-clock .patient-flow-chronobar-density {
+  height: 12px;
+}
+.hospital-transport {
+  flex-direction: column;
+}
+.hospital-transport button {
+  width: 100%;
+  padding: 10px;
+}
+.hospital-transport button:disabled {
+  opacity: 0.5;
+}
+.hospital-transport select {
+  padding: 6px 28px 6px 8px;
+}
+.hospital-open,
+.hospital-head .hospital-close,
+.hospital-guide .hospital-mobile-analysis {
+  display: none;
+}
+.is-visiting .patient-flow-journey {
+  top: 14px;
+  right: 14px;
+  bottom: auto;
+  max-height: calc(100% - 28px);
+  border-radius: 16px;
+}
+.is-visiting .patient-flow-error {
+  z-index: 6;
+}
+@media (max-width: 960px) {
+  .patient-flow-shell.is-visiting {
+    --flow-gutter: 8px;
+  }
+  .hospital-panel {
+    display: none;
+  }
+  .hospital-panel.expanded {
+    display: flex;
+    top: auto;
+    bottom: 8px;
+    right: 8px;
+    max-height: 76%;
+    width: min(360px, calc(100% - 16px));
+    z-index: 2;
+  }
+  .hospital-open,
+  .hospital-head .hospital-close,
+  .hospital-guide .hospital-mobile-analysis {
+    display: flex;
+  }
+  .hospital-open {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 169px;
+    white-space: nowrap;
+    background: var(--flow-panel);
+  }
+  .hospital-clock {
+    bottom: 8px;
+    left: 8px;
+    padding: 9px;
+    gap: 8px;
+  }
+  .hospital-clock .patient-flow-chronobar-head {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .hospital-clock .patient-flow-chronobar-head output {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 1px 8px;
+  }
+  .hospital-clock .patient-flow-chronobar-density,
+  .hospital-clock .patient-flow-chronobar-presets {
+    display: none;
+  }
+  .hospital-clock .patient-flow-chronobar-extent {
+    font-size: 10px;
+  }
+  .hospital-clock .patient-flow-forecast-hud {
+    display: none;
+  }
+  .hospital-transport select {
+    max-width: 90px;
+    padding: 6px 3px;
+    background-image: none;
+  }
+  .is-visiting .hospital-guide {
+    gap: 4px;
+  }
+  .is-visiting .hospital-guide strong {
+    font-size: 12px;
+  }
+  .is-visiting .hospital-guide header {
+    gap: 4px;
+  }
+  .is-visiting .hospital-guide footer {
+    display: none;
+  }
+}
+@media (max-height: 760px) {
+  .is-visiting .hospital-guide footer,
+  .hospital-clock .patient-flow-chronobar-density {
+    display: none;
+  }
+}
+
+.hospital-filter button {
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--flow-muted);
+  overflow-wrap: anywhere;
+}
+html:not(.dark) .hospital-panel {
+  --flow-panel: rgb(250 253 255 / 97%);
+  --flow-ink: #143344;
+  --flow-muted: #435f70;
+  --flow-rule: #14334428;
+}
+html:not(.dark) .hospital-panel .ok {
+  color: #24613e;
+}
+html:not(.dark) .hospital-panel .watch {
+  color: #895000;
+}
+html:not(.dark) .hospital-panel .delayed {
+  color: #a02b21;
+}
+html:not(.dark) .hospital-panel button:not(:disabled):hover,
+html:not(.dark) .hospital-toggle:hover {
+  background: #d8edf2;
+  color: #143344;
 }
