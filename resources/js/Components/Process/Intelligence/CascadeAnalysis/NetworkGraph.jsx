@@ -9,7 +9,7 @@ import ReactFlow, {
 } from 'reactflow';
 import 'reactflow/dist/style.css';
 import ProcessNode from './ProcessNode';
-import useTheme from '@/Hooks/useTheme';
+import { useDarkMode } from '@/Contexts/DarkModeContext';
 import StatusTooltip from '../ResourceAnalysis/StatusTooltip';
 
 const nodeTypes = {
@@ -24,7 +24,7 @@ const NetworkGraph = ({
   height = 600,
   className = ''
 }) => {
-  const { isDarkMode } = useTheme();
+  const { isDarkMode } = useDarkMode();
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [selectedNode, setSelectedNode] = useState(null);

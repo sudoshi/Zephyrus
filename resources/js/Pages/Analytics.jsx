@@ -9,7 +9,6 @@ import {
     BarChart3,
     CheckCircle2,
     ClipboardCheck,
-    Clock,
     Database,
     Gauge,
     GitBranch,
@@ -20,7 +19,6 @@ import {
     Search,
     Shield,
     Target,
-    Timer,
     TrendingUp,
     UserCheck,
     Workflow,
@@ -30,6 +28,7 @@ import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
 import { OperationalDataError } from '@/Components/Operations/OperationalDataState';
 import { EmptyState } from '@/Components/system';
+import { NAVIGATION } from '@/config/navigationConfig';
 import { formatDurationForUnit } from '@/lib/duration';
 
 const sectionDefinitions = {
@@ -211,13 +210,10 @@ const sectionApiPaths = {
 
 const NOT_RECORDED = 'Not recorded';
 
-const deepDiveLinks = [
-    { label: 'Block Utilization', href: '/analytics/block-utilization', icon: BarChart3 },
-    { label: 'OR Utilization', href: '/analytics/or-utilization', icon: Gauge },
-    { label: 'Primetime Utilization', href: '/analytics/primetime-utilization', icon: Clock },
-    { label: 'Room Running', href: '/analytics/room-running', icon: Activity },
-    { label: 'Turnover Times', href: '/analytics/turnover-times', icon: Timer },
-];
+const deepDiveLinks = NAVIGATION
+    .find((domain) => domain.key === 'analytics')
+    .groups.find((group) => group.title === 'Perioperative Performance')
+    .items;
 
 const implementationPhases = [
     {
