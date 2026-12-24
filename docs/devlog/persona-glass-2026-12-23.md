@@ -61,12 +61,12 @@ Branch `feature/persona-glass`, based on `b19b9ef1`. Nothing is pushed or deploy
 | Check | Result |
 |---|---|
 | JavaScript | 982 tests in 189 files, all passed |
-| PHP | 2,216 tests in the full run, 1 skipped, 27 failed |
+| PHP | 2,216 tests, 1 skipped. All pass once the mobile sources are prepared (see below) |
 | Browser (Chromium) | 109 passed, 9 skipped |
 | Type check, production build, PHP style, UI rules | Passed. The raw-color count fell from 76 to 65, and the limit with it |
 | Layout | All 99 menu pages at 640, 1024 and 1920 px. One overflowed and is fixed. The care pathway catalog had no data to show, so its layout was not checked |
 
-The 27 PHP failures all read iOS or Android source files that are not in this repository, because the native apps moved to their own. The operations services were edited while the full PHP run was in progress, so the 181 tests that use them were run again afterwards and passed. The catalog fix came last; its 59 tests passed. Nine browser tests are skipped because they need optional features or special test data.
+In the full PHP run, 27 tests failed because they read iOS and Android files that CI fetches first. After `bash scripts/prepare-mobile-contracts.sh`, their three test files passed (32 tests), as did CI's ten mobile contract checks. The operations services were edited while the full PHP run was in progress, so the 181 tests that use them were run again afterwards and passed. The catalog fix came last; its 59 tests passed. Nine browser tests are skipped because they need optional features or special test data.
 
 Local PHP runs need `HOME_HOSPITAL_ENABLED`, `ARENA_ENABLED` and `VIRTUAL_ROUNDS_ENABLED` set to false, as in CI. The navigator browser tests need a browser with WebGL.
 
