@@ -173,6 +173,45 @@ final class NightingaleDemoCohortProvisioner
         }, 3);
     }
 
+    /** Replace the displayed stories without changing authentication or erasing release history. */
+    public function refreshStories(): array
+    {
+        $this->assertFoundationAvailable(requireMutationPermission: true);
+
+        return DB::transaction(function (): array {
+            if (DB::transactionLevel() === 1) {
+                DB::statement('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE');
+            }
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', [NightingaleDemoCohort::VERSION]);
+            $catalog = $this->catalogBindings(true);
+            $principals = $this->ownedPrincipals(forUpdate: true);
+            $before = $this->verifyWithinTransaction($catalog);
+            if ($before['demo1']['story_edition'] === 2) {
+                return ['action' => 'already_current', 'committed' => false, 'accounts' => $before];
+            }
+            foreach ($principals as $principal) {
+                $alias = $principal->preferences['provisioning']['demo_username'];
+                $grant = PatientEncounterAccessGrant::where('principal_id', $principal->getKey())->lockForUpdate()->sole();
+                $originals = PatientEncounterProjection::where('access_grant_id', $grant->getKey())->lockForUpdate()->get();
+                $encounter = Encounter::findOrFail($grant->source_encounter_id);
+                $principal->display_name = (new DemoStay($alias))->name();
+                $principal->save();
+                foreach ($originals as $original) {
+                    $this->resolveProjection($principal, $grant, $encounter, $original->releasePolicyVersion,
+                        $alias, NightingaleDemoCohort::MEMBERS[$alias], $catalog['members'][$alias],
+                        $original->projection_kind, $original);
+                }
+            }
+
+            return ['action' => 'refreshed', 'committed' => true, 'accounts' => $this->verifyWithinTransaction($catalog)];
+        }, 3);
+    }
+
+    private function storyContent(string $alias, string $kind): array
+    {
+        return (new DemoStay($alias))->content($kind) + ['notices' => [self::DEMO_NOTICE]];
+    }
+
     /** @return array<string, mixed> */
     public function verify(): array
     {
@@ -357,7 +396,7 @@ final class NightingaleDemoCohortProvisioner
         $principal = $principals->sole();
         $state = 'ready_for_demo1_adoption';
         if (NightingaleDemoCohort::preferencesAreOwned((array) $principal->preferences, 'demo1')) {
-            if ($principal->display_name !== NightingaleDemoCohort::MEMBERS['demo1']['display_name']
+            if (! in_array($principal->display_name, [NightingaleDemoCohort::MEMBERS['demo1']['display_name'], (new DemoStay('demo1'))->name()], true)
                 || $principal->email !== 'demo1@nightingale.demo.invalid') {
                 throw new RuntimeException('nightingale_demo_reference_sample_adoption_changed');
             }
@@ -687,7 +726,7 @@ final class NightingaleDemoCohortProvisioner
             : (string) $principal->principal_uuid === $principalUuid;
         if (! $principalUuidMatches
             || $principal->principal_type !== 'patient'
-            || $principal->display_name !== $scenario['display_name']
+            || ! in_array($principal->display_name, [$scenario['display_name'], (new DemoStay($alias))->name()], true)
             || $principal->email !== $alias.'@nightingale.demo.invalid'
             || ! NightingaleDemoCohort::preferencesAreOwned((array) $principal->preferences, $alias)
             || $this->canonicalJson((array) $principal->preferences) !== $this->canonicalJson($preferences)) {
@@ -943,10 +982,13 @@ final class NightingaleDemoCohortProvisioner
         array $scenario,
         array $binding,
         string $kind,
+        ?PatientEncounterProjection $previous = null,
     ): PatientEncounterProjection {
-        $content = $this->content($alias, $scenario, $kind);
+        $edition = $previous ? 2 : 1;
+        $prefix = $previous ? $alias.'/story-v2' : $alias;
+        $content = $previous ? $this->storyContent($alias, $kind) : $this->content($alias, $scenario, $kind);
         $contentDigest = $this->contentGuard->digest($kind, self::SCHEMA_VERSIONS[$kind], $content);
-        $sourceObservedAt = Carbon::instance($encounter->admitted_at);
+        $sourceObservedAt = $previous ? now() : Carbon::instance($encounter->admitted_at);
         $provenance = [
             'projection_method' => 'code_owned_synthetic_investor_demo',
             'source_class' => 'synthetic_scenario_with_catalog_binding',
@@ -962,11 +1004,11 @@ final class NightingaleDemoCohortProvisioner
             'level' => 'unknown',
             'explanation' => 'This is synthetic demonstration content. Real care plans can change and require release by a care team.',
             'can_change' => true,
-            'reviewed_at' => '2026-07-27T00:00:00+00:00',
+            'reviewed_at' => $previous ? '2026-12-26T00:00:00+00:00' : '2026-07-27T00:00:00+00:00',
         ];
         $this->contentGuard->assertSafe($kind, $content, $provenance, $uncertainty, ['self']);
 
-        $cursorUuid = $this->uuid($alias.'/cursor/'.$kind);
+        $cursorUuid = $this->uuid($prefix.'/cursor/'.$kind);
         $cursorDigest = $this->hmac->digest(
             'nightingale-demo-projection-cursor-v1',
             $alias.'|'.$kind.'|'.$binding['pathway_version_uuid'].'|'.$contentDigest,
@@ -1003,7 +1045,7 @@ final class NightingaleDemoCohortProvisioner
             throw new RuntimeException("nightingale_demo_{$alias}_{$kind}_cursor_changed");
         }
 
-        $projectionUuid = $this->uuid($alias.'/projection/'.$kind);
+        $projectionUuid = $this->uuid($prefix.'/projection/'.$kind);
         $projection = PatientEncounterProjection::query()
             ->where('projection_uuid', $projectionUuid)
             ->lockForUpdate()
@@ -1015,7 +1057,8 @@ final class NightingaleDemoCohortProvisioner
                 'release_policy_version_id' => $policy->getKey(),
                 'projection_cursor_id' => $cursor->getKey(),
                 'projection_kind' => $kind,
-                'projection_sequence' => 1,
+                'projection_sequence' => $edition,
+                'supersedes_projection_id' => $previous?->getKey(),
                 'content' => $content,
                 'content_schema_version' => self::SCHEMA_VERSIONS[$kind],
                 'content_digest' => $contentDigest,
@@ -1036,7 +1079,7 @@ final class NightingaleDemoCohortProvisioner
             || (int) $projection->release_policy_version_id !== (int) $policy->getKey()
             || (int) $projection->projection_cursor_id !== (int) $cursor->getKey()
             || $projection->projection_kind !== $kind
-            || (int) $projection->projection_sequence !== 1
+            || (int) $projection->projection_sequence !== $edition
             || $projection->content_schema_version !== self::SCHEMA_VERSIONS[$kind]
             || ! hash_equals($contentDigest, (string) $projection->content_digest)
             || $this->canonicalJson((array) $projection->content) !== $this->canonicalJson($content)
@@ -1168,6 +1211,7 @@ final class NightingaleDemoCohortProvisioner
         }
         $results = [];
         $unitIds = [];
+        $edition = null;
         foreach (NightingaleDemoCohort::MEMBERS as $alias => $scenario) {
             $principalMatches = $principals->filter(
                 fn (PatientPrincipal $principal): bool => (($principal->preferences['provisioning']['demo_username'] ?? null) === $alias),
@@ -1269,14 +1313,23 @@ final class NightingaleDemoCohortProvisioner
             $projections = PatientEncounterProjection::query()
                 ->where('access_grant_id', $grant->getKey())
                 ->get();
-            if ($projections->count() !== count(self::KINDS)
-                || $projections->pluck('projection_kind')->sort()->values()->all()
+            $edition ??= $projections->count() === 2 * count(self::KINDS) ? 2 : 1;
+            $originals = $projections->where('projection_sequence', 1)->keyBy('projection_kind');
+            if ($projections->count() !== $edition * count(self::KINDS)
+                || $originals->count() !== count(self::KINDS)
+                || $projections->where('projection_sequence', $edition)->pluck('projection_kind')->sort()->values()->all()
                     !== collect(self::KINDS)->sort()->values()->all()) {
                 throw new RuntimeException("nightingale_demo_{$alias}_projection_cardinality_invalid");
             }
+            $expectedName = $edition === 2 ? (new DemoStay($alias))->name() : $scenario['display_name'];
+            if ($principal->display_name !== $expectedName) {
+                throw new RuntimeException("nightingale_demo_{$alias}_story_identity_invalid");
+            }
             foreach ($projections as $projection) {
                 $kind = (string) $projection->projection_kind;
-                $expectedContent = $this->content($alias, $scenario, $kind);
+                $second = $projection->projection_sequence === 2;
+                $prefix = $second ? $alias.'/story-v2' : $alias;
+                $expectedContent = $second ? $this->storyContent($alias, $kind) : $this->content($alias, $scenario, $kind);
                 $expectedContentDigest = $this->contentGuard->digest(
                     $kind,
                     self::SCHEMA_VERSIONS[$kind],
@@ -1297,7 +1350,7 @@ final class NightingaleDemoCohortProvisioner
                     'level' => 'unknown',
                     'explanation' => 'This is synthetic demonstration content. Real care plans can change and require release by a care team.',
                     'can_change' => true,
-                    'reviewed_at' => '2026-07-27T00:00:00+00:00',
+                    'reviewed_at' => $second ? '2026-12-26T00:00:00+00:00' : '2026-07-27T00:00:00+00:00',
                 ];
                 $projectionPolicy = $projection->releasePolicyVersion;
                 $cursor = $projection->cursor;
@@ -1305,11 +1358,11 @@ final class NightingaleDemoCohortProvisioner
                     'nightingale-demo-projection-cursor-v1',
                     $alias.'|'.$kind.'|'.$binding['pathway_version_uuid'].'|'.$expectedContentDigest,
                 );
-                if ((string) $projection->projection_uuid !== $this->uuid($alias.'/projection/'.$kind)
+                if ((string) $projection->projection_uuid !== $this->uuid($prefix.'/projection/'.$kind)
                     || $projection->release_state !== 'released'
                     || $projection->released_at === null
-                    || $projection->supersedes_projection_id !== null
-                    || (int) $projection->projection_sequence !== 1
+                    || $projection->supersedes_projection_id !== ($second ? $originals[$kind]->getKey() : null)
+                    || ($second && $projection->released_at->lt($originals[$kind]->released_at))
                     || $projection->content_schema_version !== self::SCHEMA_VERSIONS[$kind]
                     || $projection->source_version !== NightingaleDemoCohort::PROJECTION_PRODUCER_VERSION
                     || $projection->required_scope !== PatientProjectionDisclosureService::REQUIRED_SCOPES[$kind]
@@ -1321,7 +1374,7 @@ final class NightingaleDemoCohortProvisioner
                     || ! $projectionPolicy instanceof PatientReleasePolicyVersion
                     || (int) $projectionPolicy->getKey() !== (int) $policy->getKey()
                     || ! $cursor instanceof PatientProjectionCursor
-                    || (string) $cursor->cursor_uuid !== $this->uuid($alias.'/cursor/'.$kind)
+                    || (string) $cursor->cursor_uuid !== $this->uuid($prefix.'/cursor/'.$kind)
                     || $cursor->source_system_key !== NightingaleDemoCohort::SOURCE_SYSTEM_KEY
                     || $cursor->projection_kind !== $kind
                     || $cursor->cursor_digest !== $expectedCursorDigest
@@ -1347,6 +1400,7 @@ final class NightingaleDemoCohortProvisioner
 
             $results[$alias] = [
                 'principal_state' => 'active_synthetic_demo',
+                'story_edition' => $edition,
                 'identity_links' => 1,
                 'encounter_grants' => 1,
                 'operational_encounters' => 1,
@@ -1380,11 +1434,11 @@ final class NightingaleDemoCohortProvisioner
                 ->count('source_encounter_id') !== 5
             || PatientEncounterProjection::query()
                 ->whereIn('access_grant_id', $grantIds)
-                ->count() !== 30
+                ->count() !== 30 * $edition
             || PatientProjectionCursor::query()
                 ->whereRaw("metadata->>'owner' = ?", [NightingaleDemoCohort::OWNER])
                 ->whereRaw("metadata->>'cohort_version' = ?", [NightingaleDemoCohort::VERSION])
-                ->count() !== 30
+                ->count() !== 30 * $edition
             || PatientPrincipal::query()
                 ->whereRaw(
                     "preferences #>> '{provisioning,owner}' = ?",
