@@ -1,0 +1,92 @@
+{
+    "name": "Elliot Marlow",
+    "headline": "A quieter fever and a first full breakfast",
+    "summary": "You’re 67 and run a neighborhood print shop. Four days of cough, chills and poor appetite left you too winded to open the shop. On day 3 of this pneumonia stay, your temperature is down from 38.8 to 37.1 °C. Your oxygen level at rest has risen from 93% to 96% on room air. The cough still interrupts your sleep.",
+    "current": 4,
+    "stages": [
+        ["Finding the cause of the cough", "Your team reviewed the fever, pain on a deep breath and how quickly you were breathing. A chest X-ray showed pneumonia in the lower right lung."],
+        ["Starting treatment", "You had trouble keeping food and tablets down. Your first antibiotic treatment went through a vein."],
+        ["Eating and moving again", "You kept down soup and breakfast, walked to the family lounge and managed your first antibiotic tablet."],
+        ["Preparing for a night at home", "Your team is checking that breathing stays comfortable with activity and that you can keep taking medicines by mouth."],
+        ["Building back your stamina", "You and your usual doctor can review your cough, sleep and energy before you return to full shifts."]
+    ],
+    "milestones": [
+        ["A change from your usual cough", "You developed chills and discomfort on your right side when taking a deep breath."],
+        ["Chest X-ray reviewed", "The team explained how the change at the base of your right lung fit your symptoms."],
+        ["Antibiotic started", "The IV route allowed treatment to begin while you were struggling to keep tablets down."],
+        ["Breathing less quickly", "Your breathing slowed from 27 breaths a minute on arrival to 21 by the following afternoon."],
+        ["First meal and tablet", "You kept down dinner yesterday and your first antibiotic tablet this morning without nausea."],
+        ["A walk beyond your room", "You walked to the family lounge with your nurse. Your breathing settled after a short rest."],
+        ["Another check with activity", "Your nurse is checking how your breathing and oxygen level respond on the return trip from the lounge."],
+        ["A plan for tonight", "Your brother is checking when he can collect your medicines and stay for the first evening."],
+        ["A recovery check", "Your regular practice has been asked to review persistent cough, appetite and sleep after you leave."],
+        ["Returning to the print shop", "You would like to try shorter shifts at the counter before lifting boxes or running the press again."]
+    ],
+    "schedule": [
+        ["Early morning", "Breathing and temperature check"],
+        ["After breakfast", "First antibiotic tablet and walk to the lounge"],
+        ["Around midday", "Repeat walking and oxygen check"],
+        ["This afternoon", "Pharmacist review of the remaining antibiotic course"],
+        ["Later today", "Review of transport and support for the first evening"]
+    ],
+    "goals": [
+        "Confirm that you can manage drinks, meals and tablets while your breathing remains comfortable.",
+        "I want to talk to a customer without stopping halfway through to catch my breath."
+    ],
+    "education": [
+        ["Why the cough can linger", "Airways can stay irritated as the infection settles. A cough and lower energy can outlast the fever."],
+        ["Why the medicine changed form", "An IV was useful while you felt sick. Keeping food and tablets down gave the team another way to continue treatment."],
+        ["Why walking is part of the review", "Breathing can feel different during a walk than it does in bed. Your team compares both with the distances you cover at home."]
+    ],
+    "events": [
+        ["Two nights ago", "Chest X-ray and first treatment", "The team discussed right-sided pneumonia and started an IV antibiotic."],
+        ["Yesterday afternoon", "Chills eased", "Your temperature was down to 37.6 °C. You were able to drink a full glass of water."],
+        ["Yesterday evening", "Dinner stayed down", "You finished soup and toast without feeling sick and spoke with your brother about the shop."],
+        ["This morning", "Breakfast and a tablet", "You ate a full breakfast, kept your tablet down and walked to the lounge with your nurse."]
+    ],
+    "criteria": [
+        "Your fever has settled and you are breathing comfortably at rest.",
+        "You have kept down breakfast and the first antibiotic tablet.",
+        "Your team has reviewed a repeat oxygen check during a longer walk.",
+        "The final medicine list and a way to collect it are confirmed."
+    ],
+    "needs": [
+        "Your brother is confirming a ride and an evening pharmacy stop.",
+        "The print shop needs cover for morning deliveries while you recover."
+    ],
+    "medicines": [
+        ["Amoxicillin", "The antibiotic selected by your team to continue treatment by mouth after the IV antibiotic."],
+        ["Acetaminophen", "Used during your stay for fever and aching from frequent coughing."]
+    ],
+    "followup": [
+        ["Primary care review of breathing and appetite", "Requested for the first week at home"],
+        ["Review of cough, stamina and whether another chest X-ray is useful", "For discussion at a visit in about six weeks"]
+    ],
+    "warnings": [
+        "Breathing becoming difficult at rest or while speaking",
+        "Fever returning after a period of improvement",
+        "New confusion or inability to keep fluids down"
+    ],
+    "rounds": [
+        ["Progress since yesterday", "You are eating again and your breathing rate is now 18 breaths a minute at rest. You still tire on longer walks."],
+        ["What matters before leaving", "The team wants to see how you handle another walk and whether lunch and tablets stay down."],
+        ["Your question about work", "Your brother can cover deliveries for now. You asked how long fatigue might affect a full day on your feet."]
+    ],
+    "next": [
+        "Your nurse plans to repeat the walking check after a rest.",
+        "Your pharmacist will review which antibiotic is on the proposed home list.",
+        "The discharge coordinator is checking the clinic request and your brother’s availability."
+    ],
+    "questions": [
+        "What changes in my cough would mean I need another review?",
+        "How will I know when I can manage a full shift at the shop?",
+        "Will I need another chest X-ray after I go home?"
+    ],
+    "team": [
+        ["Dr. Nia Bellamy", "Hospital physician", "Reviews your response to antibiotics and the plan for leaving hospital."],
+        ["Leo Grant", "Bedside nurse", "Checks temperature, breathing and how you tolerate food and tablets."],
+        ["Sara Kimble", "Respiratory therapist", "Compares your breathing and oxygen readings at rest and during activity."],
+        ["Dev Malik", "Clinical pharmacist", "Reviews the change to tablets and checks the final medicine list."],
+        ["Jules Hart", "Discharge coordinator", "Helps arrange the clinic visit, transport and pickup of medicines."]
+    ]
+}

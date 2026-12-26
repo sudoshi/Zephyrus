@@ -26,7 +26,7 @@ class NightingaleDemoCohortCommandTest extends TestCase
         $this->artisan('nightingale:demo-cohort', [
             'action' => 'delete',
         ])
-            ->expectsOutput('Action must be preview, apply, verify, or suspend.')
+            ->expectsOutput('Action must be preview, apply, verify, refresh-stories, or suspend.')
             ->assertExitCode(Command::INVALID);
     }
 
@@ -48,6 +48,13 @@ class NightingaleDemoCohortCommandTest extends TestCase
 
     public function test_mutating_actions_require_their_exact_distinct_confirmation_phrases(): void
     {
+        $this->artisan('nightingale:demo-cohort', [
+            'action' => 'refresh-stories',
+            '--confirm' => 'apply-five-synthetic-nightingale-demo-accounts',
+        ])
+            ->expectsOutput('Story refresh requires the exact confirmation phrase.')
+            ->assertExitCode(Command::INVALID);
+
         $this->artisan('nightingale:demo-cohort', [
             'action' => 'apply',
             '--unit-id' => '85',

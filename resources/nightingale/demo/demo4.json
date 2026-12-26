@@ -1,0 +1,92 @@
+{
+  "name": "Julian Mercer",
+  "headline": "Your first morning after appendix surgery",
+  "summary": "You are 29 and work in a bakery. Yesterday, pain near your belly button moved to the lower right side of your belly. Your surgeon removed your appendix last night before it burst. This morning the sharp pain has eased from 7 out of 10 to soreness at 3. You kept water and crackers down and walked to the bathroom on your own.",
+  "current": 4,
+  "stages": [
+    ["Finding the cause of your pain", "An exam, blood tests and a scan helped your team identify an inflamed appendix."],
+    ["Removing the appendix", "Your surgeon removed the appendix through three small openings. There was no rupture or pocket of infection."],
+    ["Waking up and moving around", "Your nausea eased overnight. You were able to drink, get out of bed and walk to the bathroom."],
+    ["Checking readiness for home", "You and your nurse are seeing how breakfast and pain medicine by mouth feel before another surgical review."],
+    ["Returning to your routine", "Your team expects to review healing and the lifting involved in your work at the bakery."]
+  ],
+  "milestones": [
+    ["Pain moved to the right", "You left your shift when walking made the pain worse. You had little appetite and felt sick to your stomach."],
+    ["Scan explained the pain", "The emergency team reviewed your blood tests and a CT scan showing an inflamed appendix."],
+    ["Surgery discussed", "You met the surgeon and anesthesia team and talked about your previous nausea after dental surgery."],
+    ["Appendix removed", "The surgeon used a small camera to remove your appendix. The appendix was intact and no drain was needed."],
+    ["First drinks stayed down", "You felt queasy when you woke up. Later you kept down water and a few crackers without vomiting."],
+    ["Walked to the bathroom", "You got out of bed and walked on your own without dizziness. You were able to pass urine."],
+    ["Trying a light breakfast", "You chose toast and applesauce. Your nurse is checking whether nausea returns and how the soreness feels when you move."],
+    ["Reviewing the trip home", "Your surgical team plans to review the small wounds, pain control and who can stay with you tonight."],
+    ["Checking in after surgery", "The surgery clinic expects to review your appetite, the healing cuts and the final report on your appendix."],
+    ["Planning the return to work", "Your manager may offer counter shifts while the surgeon reviews when lifting heavy flour sacks is appropriate."]
+  ],
+  "schedule": [
+    ["Early morning", "Nausea and incision check"],
+    ["Before breakfast", "Independent walk to the bathroom"],
+    ["This morning", "Light breakfast and comfort check"],
+    ["Late morning", "Surgical review and questions about lifting at work"],
+    ["Later today", "Possible trip home after review and ride confirmation"]
+  ],
+  "goals": [
+    "Check that you can eat, drink and walk comfortably with the pain plan available at home.",
+    "I want to know which tasks I can do at the bakery while I heal."
+  ],
+  "education": [
+    ["Why there are three small cuts", "One opening held the camera. The other two let the surgeon use instruments to remove your appendix."],
+    ["How the pain has changed", "You described sharp pain before surgery. This morning you feel a pulling sensation near the cuts when you stand up."],
+    ["What the final report covers", "A specialist examines the removed appendix under a microscope. The surgery team can explain the findings once the report is available."]
+  ],
+  "events": [
+    ["Yesterday afternoon", "Emergency visit", "Pain that started near your belly button settled on the lower right. You felt nauseated and missed lunch."],
+    ["Yesterday evening", "Surgical consultation", "A CT scan showed inflammation around your appendix. You and the surgeon discussed keyhole surgery."],
+    ["Last night", "Appendix removed intact", "The surgeon found no rupture. You returned to the short-stay unit after waking up."],
+    ["Overnight", "Nausea eased", "Small drinks and crackers stayed down. By morning the pain had fallen from 7 to 3 out of 10."]
+  ],
+  "criteria": [
+    "You kept water down without vomiting.",
+    "You walked to the bathroom and passed urine without help.",
+    "You can tolerate breakfast and manage soreness with medicine by mouth.",
+    "Your surgeon has reviewed your incisions and your ride and overnight support are confirmed."
+  ],
+  "needs": [
+    "Your roommate is checking whether they can pick you up and stay with you tonight.",
+    "Your employer needs a note about lifting. The surgeon is reviewing the physical demands of your shift."
+  ],
+  "medicines": [
+    ["Acetaminophen", "For soreness around the small cuts, especially when moving."],
+    ["Ondansetron", "Used in recovery for nausea after anesthesia."]
+  ],
+  "followup": [
+    ["Surgery clinic check on pain, appetite and the incisions", "Expected within one to two weeks"],
+    ["Review of lifting and bakery duties with the surgical team", "Before a return to heavy work, timing to be confirmed"]
+  ],
+  "warnings": [
+    "Belly pain that becomes severe or keeps getting worse",
+    "Repeated vomiting or trouble keeping fluids down",
+    "Fever, spreading redness or new drainage from a cut"
+  ],
+  "rounds": [
+    ["What the surgeon found", "Your appendix was inflamed and had not burst. The three small cuts were dry at the morning check."],
+    ["How breakfast fits in", "You managed water and crackers overnight. Your nurse is checking for nausea after food and comfort on the next walk."],
+    ["Bakery shifts", "You explained that mixing dough involves heavy sacks. The team is discussing a work note that covers lighter duties."]
+  ],
+  "next": [
+    "Your nurse plans to reassess nausea and soreness after breakfast.",
+    "Your surgeon expects to review the incisions and the work note.",
+    "The discharge nurse is waiting for your roommate to confirm transportation and overnight support."
+  ],
+  "questions": [
+    "What changes around the cuts should I report?",
+    "Who will explain the final report on my appendix?",
+    "Could I work at the counter before I go back to mixing dough?"
+  ],
+  "team": [
+    ["Dr. Asha Wynn", "General surgeon", "Explains the operation and reviews readiness for home."],
+    ["Dr. Felix Rowan", "Surgical resident", "Checks your abdomen and follows up on your question about lifting."],
+    ["Camille Santos", "Bedside nurse", "Tracks nausea, comfort, meals and walking."],
+    ["Dana Ellis", "Clinical pharmacist", "Reviews the medicines used in recovery and the proposed home list."],
+    ["Jordan Bell", "Discharge nurse", "Checks transportation, overnight support and the surgery clinic plan."]
+  ]
+}
