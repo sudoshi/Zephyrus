@@ -1,0 +1,92 @@
+{
+  "name": "Marian Ellery",
+  "headline": "Getting around after your right knee replacement",
+  "summary": "At 68, you chose surgery after knee arthritis made the walk to your community garden too painful. Today is your first day after surgery. You walked 65 feet with a walker this morning, up from 15 feet yesterday. The two steps at your front door are your biggest concern.",
+  "current": 3,
+  "stages": [
+    ["Planning your knee replacement", "You and your surgeon discussed the activities you miss and the layout of your home."],
+    ["Surgery and first steps", "Your team replaced the worn surfaces of your right knee. You stood and walked with help that evening."],
+    ["Building confidence with the walker", "You are practicing turns, getting up from a chair and managing steps like the ones at home."],
+    ["Preparing for your first night home", "Your team is checking equipment, help at home and how well the pain plan works during activity."],
+    ["Continuing physical therapy", "Your therapist and surgeon expect to review how your knee bends and how far you can comfortably walk."]
+  ],
+  "milestones": [
+    ["Choosing surgery together", "Pain still interrupted sleep and short walks after months of physical therapy and an injection."],
+    ["Mapping the trip indoors", "You described two front steps with one rail, a bedroom downstairs and a low toilet."],
+    ["Right knee replaced", "Your surgeon placed a new knee joint. The recovery nurse checked feeling and movement in your foot."],
+    ["First walk beside the bed", "You walked 15 feet with a walker and a therapist before resting in the chair."],
+    ["Turning and sitting safely", "You covered more distance this morning. You still needed a reminder to keep the walker close as you turned to sit."],
+    ["Practicing the entrance steps", "A therapist plans to recreate the two steps and single rail with your sister present."],
+    ["Checking the bathroom setup", "Your occupational therapist plans to try a seat like the one at home and see whether a raised seat would help."],
+    ["Reviewing the first evening", "Your nurse and pharmacist plan to discuss the dressing, comfort and clot prevention with you and your sister."],
+    ["Starting outpatient therapy", "The first visit is expected to include a walking assessment and a check of how far you can bend and straighten your knee."],
+    ["Planning a return to the garden", "At follow-up, you want to discuss the uneven gravel path between the sidewalk and your garden bed."]
+  ],
+  "schedule": [
+    ["Early morning", "Dressing check and pain review"],
+    ["After breakfast", "Hallway walk with the physical therapist"],
+    ["Late morning", "Chair and bathroom practice"],
+    ["This afternoon", "Two-step practice with your sister"],
+    ["Later today", "Medication review and another look at readiness for home"]
+  ],
+  "goals": [
+    "Help you turn, sit and manage the two front steps with the support available at home.",
+    "I want to get from my bed to the bathroom without worrying about losing my balance."
+  ],
+  "education": [
+    ["Why the turn matters", "Your hallway walk showed endurance. A tight turn by the bathroom sink also takes balance and control."],
+    ["What the dressing check tells us", "Your nurse looks for changes in the skin around the dressing and any new fluid coming through it."],
+    ["Two kinds of progress", "Your therapist tracks walking distance and knee movement separately. A longer walk can still leave the knee stiff when you sit."]
+  ],
+  "events": [
+    ["Before admission", "Home arrangements discussed", "Your sister arranged to stay for the first few nights. Your bedroom and bathroom are on one level."],
+    ["Yesterday morning", "Right knee surgery completed", "Your team moved you from recovery to the orthopedic floor after the operation."],
+    ["Yesterday evening", "Walked 15 feet", "A therapist helped you stand and walk a short distance with a walker."],
+    ["This morning", "Walked 65 feet", "You reached the hallway window and returned. The therapist stayed close while you turned toward the chair."]
+  ],
+  "criteria": [
+    "You ate breakfast and used the bathroom with staff nearby.",
+    "You walked along a level hallway using a walker.",
+    "You can turn, sit and manage two steps with the help available at home.",
+    "Your equipment, medication review and first therapy visit are confirmed."
+  ],
+  "needs": [
+    "Your sister is due for the step practice. The therapist still needs to assess the single rail.",
+    "The equipment supplier is checking walker availability. The outpatient clinic has yet to confirm a visit."
+  ],
+  "medicines": [
+    ["Acetaminophen", "Part of your plan for soreness at rest and during therapy."],
+    ["Aspirin", "Your surgeon selected this medicine to lower the chance of a blood clot after surgery."]
+  ],
+  "followup": [
+    ["Outpatient physical therapy for walking and knee movement", "Requested for the first few days at home"],
+    ["Orthopedic visit to check healing and movement", "Expected about two weeks after surgery"]
+  ],
+  "warnings": [
+    "New pain or swelling in one calf",
+    "Fever, spreading redness or drainage from the incision",
+    "Sudden trouble breathing or chest pain"
+  ],
+  "rounds": [
+    ["Comfort during movement", "You rated pain at 2 out of 10 while seated and 5 during the walk. Your nurse plans to check again after practice."],
+    ["Progress on your feet", "Your walking distance increased by 50 feet. Turning to sit still takes more concentration than walking straight ahead."],
+    ["What could change the timing", "The team is waiting to see how the steps go and whether the right equipment will be available at home."]
+  ],
+  "next": [
+    "Your occupational therapist plans to check the height of the bathroom seat with you.",
+    "Your sister expects to join the therapist for step practice.",
+    "Your team plans to revisit discharge after therapy and the equipment update."
+  ],
+  "questions": [
+    "What kind of help might I need on the steps?",
+    "How will I know whether the walker fits through my bathroom door?",
+    "Who will confirm my first therapy appointment?"
+  ],
+  "team": [
+    ["Dr. Nina Vale", "Orthopedic surgeon", "Reviews your knee replacement, wound healing and progress toward going home."],
+    ["Marcus Venn", "Bedside nurse", "Checks your dressing and compares comfort at rest and during activity."],
+    ["Elise Park", "Physical therapist", "Practices turns and front steps with you and your sister."],
+    ["Dina Holt", "Occupational therapist", "Checks how you manage dressing, the bathroom and low seats."],
+    ["Rowan Ames", "Care coordinator", "Tracks the walker order and outpatient therapy request."]
+  ]
+}

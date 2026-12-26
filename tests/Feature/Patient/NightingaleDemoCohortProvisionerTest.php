@@ -292,10 +292,37 @@ class NightingaleDemoCohortProvisionerTest extends TestCase
         $service->verify();
     }
 
+    public function test_story_refresh_preserves_credentials_and_survives_password_rotation(): void
+    {
+        $service = $this->provisioner();
+        $service->apply($this->unit->getKey(), Str::random(32));
+        $hashes = PatientPrincipal::orderBy('principal_id')->pluck('password')->all();
+        $this->artisan('nightingale:demo-cohort', [
+            'action' => 'refresh-stories', '--confirm' => 'refresh-five-synthetic-stays', '--json' => true,
+        ])->assertSuccessful();
+        $this->assertSame($hashes, PatientPrincipal::orderBy('principal_id')->pluck('password')->all());
+        $service->apply($this->unit->getKey(), Str::random(32));
+        $this->assertSame(60, PatientEncounterProjection::count());
+        $paths = PatientEncounterProjection::where('projection_sequence', 2)->where('projection_kind', 'pathway')->get();
+        $this->assertCount(5, $paths);
+        $this->assertCount(5, $paths->pluck('content.headline')->unique());
+        foreach ($paths as $path) {
+            $this->assertNotNull($path->supersedes_projection_id);
+            $this->assertCount(5, $path->content['stages']);
+            $this->assertCount(10, $path->content['milestones']);
+            $this->assertCount(1, collect($path->content['stages'])->where('status', 'current'));
+        }
+    }
+
     public function test_all_five_accounts_disclose_six_own_projections_and_deny_twenty_cross_account_substitutions(): void
     {
         $password = 'Synthetic-Five-Account-Isolation-Test-84!';
         $this->provisioner()->apply($this->unit->getKey(), $password);
+        $result = $this->provisioner()->refreshStories();
+        $this->assertTrue($result['committed']);
+        $this->assertFalse($this->provisioner()->refreshStories()['committed']);
+        $this->assertSame(60, PatientEncounterProjection::query()->count());
+        $this->assertSame(2, $this->provisioner()->verify()['accounts']['demo1']['story_edition']);
         config([
             'nightingale.enabled' => true,
             'nightingale.features.token_exchange' => true,
@@ -339,6 +366,7 @@ class NightingaleDemoCohortProvisionerTest extends TestCase
                     ->getJson("/api/patient/v1/encounters/{$account['encounter_uuid']}/{$suffix}")
                     ->assertOk()
                     ->assertJsonPath('data.kind', $kind)
+                    ->assertJsonPath('meta.version', 2)
                     ->assertJsonPath(
                         'data.content.notices.0',
                         'DEMO — NOT FOR CLINICAL USE. This is synthetic information for a product demonstration. It is not a medical record, care instruction, diagnosis, order, or promise. For urgent help, use the bedside call button or speak with staff.',

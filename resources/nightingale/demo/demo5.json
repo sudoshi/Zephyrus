@@ -1,0 +1,92 @@
+{
+  "name": "Leah Bennett",
+  "headline": "Your first day of recovery after birth",
+  "summary": "At 29, you had your first baby yesterday evening after going into labor at 39 weeks and 4 days. You gave birth vaginally without complications. By this morning your bleeding had eased from moderate to light, and you rated your soreness 2 out of 10, down from 4. Your main concern is a pinching feeling when your baby starts to nurse.",
+  "current": 3,
+  "stages": [
+    ["Labor and birth", "You arrived with regular contractions. Your partner stayed with you through labor and the birth."],
+    ["The first hours after birth", "Your team checked your bleeding, helped you out of bed and stayed for your first feeding attempt."],
+    ["Comfort and feeding", "You are walking independently. Today’s focus is finding a comfortable way to nurse and getting some rest."],
+    ["Preparing to leave", "The maternity team still needs to review warning signs, medicines and your support at home with you."],
+    ["Recovery at home", "Your follow-up plan covers healing, feeding, mood and the questions that come up after a few nights at home."]
+  ],
+  "milestones": [
+    ["Labor assessment", "Your contractions were getting closer together. You chose your partner as your support person."],
+    ["Vaginal birth", "You delivered your first baby yesterday evening. The placenta came out intact, and your team measured about 300 mL of blood loss."],
+    ["Early recovery checks", "Your uterus felt firm on repeated checks. The nurse saw less bleeding on your pad overnight."],
+    ["First trip out of bed", "A nurse walked with you to the bathroom. You passed urine without difficulty and felt steady on your feet."],
+    ["A more comfortable latch", "You noticed pinching at the start of the last two feeds. You asked the lactation consultant to watch a whole feed with you."],
+    ["A chance to rest", "You slept in short stretches overnight. Your partner offered to handle diaper changes while you rest between feeds."],
+    ["A plan for changes in symptoms", "Your nurse plans to go over bleeding, headaches and changes in mood with you and your partner."],
+    ["Review before leaving", "Your midwife plans to check your recovery and medicine list. Your baby’s team makes a separate decision about going home."],
+    ["First check-in", "The clinic has offered a call during the first week to discuss soreness, feeding and how much support you have."],
+    ["Postpartum visit", "You want time to discuss pelvic floor recovery, birth control options and returning to your job as a music teacher."]
+  ],
+  "schedule": [
+    ["Early morning", "Nursing check of bleeding, cramping and soreness"],
+    ["After breakfast", "Midwife rounds and discussion of your feeding goal"],
+    ["At the next feed", "Lactation visit to observe the latch"],
+    ["This afternoon", "Rest period with your partner helping at the bedside"],
+    ["Before evening handoff", "Review of medicines, warning signs and follow-up plans"]
+  ],
+  "goals": [
+    "Review your comfort during a full feed and again afterward.",
+    "I want to feel confident starting a feed on my own before we leave."
+  ],
+  "education": [
+    ["Cramping during feeds", "The same hormone that helps milk flow can make your uterus tighten. That can explain why you noticed brief cramps while nursing."],
+    ["What a latch check involves", "The consultant looks at how your baby attaches to the breast and asks when the pinching starts and how long it lasts."],
+    ["Sleep and emotional recovery", "Your team asks about rest, worry and how you are coping. A postpartum check-in also gives you a private place to discuss your mood."]
+  ],
+  "events": [
+    ["Yesterday afternoon", "Arrived in labor", "Your partner came with you after several hours of increasingly regular contractions at home."],
+    ["Yesterday evening", "First baby born", "You had an uncomplicated vaginal birth and held your baby skin to skin."],
+    ["Overnight", "Moved to the postpartum room", "Your checks stayed reassuring. You began nursing and noticed soreness during the first few minutes of feeding."],
+    ["This morning", "Reviewed recovery with your midwife", "You walked to the bathroom on your own. Your midwife arranged feeding support after hearing about the pinching."]
+  ],
+  "criteria": [
+    "Bleeding has eased and your uterus feels firm on examination.",
+    "You can walk to the bathroom and empty your bladder without help.",
+    "You feel comfortable with a feeding plan after the lactation visit.",
+    "You and your partner can describe warning signs and where to get help."
+  ],
+  "needs": [
+    "A chance to try another feeding position with the lactation consultant.",
+    "Confirmation of the first clinic call before your partner returns to night shifts."
+  ],
+  "medicines": [
+    ["Ibuprofen", "For cramping and swelling after birth."],
+    ["Acetaminophen", "For soreness around the vaginal opening, especially when sitting."]
+  ],
+  "followup": [
+    ["Midwife phone check on recovery, mood and feeding", "During the first week at home, time to be confirmed"],
+    ["Postpartum clinic visit for healing and longer-term goals", "Around six weeks after birth, pending scheduling"]
+  ],
+  "warnings": [
+    "Heavy vaginal bleeding that soaks a pad in an hour, or clots larger than an egg.",
+    "A severe or worsening headache, especially with blurred vision.",
+    "Thoughts of harming yourself or your baby."
+  ],
+  "rounds": [
+    ["How you are healing", "Your midwife found that your uterus felt firm near your belly button. Bleeding was lighter this morning, and you felt comfortable walking."],
+    ["Your feeding question", "You asked whether pinching was expected. You agreed to a visit during a feed so the consultant can see what happens."],
+    ["Help after discharge", "Your partner has several days off before returning to night shifts. Your sister has offered to bring meals, and you would like an early check-in."]
+  ],
+  "next": [
+    "A lactation consultant is due to join you at the next feed.",
+    "Your nurse plans to check how sitting and feeding feel after you have rested.",
+    "The clinic coordinator is looking for a follow-up time that works around your partner’s shifts."
+  ],
+  "questions": [
+    "How can I tell whether my baby has a deep enough latch?",
+    "Which changes in bleeding or cramping would need urgent attention?",
+    "Who can I speak with if I feel overwhelmed once my partner is back at work?"
+  ],
+  "team": [
+    ["Nora Patel", "Certified nurse-midwife", "Reviews your healing, discusses your concerns and assesses readiness to leave."],
+    ["Erin Wallace", "Postpartum nurse", "Checks bleeding and comfort and helps you practice the skills you want to use at home."],
+    ["Tessa Kim", "Lactation consultant", "Observes a feed with you and explores the pinching you described."],
+    ["Daniel Rios", "Clinical pharmacist", "Reviews the purpose of each pain medicine and answers questions about breastfeeding."],
+    ["Simone Brooks", "Clinic coordinator", "Arranges your first call and postpartum visit around your family’s availability."]
+  ]
+}

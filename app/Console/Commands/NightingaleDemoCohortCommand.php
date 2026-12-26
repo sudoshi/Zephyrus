@@ -9,9 +9,9 @@ use Throwable;
 class NightingaleDemoCohortCommand extends Command
 {
     protected $signature = 'nightingale:demo-cohort
-        {action=preview : preview, apply, verify, or suspend}
+        {action=preview : preview, apply, verify, refresh-stories, or suspend}
         {--unit-id= : Existing non-deleted prod.units unit_id; required for preview/apply}
-        {--confirm= : Exact confirmation phrase for apply/suspend}
+        {--confirm= : Exact confirmation phrase for apply/refresh-stories/suspend}
         {--json : Emit a machine-readable, credential-free result}';
 
     protected $description = 'Preview, provision, verify, or suspend the five synthetic Nightingale investor-demo accounts';
@@ -19,8 +19,8 @@ class NightingaleDemoCohortCommand extends Command
     public function handle(NightingaleDemoCohortProvisioner $provisioner): int
     {
         $action = (string) $this->argument('action');
-        if (! in_array($action, ['preview', 'apply', 'verify', 'suspend'], true)) {
-            $this->error('Action must be preview, apply, verify, or suspend.');
+        if (! in_array($action, ['preview', 'apply', 'verify', 'refresh-stories', 'suspend'], true)) {
+            $this->error('Action must be preview, apply, verify, refresh-stories, or suspend.');
 
             return self::INVALID;
         }
@@ -52,6 +52,11 @@ class NightingaleDemoCohortCommand extends Command
             return self::INVALID;
         }
 
+        if ($action === 'refresh-stories' && ! hash_equals('refresh-five-synthetic-stays', (string) $this->option('confirm'))) {
+            $this->error('Story refresh requires the exact confirmation phrase.');
+
+            return self::INVALID;
+        }
         try {
             $result = match ($action) {
                 'preview' => $provisioner->preview($unitId),
@@ -59,6 +64,7 @@ class NightingaleDemoCohortCommand extends Command
                     $unitId,
                     (string) $this->secret('Nightingale demo password (input is hidden)'),
                 ),
+                'refresh-stories' => $provisioner->refreshStories(),
                 'verify' => $provisioner->verify(),
                 'suspend' => $provisioner->suspend(),
             };

@@ -1,0 +1,92 @@
+{
+    "name": "Ruth Calder",
+    "headline": "Your breathing is easier. How far can you walk comfortably?",
+    "summary": "You’re 72 and usually walk to the library where you volunteer. Last week your ankles swelled and you started sleeping in a recliner. On day 3 of this heart failure stay, your weight has fallen from 81.6 to 79.8 kg. You slept in bed last night, but still pause for breath on the way back from the hall.",
+    "current": 3,
+    "stages": [
+        ["A change at home", "Your shoes felt tight and the short walk to the library became difficult. Your daughter brought you in after a restless night."],
+        ["Relieving fluid buildup", "The team tracked your breathing, swelling and urine output as you received a water medicine through a vein."],
+        ["Checking everyday activity", "You can reach the bathroom comfortably. Your nurse is checking how you feel over a longer distance and after standing up."],
+        ["Planning the switch home", "The team will review how you feel on tablets and whether the three steps at your entrance are manageable."],
+        ["Staying connected", "Your daughter hopes to join a review of your home routine and the heart clinic follow-up plan."]
+    ],
+    "milestones": [
+        ["Your usual routine", "Before this week you could walk two blocks and sleep on one pillow. That gives the team a point of comparison."],
+        ["Fluid buildup identified", "Your admission weight was 3 kg above your usual morning weight. Both ankles were swollen."],
+        ["First response to treatment", "You passed more urine after the first treatment. Your breathing at rest became easier overnight."],
+        ["A night back in bed", "You slept on two pillows without moving to the chair. Your socks left shallower marks this morning."],
+        ["A longer walk", "The first hallway walk included one rest by the window. Your nurse is checking how quickly your breathing settles."],
+        ["Standing comfortably", "You felt briefly lightheaded after breakfast. Your nurse has planned another seated and standing blood pressure check."],
+        ["Response to tablets", "Your team wants to compare weight, swelling and kidney tests after the change from IV medicine to tablets."],
+        ["Three entrance steps", "The therapist plans to practice the number of steps at home using a rail like yours."],
+        ["One medicine list", "The pharmacist plans to compare the bottles your daughter brings with the proposed home list."],
+        ["First clinic check-in", "The coordinator is looking for a visit that works with your daughter’s days off."]
+    ],
+    "schedule": [
+        ["Early morning", "Morning weight and ankle check"],
+        ["After breakfast", "Heart team rounds and a short walk"],
+        ["Late morning", "Repeat blood pressure check while standing"],
+        ["This afternoon", "Longer hallway walk with the therapist"],
+        ["Before dinner", "Review of home medicine bottles with your daughter"]
+    ],
+    "goals": [
+        "Compare your breathing and balance at rest, on a walk and after standing.",
+        "I want to get from my front door to the mailbox without needing to sit down."
+    ],
+    "education": [
+        ["Why the same scale matters", "Weight can change as extra fluid leaves your body. Similar weighing conditions make the pattern easier to interpret."],
+        ["Why kidney tests matter", "Your team checks kidney function and body salts alongside weight and swelling when reviewing your water medicine."],
+        ["What a home plan covers", "A personal plan can connect changes in sleep, breathing and swelling with the right contact on your care team."]
+    ],
+    "events": [
+        ["Two evenings ago", "A difficult night", "Breathlessness while lying down brought you to the hospital."],
+        ["Yesterday morning", "Less pressure in your shoes", "Your weight was 80.5 kg and your ankles felt less tight."],
+        ["Last night", "Rest in bed", "You slept for five hours before waking and felt comfortable sitting up for breakfast."],
+        ["This morning", "First trip down the hall", "You reached the window with your nurse and paused once on the return trip."]
+    ],
+    "criteria": [
+        "Breathing is comfortable while seated.",
+        "Ankle swelling has eased over two mornings.",
+        "The team has reviewed your response to the planned home tablets.",
+        "You feel steady on the three entrance steps."
+    ],
+    "needs": [
+        "Your daughter is checking whether the bathroom scale still works.",
+        "A ride to the heart clinic depends on the appointment day."
+    ],
+    "medicines": [
+        ["Furosemide", "Your water medicine helps your body pass extra fluid. The team is reviewing the change from IV treatment to tablets."],
+        ["Metoprolol succinate", "This long-term heart medicine slows your heartbeat. Your pharmacist is confirming which bottle you use at home."]
+    ],
+    "followup": [
+        ["Heart failure nurse call", "Requested for the first few days at home"],
+        ["Heart clinic review of symptoms, weight and medicines", "Requested within two weeks of leaving"]
+    ],
+    "warnings": [
+        "New trouble breathing while resting or lying down",
+        "Swelling returning alongside a rapid change in weight",
+        "Chest pressure, fainting or severe dizziness"
+    ],
+    "rounds": [
+        ["What changed overnight", "Sleeping in bed and less swelling are encouraging. Your breathing on the walk back still needs attention."],
+        ["Why the team is waiting", "Your brief lightheaded spell makes the next standing blood pressure check important before a longer walk."],
+        ["Your priority for home", "You would like your daughter present for the medicine review because two similar bottles are on the kitchen shelf."]
+    ],
+    "next": [
+        "Your nurse will compare how you feel sitting and standing.",
+        "The therapist plans to check your pace on the return walk.",
+        "The heart team will review kidney tests before deciding on the next medicine change."
+    ],
+    "questions": [
+        "How will we know whether the tablets are working as well as the IV medicine?",
+        "Which changes in my weight or breathing matter for me?",
+        "Could my daughter join the medicine review by phone if she is still at work?"
+    ],
+    "team": [
+        ["Dr. Mina Ellery", "Hospital physician", "Reviews your overall progress and whether the lightheadedness has settled."],
+        ["Dr. Owen Park", "Cardiologist", "Compares your breathing, weight and kidney tests as your heart medicines change."],
+        ["Tessa Moreno", "Bedside nurse", "Tracks swelling, blood pressure and how you recover after walking."],
+        ["Ian Webb", "Physical therapist", "Practices walking and entrance steps with you."],
+        ["Priya Linden", "Clinical pharmacist", "Compares the proposed home medicine list with your bottles."]
+    ]
+}
