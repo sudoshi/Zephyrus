@@ -2924,10 +2924,14 @@ components:
           $ref: "#/components/schemas/PatientLanguageList"
         concerns:
           type: array
+          minItems: 1
+          maxItems: 3
           items:
             $ref: "#/components/schemas/PatientConcern"
         trends:
           type: array
+          minItems: 1
+          maxItems: 2
           items:
             $ref: "#/components/schemas/PatientTrend"
       additionalProperties: false

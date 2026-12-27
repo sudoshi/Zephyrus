@@ -329,6 +329,10 @@ class PatientProjectionContentGuard
             'trends' => ['label', 'from_when', 'from_value', 'to_when', 'to_value', 'meaning'],
         ] as $field => $strings) {
             if (array_key_exists($field, $content)) {
+                $most = $field === 'concerns' ? 3 : 2;
+                if (! is_array($content[$field]) || $content[$field] === [] || count($content[$field]) > $most) {
+                    throw new InvalidArgumentException('patient_projection_content_count_invalid');
+                }
                 $this->assertObjectList(
                     $content[$field],
                     ['item_uuid' => 'uuid'] + array_fill_keys($strings, 'string'),

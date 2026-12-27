@@ -16,7 +16,7 @@ final class DemoStay
     private readonly array $story;
 
     /** Edition 3 additions: Today concerns and trends, and open criteria worded as open. */
-    private readonly array $additions;
+    private ?array $additions = null;
 
     public function __construct(private readonly string $alias)
     {
@@ -31,16 +31,6 @@ final class DemoStay
         }
         if (! in_array($this->story['current'], [2, 3, 4], true)) {
             throw new RuntimeException('nightingale_demo_invalid_stage');
-        }
-        $this->additions = json_decode(file_get_contents(resource_path("nightingale/demo/v3/$alias.json")), true, flags: JSON_THROW_ON_ERROR);
-        $helpers = array_column($this->story['team'], 1, 0);
-        if (count($this->additions['still_to_check']) !== 2 || count($this->additions['concerns']) !== 3 || ! in_array(count($this->additions['trends']), [1, 2], true)) {
-            throw new RuntimeException('nightingale_demo_invalid_story');
-        }
-        foreach ($this->additions['concerns'] as $concern) {
-            if (($helpers[$concern['helper_name']] ?? null) !== $concern['helper_role']) {
-                throw new RuntimeException('nightingale_demo_unknown_helper');
-            }
         }
     }
 
@@ -69,10 +59,34 @@ final class DemoStay
         };
     }
 
+    /** Read only for edition 3, so a released edition 2 never depends on these files. */
+    private function additions(): array
+    {
+        if ($this->additions !== null) {
+            return $this->additions;
+        }
+        $additions = json_decode(file_get_contents(resource_path("nightingale/demo/v3/$this->alias.json")), true, flags: JSON_THROW_ON_ERROR);
+        foreach (['still_to_check' => [2, 2], 'concerns' => [3, 3], 'trends' => [1, 2]] as $field => [$least, $most]) {
+            $rows = $additions[$field] ?? null;
+            if (! is_array($rows) || ! array_is_list($rows) || count($rows) < $least || count($rows) > $most) {
+                throw new RuntimeException('nightingale_demo_invalid_story');
+            }
+        }
+        $helpers = array_column($this->story['team'], 1, 0);
+        foreach ($additions['concerns'] as $concern) {
+            if (! isset($concern['helper_name'], $concern['helper_role'])
+                || ($helpers[$concern['helper_name']] ?? null) !== $concern['helper_role']) {
+                throw new RuntimeException('nightingale_demo_unknown_helper');
+            }
+        }
+
+        return $this->additions = $additions;
+    }
+
     private function thirdEdition(string $kind, array $content): array
     {
         if ($kind === 'discharge_readiness') {
-            foreach ($this->additions['still_to_check'] as $i => $label) {
+            foreach ($this->additions()['still_to_check'] as $i => $label) {
                 $content['criteria'][$i + 2]['label'] = $label;
             }
         }
@@ -84,7 +98,7 @@ final class DemoStay
     {
         $out = [];
         foreach (['concerns', 'trends'] as $field) {
-            foreach ($this->additions[$field] as $i => $row) {
+            foreach ($this->additions()[$field] as $i => $row) {
                 $out[$field][] = ['item_uuid' => Uuid::uuid5(Uuid::NAMESPACE_URL, "https://zephyrus.acumenus.net/nightingale/demo-cohort/v3/$this->alias/$field/$i")->toString()] + $row;
             }
         }

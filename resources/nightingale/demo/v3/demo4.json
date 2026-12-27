@@ -22,7 +22,7 @@
         },
         {
             "label": "My final surgery report",
-            "what_changed": "A specialist still needs to examine your appendix. The final report is not ready yet.",
+            "what_changed": "A specialist examines the removed appendix. Your surgery team can explain the findings once the report is available.",
             "question": "When will the final report be ready, and who will explain it to me?",
             "helper_name": "Dr. Asha Wynn",
             "helper_role": "General surgeon",

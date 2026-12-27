@@ -22,7 +22,7 @@
         },
         {
             "label": "Talking about how I feel",
-            "what_changed": "Your team asks every new parent about rest, worry and coping. You can ask for privacy.",
+            "what_changed": "Your team asks about your rest, worry and how you are coping. You can ask to talk in private.",
             "question": "Could we talk privately about how I am feeling and who I can reach from home?",
             "helper_name": "Nora Patel",
             "helper_role": "Certified nurse-midwife",
@@ -34,7 +34,7 @@
     "trends": [
         {
             "label": "Your soreness score",
-            "from_when": "Earlier",
+            "from_when": "Earlier this stay",
             "from_value": "4 out of 10",
             "to_when": "This morning",
             "to_value": "2 out of 10",

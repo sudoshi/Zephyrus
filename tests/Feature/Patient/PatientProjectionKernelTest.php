@@ -311,6 +311,8 @@ SQL))->pluck('trigger_name')->unique()->sort()->values()->all();
             ['today', $base + ['trends' => [$trend + ['risk_score' => 'high']]]],
             ['today', $base + ['trends' => [array_diff_key($trend, ['meaning' => true])]]],
             ['today', $base + ['concerns' => [$trend]]],
+            ['today', $base + ['trends' => []]],
+            ['today', $base + ['trends' => [$trend, $trend, $trend]]],
             ['pathway', $base + ['trends' => [$trend]]],
         ] as [$kind, $content]) {
             try {
