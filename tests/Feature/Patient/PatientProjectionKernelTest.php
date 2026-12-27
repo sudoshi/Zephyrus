@@ -289,6 +289,43 @@ SQL))->pluck('trigger_name')->unique()->sort()->values()->all();
         }
     }
 
+    public function test_content_guard_limits_concerns_and_trends_to_their_exact_today_shape(): void
+    {
+        $guard = app(PatientProjectionContentGuard::class);
+        $provenance = [
+            'projection_method' => 'test', 'source_class' => 'test', 'input_classes' => ['test'],
+            'review_state' => 'test', 'producer_version' => 'test',
+        ];
+        $uncertainty = [
+            'level' => 'unknown', 'explanation' => 'Test.', 'can_change' => true,
+            'reviewed_at' => '2026-12-27T00:00:00+00:00',
+        ];
+        $trend = [
+            'item_uuid' => '019f0000-0000-7000-8000-000000000001', 'label' => 'Walking', 'from_when' => 'Yesterday',
+            'from_value' => '15 feet', 'to_when' => 'Today', 'to_value' => '65 feet', 'meaning' => 'Level ground.',
+        ];
+        $base = ['headline' => 'Today', 'summary' => 'A plan.'];
+        $guard->assertSafe('today', $base + ['trends' => [$trend]], $provenance, $uncertainty, ['self']);
+
+        foreach ([
+            ['today', $base + ['trends' => [$trend + ['risk_score' => 'high']]]],
+            ['today', $base + ['trends' => [array_diff_key($trend, ['meaning' => true])]]],
+            ['today', $base + ['concerns' => [$trend]]],
+            ['today', $base + ['trends' => []]],
+            ['today', $base + ['trends' => [$trend, $trend, $trend]]],
+            ['pathway', $base + ['trends' => [$trend]]],
+        ] as [$kind, $content]) {
+            try {
+                $guard->assertSafe($kind, $content, $provenance, $uncertainty, ['self']);
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+
+                continue;
+            }
+            $this->fail('Unsafe content was accepted.');
+        }
+    }
+
     public function test_projection_digest_is_canonical_and_caller_supplied_mismatch_is_rejected(): void
     {
         $guard = $this->app->make(PatientProjectionContentGuard::class);

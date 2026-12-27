@@ -1,0 +1,48 @@
+{
+    "concerns": [
+        {
+            "label": "Two similar bottles at home",
+            "what_changed": "You have two similar medicine bottles on the kitchen shelf, and your team is planning a change to tablets.",
+            "question": "Could we compare both bottles with my home list, with my daughter joining by phone?",
+            "helper_name": "Priya Linden",
+            "helper_role": "Clinical pharmacist",
+            "resource_title": "Medicine review",
+            "resource_detail": "A pharmacist can go through your medicines with you and someone you choose.",
+            "backup_question": "If my daughter cannot bring the bottles or join today, how will we check them?"
+        },
+        {
+            "label": "Walking to my mailbox",
+            "what_changed": "You reached the window this morning and paused once on the way back. You also felt lightheaded after breakfast.",
+            "question": "What did you notice on my walk back, and can we practice my three entrance steps?",
+            "helper_name": "Ian Webb",
+            "helper_role": "Physical therapist",
+            "resource_title": "Walking and step practice",
+            "resource_detail": "A therapist can practice the movements you need at home and explain what they see.",
+            "backup_question": "If we do not get to the steps today, when will someone practice them with me?"
+        },
+        {
+            "label": "Getting to the heart clinic",
+            "what_changed": "The clinic visit has been requested, not confirmed. Your ride depends on the day.",
+            "question": "Who is arranging my clinic visit, and can the day work for my daughter?",
+            "helper_name": "Tessa Moreno",
+            "helper_role": "Bedside nurse",
+            "resource_title": "Help with rides",
+            "resource_detail": "Ask whether a social worker or care coordinator can talk through ways to get to your visit.",
+            "backup_question": "If my daughter cannot drive me that day, who can help me find another way?"
+        }
+    ],
+    "trends": [
+        {
+            "label": "Your weight",
+            "from_when": "Earlier this stay",
+            "from_value": "81.6 kg",
+            "to_when": "Day 3",
+            "to_value": "79.8 kg",
+            "meaning": "Your team compares weight with swelling, breathing and blood tests. Ask what this change means for you."
+        }
+    ],
+    "still_to_check": [
+        "How your body responds to the planned home tablets.",
+        "How steady you feel on three entrance steps."
+    ]
+}

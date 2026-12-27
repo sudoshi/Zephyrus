@@ -5,10 +5,18 @@ namespace App\Nightingale\Demo;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
 
-/** Immutable second edition of the five fictional stays. No live clinical inputs. */
+/**
+ * Append-only editions of the five fictional stays. No live clinical inputs.
+ * Edition 2 is already released, so its files and output must never change.
+ */
 final class DemoStay
 {
+    public const LATEST_EDITION = 3;
+
     private readonly array $story;
+
+    /** Edition 3 additions: Today concerns and trends, and open criteria worded as open. */
+    private ?array $additions = null;
 
     public function __construct(private readonly string $alias)
     {
@@ -42,7 +50,63 @@ final class DemoStay
         return $out;
     }
 
-    public function content(string $kind): array
+    public function content(string $kind, int $edition): array
+    {
+        return match ($edition) {
+            2 => $this->baseContent($kind),
+            3 => $this->thirdEdition($kind, $this->baseContent($kind)),
+            default => throw new RuntimeException('nightingale_demo_unknown_edition'),
+        };
+    }
+
+    /** Read only for edition 3, so a released edition 2 never depends on these files. */
+    private function additions(): array
+    {
+        if ($this->additions !== null) {
+            return $this->additions;
+        }
+        $additions = json_decode(file_get_contents(resource_path("nightingale/demo/v3/$this->alias.json")), true, flags: JSON_THROW_ON_ERROR);
+        foreach (['still_to_check' => [2, 2], 'concerns' => [3, 3], 'trends' => [1, 2]] as $field => [$least, $most]) {
+            $rows = $additions[$field] ?? null;
+            if (! is_array($rows) || ! array_is_list($rows) || count($rows) < $least || count($rows) > $most) {
+                throw new RuntimeException('nightingale_demo_invalid_story');
+            }
+        }
+        $helpers = array_column($this->story['team'], 1, 0);
+        foreach ($additions['concerns'] as $concern) {
+            if (! isset($concern['helper_name'], $concern['helper_role'])
+                || ($helpers[$concern['helper_name']] ?? null) !== $concern['helper_role']) {
+                throw new RuntimeException('nightingale_demo_unknown_helper');
+            }
+        }
+
+        return $this->additions = $additions;
+    }
+
+    private function thirdEdition(string $kind, array $content): array
+    {
+        if ($kind === 'discharge_readiness') {
+            foreach ($this->additions()['still_to_check'] as $i => $label) {
+                $content['criteria'][$i + 2]['label'] = $label;
+            }
+        }
+
+        return $content + ($kind === 'today' ? $this->todayAdditions() : []);
+    }
+
+    private function todayAdditions(): array
+    {
+        $out = [];
+        foreach (['concerns', 'trends'] as $field) {
+            foreach ($this->additions()[$field] as $i => $row) {
+                $out[$field][] = ['item_uuid' => Uuid::uuid5(Uuid::NAMESPACE_URL, "https://zephyrus.acumenus.net/nightingale/demo-cohort/v3/$this->alias/$field/$i")->toString()] + $row;
+            }
+        }
+
+        return $out;
+    }
+
+    private function baseContent(string $kind): array
     {
         $s = $this->story;
         $current = $s['current'] - 1;
