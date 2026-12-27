@@ -302,8 +302,8 @@ class NightingaleDemoCohortProvisionerTest extends TestCase
         ])->assertSuccessful();
         $this->assertSame($hashes, PatientPrincipal::orderBy('principal_id')->pluck('password')->all());
         $service->apply($this->unit->getKey(), Str::random(32));
-        $this->assertSame(60, PatientEncounterProjection::count());
-        $paths = PatientEncounterProjection::where('projection_sequence', 2)->where('projection_kind', 'pathway')->get();
+        $this->assertSame(90, PatientEncounterProjection::count());
+        $paths = PatientEncounterProjection::where('projection_sequence', 3)->where('projection_kind', 'pathway')->get();
         $this->assertCount(5, $paths);
         $this->assertCount(5, $paths->pluck('content.headline')->unique());
         foreach ($paths as $path) {
@@ -314,6 +314,46 @@ class NightingaleDemoCohortProvisionerTest extends TestCase
         }
     }
 
+    public function test_released_second_edition_moves_to_the_third_without_rewriting_history(): void
+    {
+        $service = $this->provisioner();
+        $service->apply($this->unit->getKey(), Str::random(32));
+        $this->assertSame(2, $service->refreshStories(2)['accounts']['demo1']['story_edition']);
+        $released = PatientEncounterProjection::orderBy('encounter_projection_id')->get()->map->getAttributes()->all();
+        $this->assertCount(60, $released);
+
+        $this->assertSame(3, $service->refreshStories()['accounts']['demo5']['story_edition']);
+        $this->assertSame('already_current', $service->refreshStories()['action']);
+        $this->assertSame('already_current', $service->refreshStories(2)['action']);
+        $this->assertEquals($released, PatientEncounterProjection::where('projection_sequence', '<', 3)
+            ->orderBy('encounter_projection_id')->get()->map->getAttributes()->all());
+
+        $third = PatientEncounterProjection::where('projection_sequence', 3)->get();
+        $this->assertCount(30, $third);
+        foreach ($third as $projection) {
+            $previous = PatientEncounterProjection::findOrFail($projection->supersedes_projection_id);
+            $this->assertSame(2, (int) $previous->projection_sequence);
+            $this->assertSame($previous->projection_kind, $projection->projection_kind);
+            if ($projection->projection_kind === 'discharge_readiness') {
+                $statuses = array_column($projection->content['criteria'], 'status', 'label');
+                $this->assertSame(array_column($previous->content['criteria'], 'status'), array_values($statuses));
+                $this->assertCount(2, array_diff_key($statuses, array_flip(array_column($previous->content['criteria'], 'label'))));
+
+                continue;
+            }
+            if ($projection->projection_kind !== 'today') {
+                $this->assertEquals($previous->content, $projection->content);
+
+                continue;
+            }
+            $this->assertCount(3, $projection->content['concerns']);
+            $this->assertNotEmpty($projection->content['trends']);
+            $team = PatientEncounterProjection::where('projection_sequence', 3)->where('projection_kind', 'care_team')
+                ->where('access_grant_id', $projection->access_grant_id)->sole()->content['members'];
+            $this->assertEmpty(array_diff(array_column($projection->content['concerns'], 'helper_name'), array_column($team, 'display_name')));
+        }
+    }
+
     public function test_all_five_accounts_disclose_six_own_projections_and_deny_twenty_cross_account_substitutions(): void
     {
         $password = 'Synthetic-Five-Account-Isolation-Test-84!';
@@ -321,8 +361,8 @@ class NightingaleDemoCohortProvisionerTest extends TestCase
         $result = $this->provisioner()->refreshStories();
         $this->assertTrue($result['committed']);
         $this->assertFalse($this->provisioner()->refreshStories()['committed']);
-        $this->assertSame(60, PatientEncounterProjection::query()->count());
-        $this->assertSame(2, $this->provisioner()->verify()['accounts']['demo1']['story_edition']);
+        $this->assertSame(90, PatientEncounterProjection::query()->count());
+        $this->assertSame(3, $this->provisioner()->verify()['accounts']['demo1']['story_edition']);
         config([
             'nightingale.enabled' => true,
             'nightingale.features.token_exchange' => true,
@@ -366,7 +406,7 @@ class NightingaleDemoCohortProvisionerTest extends TestCase
                     ->getJson("/api/patient/v1/encounters/{$account['encounter_uuid']}/{$suffix}")
                     ->assertOk()
                     ->assertJsonPath('data.kind', $kind)
-                    ->assertJsonPath('meta.version', 2)
+                    ->assertJsonPath('meta.version', 3)
                     ->assertJsonPath(
                         'data.content.notices.0',
                         'DEMO — NOT FOR CLINICAL USE. This is synthetic information for a product demonstration. It is not a medical record, care instruction, diagnosis, order, or promise. For urgent help, use the bedside call button or speak with staff.',

@@ -18,7 +18,7 @@ class PatientProjectionContentGuard
     private const TOP_LEVEL_KEYS = [
         'today' => [
             'headline', 'summary', 'schedule', 'next_steps', 'care_location',
-            'discharge_outlook', 'questions', 'notices',
+            'discharge_outlook', 'questions', 'notices', 'concerns', 'trends',
         ],
         'pathway' => [
             'headline', 'summary', 'current_stage', 'stages', 'milestones',
@@ -318,6 +318,22 @@ class PatientProjectionContentGuard
         foreach (['next_steps'] as $field) {
             if (array_key_exists($field, $content)) {
                 $this->assertStringList($content[$field]);
+            }
+        }
+
+        foreach ([
+            'concerns' => [
+                'label', 'what_changed', 'question', 'helper_name', 'helper_role',
+                'resource_title', 'resource_detail', 'backup_question',
+            ],
+            'trends' => ['label', 'from_when', 'from_value', 'to_when', 'to_value', 'meaning'],
+        ] as $field => $strings) {
+            if (array_key_exists($field, $content)) {
+                $this->assertObjectList(
+                    $content[$field],
+                    ['item_uuid' => 'uuid'] + array_fill_keys($strings, 'string'),
+                    ['item_uuid', ...$strings],
+                );
             }
         }
 

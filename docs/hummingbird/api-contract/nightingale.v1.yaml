@@ -2922,6 +2922,78 @@ components:
           $ref: "#/components/schemas/PatientLanguageList"
         notices:
           $ref: "#/components/schemas/PatientLanguageList"
+        concerns:
+          type: array
+          items:
+            $ref: "#/components/schemas/PatientConcern"
+        trends:
+          type: array
+          items:
+            $ref: "#/components/schemas/PatientTrend"
+      additionalProperties: false
+
+    PatientConcern:
+      type: object
+      required:
+        [
+          item_uuid,
+          label,
+          what_changed,
+          question,
+          helper_name,
+          helper_role,
+          resource_title,
+          resource_detail,
+          backup_question,
+        ]
+      properties:
+        item_uuid:
+          $ref: "#/components/schemas/OpaqueUuid"
+        label:
+          $ref: "#/components/schemas/PatientLanguageText"
+        what_changed:
+          $ref: "#/components/schemas/PatientLanguageText"
+        question:
+          $ref: "#/components/schemas/PatientLanguageText"
+        helper_name:
+          $ref: "#/components/schemas/PatientLanguageText"
+        helper_role:
+          $ref: "#/components/schemas/PatientLanguageText"
+        resource_title:
+          $ref: "#/components/schemas/PatientLanguageText"
+        resource_detail:
+          $ref: "#/components/schemas/PatientLanguageText"
+        backup_question:
+          $ref: "#/components/schemas/PatientLanguageText"
+      additionalProperties: false
+
+    PatientTrend:
+      type: object
+      required:
+        [
+          item_uuid,
+          label,
+          from_when,
+          from_value,
+          to_when,
+          to_value,
+          meaning,
+        ]
+      properties:
+        item_uuid:
+          $ref: "#/components/schemas/OpaqueUuid"
+        label:
+          $ref: "#/components/schemas/PatientLanguageText"
+        from_when:
+          $ref: "#/components/schemas/PatientLanguageText"
+        from_value:
+          $ref: "#/components/schemas/PatientLanguageText"
+        to_when:
+          $ref: "#/components/schemas/PatientLanguageText"
+        to_value:
+          $ref: "#/components/schemas/PatientLanguageText"
+        meaning:
+          $ref: "#/components/schemas/PatientLanguageText"
       additionalProperties: false
 
     PatientScheduleItem:

@@ -1,0 +1,48 @@
+{
+    "concerns": [
+        {
+            "label": "My two front steps",
+            "what_changed": "You walked on a level hallway today. The steps and your single rail have not been assessed yet.",
+            "question": "Can you show my sister and me how to manage two steps with one rail?",
+            "helper_name": "Elise Park",
+            "helper_role": "Physical therapist",
+            "resource_title": "Step practice with your helper",
+            "resource_detail": "A therapist can practice with you and the person who will help you at home.",
+            "backup_question": "If my sister cannot get here today, how will she learn to help me?"
+        },
+        {
+            "label": "Turning in my bathroom",
+            "what_changed": "Turning to sit still takes more concentration than walking straight ahead.",
+            "question": "How can we check whether my walker fits my bathroom and the seat is high enough?",
+            "helper_name": "Dina Holt",
+            "helper_role": "Occupational therapist",
+            "resource_title": "Home setup review",
+            "resource_detail": "An occupational therapist can talk through your bathroom, chairs and daily routine.",
+            "backup_question": "If the walker does not fit, what are my other choices?"
+        },
+        {
+            "label": "Getting my walker",
+            "what_changed": "The supplier is still checking availability. Your first therapy visit is not confirmed either.",
+            "question": "Is my walker confirmed, and who will tell me when it is?",
+            "helper_name": "Rowan Ames",
+            "helper_role": "Care coordinator",
+            "resource_title": "Equipment and therapy visits",
+            "resource_detail": "A care coordinator can track equipment orders and first appointments.",
+            "backup_question": "What happens if the walker is not here when I am ready to leave?"
+        }
+    ],
+    "trends": [
+        {
+            "label": "Your walking distance",
+            "from_when": "Yesterday",
+            "from_value": "15 feet",
+            "to_when": "This morning",
+            "to_value": "65 feet",
+            "meaning": "Your walk this morning was on a level hallway with a walker. Steps are a separate check that is still to come."
+        }
+    ],
+    "still_to_check": [
+        "Turning, sitting and managing two steps with the help you have at home.",
+        "Your equipment, medicine review and first therapy visit."
+    ]
+}

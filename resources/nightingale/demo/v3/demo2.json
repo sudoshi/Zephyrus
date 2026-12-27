@@ -1,0 +1,56 @@
+{
+    "concerns": [
+        {
+            "label": "Picking up my medicine",
+            "what_changed": "Your brother is still confirming a ride and an evening pharmacy stop.",
+            "question": "Can we make a backup plan for getting my medicine if the ride falls through?",
+            "helper_name": "Jules Hart",
+            "helper_role": "Discharge coordinator",
+            "resource_title": "Medicine pickup",
+            "resource_detail": "Ask whether the hospital can help you get your medicines before you leave.",
+            "backup_question": "If I cannot get my medicine tonight, who should I call?"
+        },
+        {
+            "label": "Talking without losing my breath",
+            "what_changed": "Your oxygen level was checked at rest. The longer walking check has not been reviewed yet.",
+            "question": "What will you look for on my next walk, and will you tell me what you find?",
+            "helper_name": "Sara Kimble",
+            "helper_role": "Respiratory therapist",
+            "resource_title": "Breathing check while walking",
+            "resource_detail": "A respiratory therapist can explain how your breathing at rest compares with walking.",
+            "backup_question": "If I still tire on the walk, what happens next?"
+        },
+        {
+            "label": "Going back to the shop",
+            "what_changed": "Your brother can cover deliveries for now. How long you will need cover is not settled.",
+            "question": "How will I know when I can manage a full shift on my feet?",
+            "helper_name": "Dr. Nia Bellamy",
+            "helper_role": "Hospital physician",
+            "resource_title": "Planning time off work",
+            "resource_detail": "Ask your team what they can put in writing about returning to work.",
+            "backup_question": "If I am still tired when my brother’s help ends, who should I talk to?"
+        }
+    ],
+    "trends": [
+        {
+            "label": "Your temperature",
+            "from_when": "Earlier this stay",
+            "from_value": "38.8 °C",
+            "to_when": "Day 3",
+            "to_value": "37.1 °C",
+            "meaning": "Your fever has come down. Ask your team what they are still watching."
+        },
+        {
+            "label": "Your oxygen level at rest",
+            "from_when": "Earlier this stay",
+            "from_value": "93%",
+            "to_when": "Day 3",
+            "to_value": "96%",
+            "meaning": "Both readings are on room air while resting. The walking check is separate and still to be reviewed."
+        }
+    ],
+    "still_to_check": [
+        "Your breathing and oxygen level on a longer walk.",
+        "Your final medicine list and how you will collect it."
+    ]
+}

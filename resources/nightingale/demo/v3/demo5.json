@@ -1,0 +1,48 @@
+{
+    "concerns": [
+        {
+            "label": "Pinching when my baby feeds",
+            "what_changed": "Your general soreness has eased, but the pinching at the start of feeds has not been resolved.",
+            "question": "Can you watch a full feed with me and help me try another position?",
+            "helper_name": "Tessa Kim",
+            "helper_role": "Lactation consultant",
+            "resource_title": "Feeding support",
+            "resource_detail": "A lactation consultant can watch a feed and talk through what you are feeling.",
+            "backup_question": "If it still pinches after we try that, who can help me before the next feed?"
+        },
+        {
+            "label": "Support when nights get busy",
+            "what_changed": "Your partner has a few days off before night shifts. Your first clinic call has no confirmed time.",
+            "question": "Can we arrange my first call before my partner goes back to nights?",
+            "helper_name": "Simone Brooks",
+            "helper_role": "Clinic coordinator",
+            "resource_title": "Your first check-in",
+            "resource_detail": "A clinic coordinator can work around your family’s schedule.",
+            "backup_question": "If I need help before that call, who can I reach?"
+        },
+        {
+            "label": "Talking about how I feel",
+            "what_changed": "Your team asks every new parent about rest, worry and coping. You can ask for privacy.",
+            "question": "Could we talk privately about how I am feeling and who I can reach from home?",
+            "helper_name": "Nora Patel",
+            "helper_role": "Certified nurse-midwife",
+            "resource_title": "Private emotional support",
+            "resource_detail": "Ask your midwife or nurse which emotional support is available here and after you leave.",
+            "backup_question": "If it feels hard to talk about later, what is the easiest way to reach someone?"
+        }
+    ],
+    "trends": [
+        {
+            "label": "Your soreness score",
+            "from_when": "Earlier",
+            "from_value": "4 out of 10",
+            "to_when": "This morning",
+            "to_value": "2 out of 10",
+            "meaning": "This is your general soreness. Pinching during feeds is separate and still needs attention."
+        }
+    ],
+    "still_to_check": [
+        "How feeding feels after the lactation visit.",
+        "Warning signs and where to get help, for you and your partner."
+    ]
+}

@@ -1,0 +1,48 @@
+{
+    "concerns": [
+        {
+            "label": "Someone with me tonight",
+            "what_changed": "Your roommate is still checking whether they can drive you and stay tonight.",
+            "question": "Can we plan for tonight in case my roommate cannot stay?",
+            "helper_name": "Jordan Bell",
+            "helper_role": "Discharge nurse",
+            "resource_title": "Help for your first night",
+            "resource_detail": "A discharge nurse can talk through your ride and who can be with you.",
+            "backup_question": "If nobody can stay with me tonight, what are my choices?"
+        },
+        {
+            "label": "Lifting at the bakery",
+            "what_changed": "Mixing dough involves heavy sacks. The team is discussing a note for lighter duties.",
+            "question": "Could my work note say whether I can work at the counter instead?",
+            "helper_name": "Dr. Felix Rowan",
+            "helper_role": "Surgical resident",
+            "resource_title": "A note for work",
+            "resource_detail": "Your surgical team can explain what a work note will cover.",
+            "backup_question": "If my work cannot offer lighter duties, what should I ask for?"
+        },
+        {
+            "label": "My final surgery report",
+            "what_changed": "A specialist still needs to examine your appendix. The final report is not ready yet.",
+            "question": "When will the final report be ready, and who will explain it to me?",
+            "helper_name": "Dr. Asha Wynn",
+            "helper_role": "General surgeon",
+            "resource_title": "Understanding your results",
+            "resource_detail": "Ask how you will get the report and who you can contact with questions.",
+            "backup_question": "If I have not heard about the report, who should I contact?"
+        }
+    ],
+    "trends": [
+        {
+            "label": "Your pain score",
+            "from_when": "Before surgery",
+            "from_value": "7 out of 10",
+            "to_when": "This morning",
+            "to_value": "3 out of 10",
+            "meaning": "You described sharp pain before surgery and soreness today. Tell your nurse if your pain changes."
+        }
+    ],
+    "still_to_check": [
+        "How you feel after breakfast and with pain medicine by mouth.",
+        "Your surgeon’s review of your incisions, your ride and your help overnight."
+    ]
+}
