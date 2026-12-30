@@ -1,30 +1,21 @@
-import { forwardRef, type ComponentPropsWithoutRef } from 'react';
-import { Button } from 'neumorui';
+import { forwardRef, type ButtonHTMLAttributes } from 'react';
 
-// Keep the dashboard controls on Zephyrus theme tokens without installing
-// a second global theme provider or the package's global utility styles.
-type CommandButtonProps = Omit<ComponentPropsWithoutRef<typeof Button>, 'variant'> & {
+// Compact pill button for the command centre's desk controls. Styling lives
+// in resources/css/components/shell.css (.z-command-button) so it follows the
+// theme tokens: raised by default, inset when pressed or selected.
+type CommandButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'flat' | 'inset' | 'raised';
 };
 
 export const CommandButton = forwardRef<HTMLButtonElement, CommandButtonProps>(
   function CommandButton({ variant = 'raised', className = '', ...props }, ref) {
     return (
-      <Button
+      <button
         {...props}
         ref={ref}
         type="button"
-        variant={variant}
-        size="sm"
-        ripple={false}
+        data-variant={variant}
         className={`z-command-button ${className}`}
-        style={{
-          borderRadius: '999px',
-          transition: 'var(--command-transition)',
-          transform: 'none',
-          padding: '0.5rem 0.875rem',
-          fontSize: '0.8125rem',
-        }}
       />
     );
   },

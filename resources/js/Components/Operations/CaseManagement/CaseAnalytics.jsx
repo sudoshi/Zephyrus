@@ -56,7 +56,7 @@ const MetricCard = ({ title, icon, value, trend, trendValue }) => (
           <span className="text-2xl font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
             {value}
           </span>
-          <span className={`text-sm ${trend === 'up' ? 'text-healthcare-success dark:text-healthcare-success-dark' : 'text-healthcare-error dark:text-healthcare-error-dark'}`}>
+          <span className={`text-sm ${trend === 'up' ? 'text-healthcare-success dark:text-healthcare-success-dark' : 'text-healthcare-critical dark:text-healthcare-critical-dark'}`}>
             {trend === 'up' ? '↑' : '↓'} {trendValue}
           </span>
         </div>
@@ -289,7 +289,7 @@ const CaseAnalytics = ({ data, specialties }) => {
                             <p className="text-sm text-healthcare-success dark:text-healthcare-success-dark">
                               On Time: {payload[0].value} ({onTimePercent}%)
                             </p>
-                            <p className="text-sm text-healthcare-error dark:text-healthcare-error-dark">
+                            <p className="text-sm text-healthcare-critical dark:text-healthcare-critical-dark">
                               Delayed: {payload[1].value}
                             </p>
                           </div>

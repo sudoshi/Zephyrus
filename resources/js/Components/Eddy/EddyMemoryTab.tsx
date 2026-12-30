@@ -69,7 +69,7 @@ export function EddyMemoryTab({ status }: { status: EddyStatus | null }) {
           />
           <button
             type="submit"
-            className="rounded-md bg-healthcare-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark"
+            className="rounded-md bg-healthcare-primary px-3 py-1.5 text-xs font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark"
           >
             Save
           </button>

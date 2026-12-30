@@ -28,7 +28,7 @@ const Select = ({ value, onChange, options, className = '' }) => {
                                 value={option.value}
                                 className={({ active }) =>
                                     `relative cursor-default select-none py-2 pl-3 pr-9 ${
-                                        active ? 'bg-healthcare-primary dark:bg-healthcare-primary-dark text-white' : 'text-healthcare-text-primary dark:text-healthcare-text-primary-dark'
+                                        active ? 'bg-healthcare-primary dark:bg-healthcare-primary-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark' : 'text-healthcare-text-primary dark:text-healthcare-text-primary-dark'
                                     }`
                                 }
                             >

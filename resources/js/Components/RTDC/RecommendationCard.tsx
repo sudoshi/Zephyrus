@@ -38,7 +38,7 @@ export function RecommendationCard({ rec, isTop, runnerUpDelta, onAccept }: Reco
 
       <div className="mt-4 flex items-center justify-between">
         <span className="text-caption italic">Recommendation for placement decision — not an automated assignment.</span>
-        <button onClick={() => onAccept(rec.bed_id)} className="rounded-md bg-healthcare-primary dark:bg-healthcare-primary-dark px-4 py-2 text-white">
+        <button onClick={() => onAccept(rec.bed_id)} className="rounded-md bg-healthcare-primary dark:bg-healthcare-primary-dark px-4 py-2 text-healthcare-on-fill dark:text-healthcare-on-fill-dark">
           Accept
         </button>
       </div>

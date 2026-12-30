@@ -274,7 +274,7 @@ export default function DischargeFailuresTab({ cycleId, initialFailures = [] }) 
             <Button
               type="submit"
               disabled={processing}
-              className="bg-healthcare-primary dark:bg-healthcare-primary-dark text-white hover:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary"
+              className="bg-healthcare-primary dark:bg-healthcare-primary-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark hover:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary"
             >
               Add Event
             </Button>

@@ -205,7 +205,7 @@ export function EddyLiveRail({ surface, onRunPrompt, onRunHuddlePrep }: EddyLive
                     type="button"
                     disabled={approvingId === item.approval_uuid}
                     onClick={() => void handleQuickApprove(item.approval_uuid, item.version)}
-                    className="rounded bg-healthcare-primary px-2 py-0.5 text-xs font-medium text-white hover:bg-healthcare-primary-hover disabled:opacity-50 dark:bg-healthcare-primary-dark"
+                    className="rounded bg-healthcare-primary px-2 py-0.5 text-xs font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark hover:bg-healthcare-primary-hover disabled:opacity-50 dark:bg-healthcare-primary-dark"
                   >
                     {approvingId === item.approval_uuid ? 'Approving…' : 'Approve'}
                   </button>

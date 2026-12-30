@@ -8,7 +8,7 @@ const HuddleStatus = ({ status }) => {
             case 'critical': return 'bg-healthcare-critical text-white';
             case 'warning': return 'bg-healthcare-warning text-white';
             case 'stable': return 'bg-healthcare-success text-white';
-            default: return 'bg-healthcare-text-tertiary text-white';
+            default: return 'bg-healthcare-text-muted text-white';
         }
     };
 

@@ -14,7 +14,7 @@ const Button = React.forwardRef(({
   const baseStyles = 'inline-flex items-center justify-center rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50';
   
   const variants = {
-    default: 'bg-healthcare-primary text-white hover:bg-healthcare-primary/90 dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary-dark/90',
+    default: 'bg-healthcare-primary text-healthcare-on-fill dark:text-healthcare-on-fill-dark hover:bg-healthcare-primary/90 dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary-dark/90',
     outline: 'border border-input bg-background hover:bg-accent hover:text-accent-foreground',
     secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
     ghost: 'hover:bg-accent hover:text-accent-foreground',

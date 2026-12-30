@@ -528,7 +528,7 @@ export function EddySlideOver() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   activeTab === tab.id
-                    ? 'bg-healthcare-primary text-white dark:bg-healthcare-primary-dark'
+                    ? 'bg-healthcare-primary text-healthcare-on-fill dark:text-healthcare-on-fill-dark dark:bg-healthcare-primary-dark'
                     : 'text-healthcare-text-secondary hover:bg-healthcare-surface-hover dark:text-healthcare-text-secondary-dark dark:hover:bg-healthcare-surface-hover-dark'
                 }`}
               >
@@ -641,7 +641,7 @@ export function EddySlideOver() {
                       <button
                         type="submit"
                         disabled={text.trim().length === 0}
-                        className="rounded-md bg-healthcare-primary px-3 py-2 text-sm font-medium text-white hover:bg-healthcare-primary-hover disabled:opacity-50 dark:bg-healthcare-primary-dark"
+                        className="rounded-md bg-healthcare-primary px-3 py-2 text-sm font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark hover:bg-healthcare-primary-hover disabled:opacity-50 dark:bg-healthcare-primary-dark"
                       >
                         Send
                       </button>

@@ -11,9 +11,9 @@ const MilestoneStatus = ({ status }) => {
         switch (status) {
             case 'completed': return 'text-healthcare-success';
             case 'in_progress': return 'text-healthcare-warning';
-            case 'pending': return 'text-healthcare-text-tertiary';
+            case 'pending': return 'text-healthcare-text-muted';
             case 'blocked': return 'text-healthcare-critical';
-            default: return 'text-healthcare-text-tertiary';
+            default: return 'text-healthcare-text-muted';
         }
     };
 

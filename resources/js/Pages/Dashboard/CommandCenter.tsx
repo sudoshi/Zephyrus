@@ -264,11 +264,11 @@ export default function CommandCenter({
         headerContent={cockpitActive && !wall ? (
           <div className="z-desk-actions">
             {!scopedMount && tasks.slice(0, 2).map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={href} className="z-glass inline-flex items-center gap-2">
+              <Link key={href} href={href} className="z-raised inline-flex items-center gap-2">
                 <Icon size={16} aria-hidden="true" />{label}
               </Link>
             ))}
-            <ScopePicker activeToken={scopeToken} className="z-glass" />
+            <ScopePicker activeToken={scopeToken} className="z-raised" />
           </div>
         ) : null}
       >

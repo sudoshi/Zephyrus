@@ -64,7 +64,7 @@ const nodeTypes = {
         {/* Header with input source name */}
         <div className="flex items-center mb-3">
           <div className="w-8 h-8 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark flex items-center justify-center mr-2">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-healthcare-on-fill dark:text-healthcare-on-fill-dark" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 9l3 3m0 0l-3 3m3-3H8m13 0a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
@@ -127,7 +127,7 @@ const nodeTypes = {
         {/* Header with process name */}
         <div className="flex items-center mb-3">
           <div className="w-8 h-8 rounded-full bg-healthcare-success dark:bg-healthcare-success-dark flex items-center justify-center mr-2">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-healthcare-on-fill dark:text-healthcare-on-fill-dark" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
             </svg>
           </div>
@@ -187,7 +187,7 @@ const nodeTypes = {
         {/* Header with result name - Patient Bedding */}
         <div className="flex items-center mb-3">
           <div className="w-8 h-8 rounded-full bg-healthcare-accent dark:bg-healthcare-accent-dark flex items-center justify-center mr-2">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-healthcare-on-fill dark:text-healthcare-on-fill-dark" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
           </div>
@@ -286,7 +286,7 @@ const nodeTypes = {
             
             <div className="flex justify-between items-center">
               <span className="text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Min Time</span>
-              <span className="text-sm font-semibold text-healthcare-success-light dark:text-healthcare-success-light-dark">{formatProcessDuration(data.metrics.minTime, 'minutes', '-')}</span>
+              <span className="text-sm font-semibold text-healthcare-success/10 dark:text-healthcare-success-dark/10">{formatProcessDuration(data.metrics.minTime, 'minutes', '-')}</span>
             </div>
             
             <div className="flex justify-between items-center">
@@ -434,7 +434,7 @@ const nodeTypes = {
               <div className="flex justify-between items-center">
                 <span className="text-xs font-medium text-white/70">Outcome</span>
                 <div className="flex items-center">
-                  <span className={`inline-block w-2 h-2 rounded-full mr-1 ${data.metrics.outcome === 'Positive' ? 'bg-healthcare-success' : data.metrics.outcome === 'Negative' ? 'bg-healthcare-danger' : 'bg-healthcare-warning'}`}></span>
+                  <span className={`inline-block w-2 h-2 rounded-full mr-1 ${data.metrics.outcome === 'Positive' ? 'bg-healthcare-success' : data.metrics.outcome === 'Negative' ? 'bg-healthcare-critical' : 'bg-healthcare-warning'}`}></span>
                   <span className="text-sm font-semibold text-white">{data.metrics.outcome || 'Neutral'}</span>
                 </div>
               </div>
@@ -1423,7 +1423,7 @@ const ProcessFlowDiagram = React.forwardRef(({ data, savedLayout, onNodeClick, o
             fill: 'white', 
             fontWeight: '600', 
             fontSize: '14px',
-            fontFamily: 'Figtree, ui-sans-serif, system-ui, sans-serif',
+            fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif',
             textAlign: 'center',
             letterSpacing: '0.02em',
             lineHeight: '1.3',
@@ -1460,7 +1460,7 @@ const ProcessFlowDiagram = React.forwardRef(({ data, savedLayout, onNodeClick, o
             fill: 'white', 
             fontWeight: '600', 
             fontSize: '14px',
-            fontFamily: 'Figtree, ui-sans-serif, system-ui, sans-serif',
+            fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif',
             textAlign: 'center',
             letterSpacing: '0.02em',
             lineHeight: '1.5',

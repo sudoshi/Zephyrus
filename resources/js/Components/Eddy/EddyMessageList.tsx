@@ -181,7 +181,7 @@ function Bubble({ message, onSpeak }: { message: EddyChatMessage; onSpeak?: (con
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-lg bg-healthcare-primary px-3 py-2 text-sm text-white dark:bg-healthcare-primary-dark">
+        <div className="max-w-[85%] rounded-lg bg-healthcare-primary px-3 py-2 text-sm text-healthcare-on-fill dark:text-healthcare-on-fill-dark dark:bg-healthcare-primary-dark">
           {message.content}
         </div>
       </div>

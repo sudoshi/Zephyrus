@@ -79,7 +79,7 @@ const AlertCard = ({ alert }) => {
                         <span className="text-xs font-medium text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                             {alert.unit}
                         </span>
-                        <span className="text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">
+                        <span className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">
                             • {alert.time}
                         </span>
                     </div>

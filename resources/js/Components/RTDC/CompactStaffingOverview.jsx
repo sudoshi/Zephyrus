@@ -228,7 +228,7 @@ const CompactStaffingOverview = ({ staffingData }) => {
                                         {criticalSkill.role.toUpperCase()} shortage: {criticalSkill.gap} needed
                                     </span>
                                 </div>
-                                <span className="text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">
+                                <span className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">
                                     Next shift: {nextShiftCoverage}% coverage
                                 </span>
                             </div>

@@ -555,7 +555,7 @@ const VariantsViewPanel = () => {
           </div>
           <div className="flex justify-end mt-2">
             <button 
-              className="px-3 py-1 bg-healthcare-primary dark:bg-healthcare-primary-dark text-white text-sm rounded-md hover:bg-healthcare-primary-hover dark:hover:bg-healthcare-primary-hover-dark"
+              className="px-3 py-1 bg-healthcare-primary dark:bg-healthcare-primary-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark text-sm rounded-md hover:bg-healthcare-primary-hover dark:hover:bg-healthcare-primary-hover-dark"
               onClick={handleApplyFilters}
             >
               Apply Filters
