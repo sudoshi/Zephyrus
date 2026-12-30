@@ -137,7 +137,7 @@ function UnitHuddleBoard({ unitId, unit }: { unitId: number; unit?: UnitCensus }
       <aside className="flex flex-col gap-5">
         {censusMetric && <KpiTile metric={censusMetric} detailed />}
         <button type="button" onClick={computePlan} disabled={!capacityRecorded || !demandRecorded || planMut.isPending}
-                className="rounded-md bg-healthcare-primary dark:bg-healthcare-primary-dark p-3 text-white font-medium disabled:cursor-not-allowed disabled:opacity-50">
+                className="rounded-md bg-healthcare-primary dark:bg-healthcare-primary-dark p-3 text-healthcare-on-fill dark:text-healthcare-on-fill-dark font-medium disabled:cursor-not-allowed disabled:opacity-50">
           Step 3 — Compute bed-need
         </button>
         {planMut.isError && <p role="alert" className={failureClass}>Bed need was not computed. Try again.</p>}

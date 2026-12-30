@@ -1,0 +1,160 @@
+/* ============================================================
+   App shell: top bar, menus, command palette and the command
+   centre's desk controls.
+
+   Every surface here is opaque. Raised means "act on this" or
+   "this is a group"; inset means a track or an input. Each has a
+   visible border, so nothing depends on a shadow alone. This file
+   replaces the earlier translucent material; nothing here blurs what is behind it.
+   ============================================================ */
+
+/* Top bar. The bottom line is the one place a hospital brand colour
+   appears in the chrome besides the logo and the active marker. */
+.z-topbar {
+  background: var(--bg-surface);
+  border-bottom: 2px solid var(--brand-accent);
+  box-shadow: var(--neo-raised-sm);
+}
+
+/* Raised control or floating panel */
+.z-raised {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-control);
+  box-shadow: var(--neo-raised-sm);
+  color: var(--text-primary);
+}
+
+/* Segmented control: an inset track whose selected item lifts out of it */
+.z-segments {
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-well);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--neo-inset);
+}
+.z-segments :is(a, button) {
+  position: relative;
+  border-radius: 999px;
+  color: var(--text-secondary);
+}
+.z-segments :is(a, button):hover { color: var(--text-primary); }
+.z-segments :is([aria-current=page], [aria-expanded=true], [aria-selected=true]),
+.z-sheet [role=tab][aria-selected=true] {
+  color: var(--text-primary);
+  background: var(--bg-surface-elevated);
+  border-color: var(--border-control);
+  box-shadow: var(--neo-raised-sm);
+}
+/* Selection is never colour or depth alone: a bar marks the current item.
+   In the top bar it carries the brand accent. */
+.z-segments :is([aria-current=page], [aria-selected=true])::after {
+  content: '';
+  position: absolute;
+  inset-inline: 12px;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.z-topbar .z-segments :is([aria-current=page], [aria-selected=true])::after {
+  background: var(--brand-accent);
+}
+
+.z-topbar :is(a, button), .z-desk-actions :is(a, select) { border-radius: 999px; }
+
+/* Role and view switcher on the command centre */
+.z-view-switcher { border-color: var(--border-default); }
+
+/* Compact command button (CommandButton.tsx) */
+.z-command-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-control);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  box-shadow: var(--neo-raised-sm);
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+.z-command-button:hover:not(:disabled) {
+  background: var(--bg-surface-hover);
+  box-shadow: var(--neo-raised);
+}
+.z-command-button:active:not(:disabled),
+.z-command-button[aria-pressed=true],
+.z-command-button[data-variant=inset] {
+  background: var(--bg-well);
+  box-shadow: var(--neo-inset);
+}
+.z-command-button[data-variant=flat] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.z-segments .z-command-button {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.z-segments .z-command-button[aria-selected=true] {
+  border-color: var(--border-control);
+  background: var(--bg-surface-elevated);
+  box-shadow: var(--neo-raised-sm);
+}
+.z-command-button:disabled { color: var(--text-disabled); cursor: not-allowed; }
+.z-feed-actions .z-command-button { min-height: 2.5rem; }
+
+/* Menus, the section panel and the command palette */
+.z-sheet {
+  border-radius: 16px;
+  box-shadow: var(--shadow-float);
+}
+.z-sheet :is(button, a, [role=option]) { border-radius: 10px; }
+.z-sheet[role=menu] { padding: 6px; }
+
+/* Command centre desk header */
+.z-desk .page-heading { align-items: center; gap: 12px; flex-wrap: wrap; }
+.z-desk h1 { letter-spacing: -.02em; line-height: 1.2; }
+.z-desk .page-heading p { margin-top: 4px; font-size: .875rem; }
+.z-desk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
+.z-desk-actions :is(select, a) {
+  font-weight: 600;
+  font-size: .875rem;
+  padding: 8px 16px;
+  max-width: min(100%, 20rem);
+}
+.z-desk .z-desk-actions select.z-raised {
+  appearance: auto;
+  background-image: none;
+  padding-right: 10px;
+}
+.dark .z-desk .z-desk-actions select { color-scheme: dark; }
+.z-desk-actions a:hover { background: var(--bg-surface-hover); }
+
+/* Command centre overview tiles */
+.z-overview .z-facility { border-radius: 16px; }
+.z-overview :is(.z-domain, .z-census, .z-outcome) { border-radius: 13px; }
+.z-overview .z-domain > button { border-radius: 10px; }
+
+@media (max-width: 40rem) {
+  .z-overview .z-feed, .z-overview .z-feed > div { width: 100%; justify-content: space-between; }
+  .z-feed-actions .z-command-button { flex: 1 1 auto; min-height: 44px; }
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .z-topbar, .z-raised, .z-segments, .z-command-button { box-shadow: none; }
+  .z-raised, .z-command-button { border-color: ButtonText; }
+  .z-segments :is([aria-selected=true], [aria-current=page]) {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .z-command-button { transition: none; }
+}

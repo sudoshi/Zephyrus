@@ -31,7 +31,7 @@ export function TopNavbar({ isDarkMode, setIsDarkMode }: TopNavbarProps) {
     <>
       <nav
         aria-label="Primary"
-        className="z-glass-nav sticky top-0 z-[65]"
+        className="z-topbar sticky top-0 z-[65]"
       >
         <div className="mx-auto flex h-[var(--topbar-height)] max-w-full items-center gap-3 px-4">
           <MobileNavDrawer sections={sections} access={access} url={url} />
@@ -53,7 +53,7 @@ export function TopNavbar({ isDarkMode, setIsDarkMode }: TopNavbarProps) {
             </span>
           </Link>
 
-          <div className="z-glass z-segments absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 lg:flex">
+          <div className="z-raised z-segments absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 lg:flex">
             {centeredSections.map((section) => {
               const active = isSectionActive(section, url);
               const Icon = section.icon;

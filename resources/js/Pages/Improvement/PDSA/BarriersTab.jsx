@@ -203,7 +203,7 @@ export default function BarriersTab({ cycleId, initialBarriers = mockBarriers })
             <Button
               type="submit"
               disabled={processing}
-              className="bg-healthcare-primary dark:bg-healthcare-primary-dark text-white hover:bg-healthcare-primary-dark"
+              className="bg-healthcare-primary dark:bg-healthcare-primary-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark hover:bg-healthcare-primary-dark"
             >
               Add Barrier
             </Button>

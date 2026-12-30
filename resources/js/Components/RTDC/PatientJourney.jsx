@@ -130,7 +130,7 @@ const PatientJourney = ({ patient }) => {
                     <span className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                       {event.date}
                     </span>
-                    <span className="text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark mt-1">
+                    <span className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark mt-1">
                       {event.description}
                     </span>
                   </div>

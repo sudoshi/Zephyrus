@@ -147,7 +147,7 @@ test.describe('Display preferences', () => {
     await page.setViewportSize({ width: 1366, height: 800 });
     await page.emulateMedia({ forcedColors: 'active' });
     await openCommand(page);
-    expect(await page.locator('.z-glass-nav').first().evaluate((node) => getComputedStyle(node).backdropFilter)).toBe('none');
+    expect(await page.locator('.z-topbar').first().evaluate((node) => getComputedStyle(node).backdropFilter)).toBe('none');
     await page.keyboard.press('Control+k');
     const search = page.getByRole('dialog').getByRole('combobox');
     await expect(search).toBeFocused();

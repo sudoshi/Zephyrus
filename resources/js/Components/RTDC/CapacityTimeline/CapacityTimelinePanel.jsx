@@ -21,7 +21,7 @@ const TimeSelector = ({ selectedTime, onTimeChange }) => {
                     onClick={() => onTimeChange(time.id)}
                     className={`flex items-center px-4 py-2 rounded-lg text-sm font-medium transition-colors
                         ${selectedTime === time.id 
-                            ? 'bg-healthcare-primary text-white dark:bg-healthcare-primary-dark'
+                            ? 'bg-healthcare-primary text-healthcare-on-fill dark:text-healthcare-on-fill-dark dark:bg-healthcare-primary-dark'
                             : 'bg-healthcare-background hover:bg-healthcare-background/80 text-healthcare-text-primary dark:bg-healthcare-background-dark dark:hover:bg-healthcare-background-dark/80 dark:text-healthcare-text-primary-dark'
                         }`}
                 >

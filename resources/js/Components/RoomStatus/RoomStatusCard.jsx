@@ -5,7 +5,7 @@ import { formatDurationMinutes } from '@/lib/duration';
 
 const RoomStatusCard = ({ room, onClick }) => {
   const getProgressBarColor = () => {
-    if (room.status === 'delayed') return 'bg-healthcare-error dark:bg-healthcare-error-dark';
+    if (room.status === 'delayed') return 'bg-healthcare-critical dark:bg-healthcare-critical-dark';
     if (room.timeRemaining <= 30) return 'bg-healthcare-warning dark:bg-healthcare-warning-dark';
     return 'bg-healthcare-success dark:bg-healthcare-success-dark';
   };
@@ -33,7 +33,7 @@ const RoomStatusCard = ({ room, onClick }) => {
           />
           <span className={`text-xs font-medium ${
             room.status === 'delayed' 
-              ? 'text-healthcare-error dark:text-healthcare-error-dark' 
+              ? 'text-healthcare-critical dark:text-healthcare-critical-dark' 
               : 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark'
           }`}>
             {room.status === 'in_progress' ? 'In Progress' :
@@ -63,7 +63,7 @@ const RoomStatusCard = ({ room, onClick }) => {
               <span className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                 Progress
               </span>
-              <span className={room.status === 'delayed' ? 'text-healthcare-error dark:text-healthcare-error-dark' : 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark'}>
+              <span className={room.status === 'delayed' ? 'text-healthcare-critical dark:text-healthcare-critical-dark' : 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark'}>
                 {formatDurationMinutes(room.timeRemaining)} remaining
               </span>
             </div>

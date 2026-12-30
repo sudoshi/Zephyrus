@@ -219,7 +219,7 @@ const ResourceStressAnalysis = ({ metrics }) => {
       {/* Tab Content */}
       <div className="relative min-h-[400px]">
         {isLoading ? (
-          <div className="absolute inset-0 flex items-center justify-center bg-healthcare-surface dark:bg-healthcare-background-dark bg-opacity-75 dark:bg-opacity-75 backdrop-blur-sm">
+          <div className="absolute inset-0 flex items-center justify-center bg-healthcare-surface dark:bg-healthcare-background-dark bg-opacity-90 dark:bg-opacity-90">
             <LoadingSpinner size="lg" />
           </div>
         ) : (

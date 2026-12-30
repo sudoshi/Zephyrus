@@ -99,7 +99,7 @@ const BarriersModal = ({ isOpen, onClose, patient, onSave }) => {
                         />
                         <button
                             onClick={handleAddBarrier}
-                            className="bg-healthcare-primary text-healthcare-primary-content px-4 py-2 rounded hover:bg-healthcare-primary-hover"
+                            className="bg-healthcare-primary text-healthcare-on-fill px-4 py-2 rounded hover:bg-healthcare-primary-hover"
                         >
                             Add
                         </button>
@@ -116,7 +116,7 @@ const BarriersModal = ({ isOpen, onClose, patient, onSave }) => {
                     </button>
                     <button
                         onClick={handleSave}
-                        className="bg-healthcare-primary text-healthcare-primary-content px-4 py-2 rounded hover:bg-healthcare-primary-hover"
+                        className="bg-healthcare-primary text-healthcare-on-fill px-4 py-2 rounded hover:bg-healthcare-primary-hover"
                     >
                         Save Changes
                     </button>

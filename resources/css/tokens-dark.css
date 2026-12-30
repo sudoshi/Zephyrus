@@ -1,144 +1,184 @@
 /* ============================================================
-   Acumenus Clinical Design System — Dark Theme Tokens
-   Color System (Dark Crimson + Gold + Ivory)
-   Aligned with Parthenon DESIGNLOG.md §2
+   Zephyrus design tokens — dark theme, "Clinical Obsidian"
+   Aetheris system (source: Medgnosis), with the contrast
+   corrections made in the Aurora port. Dark is the default and
+   is defined on :root; tokens-light.css overrides it whenever
+   <html> lacks the `.dark` class.
+
+   Ink colours (text, status) are chosen to clear WCAG 2.2 AA on
+   every surface below. Do not substitute the brighter Medgnosis
+   light-theme values: they fail as text.
    ============================================================ */
 
 :root {
-  /* 2.1 Primary — Dark Crimson */
-  --primary:          #9B1B30;
-  --primary-light:    #B82D42;
-  --primary-dark:     #6A1220;
-  --primary-lighter:  #D04058;
-  --primary-glow:     rgba(155, 27, 48, 0.4);
-  --primary-bg:       rgba(155, 27, 48, 0.15);
-  --primary-border:   rgba(184, 45, 66, 0.4);
+  /* Surfaces: canvas < surface (raised) < elevated; well is inset */
+  --bg-canvas:           #0b1017;
+  --bg-surface:          #111822;
+  --bg-surface-elevated: #161f2c;
+  --bg-surface-hover:    #1a2535;
+  --bg-well:             #0a0f16;
+  --bg-well-deep:        #070b11;
 
-  /* 2.2 Accent — Research Gold */
-  --accent:           #C9A227;
-  --accent-dark:      #A68B1F;
-  --accent-light:     #D4B340;
-  --accent-lighter:   #E0C45A;
-  --accent-muted:     #A68B1F;
-  --accent-pale:      rgba(201, 162, 39, 0.15);
-  --accent-bg:        rgba(201, 162, 39, 0.10);
-  --accent-glow:      rgba(201, 162, 39, 0.30);
-  --focus-ring:       0 0 0 3px var(--accent-pale);
+  /* Depth. Raised = something you act on or a group. Inset = an input,
+     a track or a data well. A shadow never carries meaning alone: every
+     raised or inset element also has a border. */
+  --shadow-light:        rgba(164, 204, 255, 0.04);
+  --shadow-light-strong: rgba(185, 220, 255, 0.075);
+  --shadow-dark:         rgba(2, 5, 10, 0.52);
+  --shadow-dark-deep:    rgba(0, 2, 6, 0.68);
+  --neo-raised:
+    -2px -2px 6px var(--shadow-light),
+     3px  4px 10px var(--shadow-dark),
+    inset 0 1px 0 rgba(200, 226, 255, 0.065);
+  --neo-raised-sm:
+    -1px -1px 4px var(--shadow-light),
+     2px  2px 6px var(--shadow-dark),
+    inset 0 1px 0 rgba(200, 226, 255, 0.055);
+  --neo-raised-hover:
+    -3px -3px 10px var(--shadow-light-strong),
+     5px  6px 14px var(--shadow-dark-deep),
+    inset 0 1px 0 rgba(205, 232, 255, 0.10);
+  --neo-inset:
+    inset  2px  2px 6px var(--shadow-dark),
+    inset -1px -1px 4px var(--shadow-light);
+  --neo-inset-deep:
+    inset  3px  3px 8px var(--shadow-dark-deep),
+    inset -2px -2px 6px rgba(155, 195, 255, 0.035);
+  --shadow-float: 0 14px 38px var(--shadow-dark-deep), var(--neo-raised);
 
-  /* 2.3 Surfaces — Dark Grey Stack */
-  --surface-darkest:   #08080A;
-  --surface-base:      #0E0E11;
-  --surface-raised:    #151518;
-  --surface-overlay:   #1C1C20;
-  --surface-elevated:  #232328;
-  --surface-accent:    #2A2A30;
-  --surface-highlight: #323238;
+  /* Text */
+  --text-primary:   #eaf2fb;
+  --text-secondary: #b3c6db;
+  --text-muted:     #9ab0c7;
+  --text-ghost:     #98aec6;
+  --text-disabled:  #8296af;
 
-  --sidebar-bg:        #0B0B0E;
-  --sidebar-bg-light:  #131316;
+  /* Borders. border-control is the 3:1 edge for anything interactive. */
+  --border-subtle:  #232e3c;
+  --border-default: #2b3746;
+  --border-medium:  #354355;
+  --border-control: #637f9e;
+  --border-hover:   #58728f;
+  --border-active:  var(--primary);
 
-  /* 2.4 Text — Ivory Scale */
-  --text-primary:   #F0EDE8;
-  --text-secondary: #C5C0B8;
-  --text-muted:     #8A857D;
-  --text-ghost:     #5A5650;
-  --text-disabled:  #454540;
+  /* Interaction */
+  --primary:        #38bdf8;
+  --primary-hover:  #7dd3fc;
+  --primary-light:  #7dd3fc;
+  --primary-lighter:#bae6fd;
+  --primary-dark:   #0ea5e9;
+  --on-primary:     #091018;
+  --primary-bg:     rgba(56, 189, 248, 0.10);
+  --primary-border: rgba(56, 189, 248, 0.32);
+  --primary-glow:   rgba(56, 189, 248, 0.28);
+  --focus:          #7dd3fc;
+  --border-focus:   var(--focus);
+  --focus-ring:     0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--focus);
 
-  /* 2.5 Semantic — Critical / Error */
-  --critical:        #E85A6B;
-  --critical-dark:   #C94A5A;
-  --critical-light:  #FF6B7D;
-  --critical-bg:     rgba(232, 90, 107, 0.20);
-  --critical-border: rgba(232, 90, 107, 0.30);
-  --critical-glow:   rgba(232, 90, 107, 0.25);
+  /* Accent. Violet is a categorical colour, never a severity. The name
+     `--accent` is kept because existing components read it. */
+  --accent:         #c4afff;
+  --accent-dark:    #a78bfa;
+  --accent-light:   #d6c8ff;
+  --accent-lighter: #e6deff;
+  --accent-muted:   #a78bfa;
+  --accent-pale:    rgba(196, 175, 255, 0.14);
+  --accent-bg:      rgba(196, 175, 255, 0.10);
+  --accent-glow:    rgba(196, 175, 255, 0.28);
 
-  /* Warning */
-  --warning:         #E5A84B;
-  --warning-dark:    #C9923A;
-  --warning-light:   #F0B85C;
-  --warning-bg:      rgba(229, 168, 75, 0.20);
-  --warning-border:  rgba(229, 168, 75, 0.30);
-  --warning-glow:    rgba(229, 168, 75, 0.25);
+  /* Status. Rationed: critical is for real breaches only. Always paired
+     with an icon, arrow or label. */
+  --critical:        #ff8295;
+  --critical-dark:   #ff5a72;
+  --critical-light:  #ffa3b1;
+  --critical-bg:     rgba(255, 130, 149, 0.12);
+  --critical-border: rgba(255, 130, 149, 0.60);
+  --critical-glow:   rgba(255, 130, 149, 0.25);
 
-  /* Success */
-  --success:         #2DD4BF;
-  --success-dark:    #20B8A5;
-  --success-light:   #45E0CF;
-  --success-bg:      rgba(45, 212, 191, 0.20);
-  --success-border:  rgba(45, 212, 191, 0.30);
-  --success-glow:    rgba(45, 212, 191, 0.25);
+  --warning:         #f5b041;
+  --warning-dark:    #d9952b;
+  --warning-light:   #f8c56f;
+  --warning-bg:      rgba(245, 176, 65, 0.12);
+  --warning-border:  rgba(245, 176, 65, 0.60);
+  --warning-glow:    rgba(245, 176, 65, 0.25);
 
-  /* Info */
-  --info:            #60A5FA;
-  --info-dark:       #4A94E8;
-  --info-light:      #78B4FF;
-  --info-bg:         rgba(96, 165, 250, 0.20);
-  --info-border:     rgba(96, 165, 250, 0.30);
-  --info-glow:       rgba(96, 165, 250, 0.25);
+  --success:         #2ee6a6;
+  --success-dark:    #1fc48b;
+  --success-light:   #6ff0c2;
+  --success-bg:      rgba(46, 230, 166, 0.11);
+  --success-border:  rgba(46, 230, 166, 0.60);
+  --success-glow:    rgba(46, 230, 166, 0.25);
 
-  /* 2.6 Zephyrus Domain — Nursing Operations Status */
+  --info:            #54c9ff;
+  --info-dark:       #38bdf8;
+  --info-light:      #8bdbff;
+  --info-bg:         rgba(84, 201, 255, 0.11);
+  --info-border:     rgba(84, 201, 255, 0.60);
+  --info-glow:       rgba(84, 201, 255, 0.25);
+
+  /* Hospital brand. Set per organization by the shell; used ONLY for the
+     logo area, sign-in, the header accent line, the active navigation
+     marker and report headers. Never feeds status, charts, buttons, focus,
+     text or surfaces. Defaults to the Zephyrus identity. */
+  --brand-accent:    var(--primary);
+
+  /* Legacy surface names, kept as aliases for existing components */
+  --surface-darkest:   var(--bg-well-deep);
+  --surface-base:      var(--bg-canvas);
+  --surface-raised:    var(--bg-surface);
+  --surface-overlay:   var(--bg-surface-elevated);
+  --surface-elevated:  var(--bg-surface-elevated);
+  --surface-accent:    var(--bg-surface-hover);
+  --surface-highlight: #26364b;
+  --sidebar-bg:        var(--bg-surface);
+  --sidebar-bg-light:  var(--bg-surface-elevated);
+  --scrim:             rgb(6 10 18 / 0.72);
+
+  /* Zephyrus domain aliases */
   --status-on-time:     var(--success);
   --status-delayed:     var(--warning);
   --status-critical:    var(--critical);
   --status-completed:   var(--info);
 
-  /* PDSA Cycle */
   --pdsa-plan:    var(--info);
   --pdsa-do:      var(--accent);
   --pdsa-study:   var(--warning);
   --pdsa-act:     var(--success);
 
-  /* Process Flow */
   --flow-bottleneck: var(--critical);
   --flow-optimal:    var(--success);
   --flow-average:    var(--text-muted);
 
-  /* Shift Status */
   --shift-day:       var(--info);
   --shift-evening:   var(--accent);
-  --shift-night:     var(--primary);
+  --shift-night:     var(--text-muted);
 
-  /* Acuity Levels */
   --acuity-low:      var(--success);
   --acuity-moderate: var(--warning);
   --acuity-high:     var(--critical);
 
-  /* 2.7 Borders */
-  --border-default: #2A2A30;
-  --border-subtle:  rgba(42, 42, 48, 0.60);
-  --border-hover:   #A68B1F;
-  --border-focus:   #C9A227;
-  --border-active:  #9B1B30;
+  /* Elevation names used by older components */
+  --shadow-xs:       var(--neo-raised-sm);
+  --shadow-sm:       var(--neo-raised-sm);
+  --shadow-md:       var(--neo-raised);
+  --shadow-lg:       var(--shadow-float);
+  --shadow-xl:       var(--shadow-float);
+  --shadow-2xl:      var(--shadow-float);
+  --shadow-inset:    var(--neo-inset);
+  --shadow-inset-lg: var(--neo-inset-deep);
 
-  /* 2.8 Glassmorphism */
-  --glass-00: rgba(255, 255, 255, 0.02);
-  --glass-01: rgba(255, 255, 255, 0.04);
-  --glass-02: rgba(255, 255, 255, 0.07);
-  --glass-03: rgba(255, 255, 255, 0.10);
-  --glass-04: rgba(255, 255, 255, 0.14);
-  --glass-05: rgba(255, 255, 255, 0.18);
-  --glass-dark-00: rgba(0, 0, 0, 0.10);
-  --glass-dark-01: rgba(0, 0, 0, 0.20);
-  --glass-dark-02: rgba(0, 0, 0, 0.30);
-  --blur-sm: blur(4px);
-  --blur-md: blur(8px);
-  --blur-lg: blur(16px);
-  --blur-xl: blur(24px);
+  /* Panel gradients: flat. Depth comes from the paired shadows. */
+  --gradient-panel:        none;
+  --gradient-panel-raised: none;
+  --gradient-panel-inset:  none;
 
-  /* 2.9 Gradients */
-  --gradient-panel:        linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.015) 100%);
-  --gradient-panel-raised: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 100%);
-  --gradient-panel-inset:  linear-gradient(135deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.08) 100%);
-  --gradient-crimson:      linear-gradient(135deg, var(--primary), var(--primary-dark));
-  --gradient-gold:         linear-gradient(135deg, var(--accent-light), var(--accent-dark));
-
-  /* Chart Categorical */
-  --chart-1: var(--primary);
-  --chart-2: var(--info);
-  --chart-3: var(--success);
-  --chart-4: var(--warning);
-  --chart-5: var(--accent);
-  --chart-6: #A78BFA;
-  --chart-7: #F472B6;
+  /* Chart categorical (data series, not status) */
+  --chart-1: #54c9ff;
+  --chart-2: #c4afff;
+  --chart-3: #66c9db;
+  --chart-4: #ffa369;
+  --chart-5: #2ee6a6;
+  --chart-6: #f5b041;
+  --chart-7: #f9a8d4;
   --chart-8: var(--text-muted);
 }

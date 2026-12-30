@@ -6,7 +6,7 @@ import Modal from '@/Components/Common/Modal';
 const TimeDisplay = ({ time, isOverdue = false }) => (
   <span className={`tabular-nums ${
     isOverdue 
-      ? "text-healthcare-error dark:text-healthcare-error-dark" 
+      ? "text-healthcare-critical dark:text-healthcare-critical-dark" 
       : "text-healthcare-text-primary dark:text-healthcare-text-primary-dark"
   }`}>
     {time}
@@ -76,7 +76,7 @@ const CaseDetailView = ({ caseData, measurements = [], onClose }) => {
           <div 
             className={`h-2 rounded-full absolute top-0 left-0 ${
               status === 'delayed' 
-                ? 'bg-healthcare-error dark:bg-healthcare-error-dark' 
+                ? 'bg-healthcare-critical dark:bg-healthcare-critical-dark' 
                 : 'bg-healthcare-info dark:bg-healthcare-info-dark'
             }`}
             style={{ width: `${(elapsed / expectedDuration) * 100}%` }}
@@ -136,7 +136,7 @@ const CaseDetailView = ({ caseData, measurements = [], onClose }) => {
               <h4 className="text-sm font-medium mb-2 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Alerts</h4>
               <div className="space-y-2">
                 {alerts.map((alert, index) => (
-                  <div key={index} className="flex items-center text-sm text-healthcare-error dark:text-healthcare-error-dark">
+                  <div key={index} className="flex items-center text-sm text-healthcare-critical dark:text-healthcare-critical-dark">
                     <Icon icon="heroicons:exclamation-circle" className="w-4 h-4 mr-2" />
                     {alert}
                   </div>

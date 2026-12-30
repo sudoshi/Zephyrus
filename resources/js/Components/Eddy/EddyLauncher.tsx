@@ -47,7 +47,7 @@ export function EddyLauncher() {
         onClick={open}
         aria-label="Ask Eddy"
         title="Ask Eddy (Ctrl+Shift+E)"
-        className="relative flex items-center gap-2 rounded-full bg-healthcare-primary p-2 text-white shadow-lg hover:bg-healthcare-primary-hover sm:pr-4 dark:bg-healthcare-primary-dark"
+        className="relative flex items-center gap-2 rounded-full bg-healthcare-primary p-2 text-healthcare-on-fill dark:text-healthcare-on-fill-dark shadow-lg hover:bg-healthcare-primary-hover sm:pr-4 dark:bg-healthcare-primary-dark"
       >
         <EddyAvatar size={28} className="border-white/30" />
         {/* Icon-only on phones — the pill label eats scarce viewport width and
@@ -56,7 +56,7 @@ export function EddyLauncher() {
         {openOpsCount > 0 && (
           <span
             aria-label={`${openOpsCount} open shift items`}
-            className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-healthcare-warning px-1 text-xs font-semibold tabular-nums text-white dark:bg-healthcare-warning-dark"
+            className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-healthcare-warning px-1 text-xs font-semibold tabular-nums text-healthcare-on-fill dark:text-healthcare-on-fill-dark dark:bg-healthcare-warning-dark"
           >
             {openOpsCount}
           </span>

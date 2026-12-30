@@ -197,7 +197,7 @@ const CompactCapacityOverview = ({ bedTypes }) => {
                                         {criticalBedType.type} beds at {criticalBedType.rate}% capacity
                                     </span>
                                 </div>
-                                <span className="text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">
+                                <span className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">
                                     {totalMetrics.pending} pending transfers
                                 </span>
                             </div>

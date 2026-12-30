@@ -323,9 +323,9 @@ function DiagnosticResult({ diagnostic }: { diagnostic: OidcDiagnostic }) {
   const failed = diagnostic.status === 'failed';
 
   return (
-    <div className={`mt-4 rounded-md border p-3 text-sm ${failed ? 'border-healthcare-danger/40 bg-healthcare-danger/5' : healthy ? 'border-healthcare-success/40 bg-healthcare-success/5' : 'border-healthcare-warning/40 bg-healthcare-warning/5'}`} role="status">
+    <div className={`mt-4 rounded-md border p-3 text-sm ${failed ? 'border-healthcare-critical/40 bg-healthcare-critical/5' : healthy ? 'border-healthcare-success/40 bg-healthcare-success/5' : 'border-healthcare-warning/40 bg-healthcare-warning/5'}`} role="status">
       <div className="flex items-start gap-2">
-        {healthy ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-healthcare-success" /> : <TriangleAlert className={`mt-0.5 h-4 w-4 shrink-0 ${failed ? 'text-healthcare-danger' : 'text-healthcare-warning'}`} />}
+        {healthy ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-healthcare-success" /> : <TriangleAlert className={`mt-0.5 h-4 w-4 shrink-0 ${failed ? 'text-healthcare-critical' : 'text-healthcare-warning'}`} />}
         <div className="min-w-0 flex-1">
           <p className="font-semibold capitalize text-healthcare-text-primary dark:text-healthcare-text-primary-dark">OIDC diagnostic: {diagnostic.status}</p>
           {diagnostic.reason && <p className="mt-1 font-mono text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{diagnostic.reason}</p>}
@@ -369,7 +369,7 @@ function Field({ label, hint, error, children }: { label: string; hint?: string;
       {label}
       {hint && <span className="ml-1 text-xs font-normal text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">({hint})</span>}
       {children}
-      {error && <span className="mt-1 block text-xs text-healthcare-danger">{error}</span>}
+      {error && <span className="mt-1 block text-xs text-healthcare-critical">{error}</span>}
     </label>
   );
 }

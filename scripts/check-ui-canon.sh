@@ -1,35 +1,31 @@
 #!/bin/bash
 # check-ui-canon.sh — Zephyrus UI consistency guardrail.
 #
-# Fails (exit 1) on unambiguous token-canon violations in resources/js
-# (the Design swatch gallery is exempt). Runs in CI (frontend job "UI canon
-# check", wired 2026-07-19 per HFE audit F-12); also suitable as a pre-commit hook.
-# The interactive impeccable design hook remains the broad-judgment layer;
-# this script is the unambiguous floor that survives worktree/CI commits
-# where the interactive hook does not run.
+# Fails (exit 1) on unambiguous token-canon violations in resources/js and
+# resources/css (the Design swatch gallery and the sign-in files are exempt
+# where noted). Runs in CI (frontend job "UI canon check"); also suitable as a
+# pre-commit hook. The interactive impeccable design hook remains the
+# broad-judgment layer; this script is the floor that survives worktree and CI
+# commits where the interactive hook does not run.
 #
-# Established by the 2026-06-26 UI consistency remediation.
-# Hardened for Zephyrus 2.0 (plan Part II.1#3, P0): oklch + backdrop-blur
-# hard-fail, raw-palette ratchet, sanctioned cockpit wall-mode text-[11px].
+# Canon: the 2026-12-30 Aetheris migration (DESIGN.md, CLAUDE.md "Token Canon").
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
 fail=0
 
-# 1) Faux-bold: Figtree ships 400/500/600 only — 700/800 synthesize faux-bold.
+# 1) Weights: the canon is 400/500/600. Emphasis comes from size and placement.
 bold=$(grep -rnE "font-bold|font-extrabold" resources/js --include=*.jsx --include=*.tsx 2>/dev/null | grep -v "/Design/")
 if [ -n "$bold" ]; then
-  echo "❌ font-bold/font-extrabold found (use font-semibold — Figtree has no 700):"
+  echo "❌ font-bold/font-extrabold found (use font-semibold):"
   echo "$bold"
   fail=1
 fi
 
-# 2) Arbitrary font sizes: use the Tailwind scale (text-xs … text-4xl).
-#    ONE sanctioned exception (Zephyrus 2.0 wall mode): text-[11px] inside
-#    Components/cockpit/ — dense wall-display micro-captions only.
+# 2) Arbitrary font sizes: use the Tailwind scale (text-xs 12px … text-4xl).
+#    12px is the floor everywhere; there is no wall-mode exception.
 sizes=$(grep -rnE "text-\[[0-9.]+(px|rem)\]" resources/js --include=*.jsx --include=*.tsx 2>/dev/null \
-  | grep -v "/Design/" \
-  | grep -vE "Components/cockpit/[^:]+:[0-9]+:.*text-\[11px\]")
+  | grep -v "/Design/")
 if [ -n "$sizes" ]; then
   echo "❌ arbitrary text-[Npx]/[Nrem] found (snap to the scale: text-xs/sm/base/lg/xl/2xl):"
   echo "$sizes"
@@ -48,42 +44,69 @@ if [ -n "$lh" ]; then
   echo "$lh" | head -10
 fi
 
-# 4) OKLCH: the cockpit reference prototype ships oklch() literals — none may
-#    enter the codebase. Status color flows through STATUS_VAR / CSS vars only.
+# 4) OKLCH: tokens are hex and CSS variables; no oklch() literals.
 oklch=$(grep -rn "oklch(" resources/js --include=*.jsx --include=*.tsx --include=*.ts --include=*.css 2>/dev/null | grep -v "/Design/")
 if [ -n "$oklch" ]; then
-  echo "❌ oklch() found (reference-prototype token — use healthcare-* / STATUS_VAR):"
+  echo "❌ oklch() found (use healthcare-* tokens or the CSS variables):"
   echo "$oklch"
   fail=1
 fi
 
-# 5) Glassmorphism: backdrop-blur is banned outside the sanctioned Auth surfaces.
-#    Grandfathered legacy files below are pinned to their 2.0 fix phases
-#    (P5: analytics/process; the P3 modal entries were fixed in P3) — REMOVE
-#    each entry when fixed, never add.
-BLUR_GRANDFATHERED=(
-  "resources/js/Components/Analytics/PrimetimeUtilization/Views/DayOfWeekView.jsx" # P5
-  "resources/js/Components/Process/Intelligence/ResourceAnalysis/ResourceStressAnalysis.jsx" # P5
-)
-blur=$(grep -rln "backdrop-blur" resources/js --include=*.jsx --include=*.tsx 2>/dev/null \
+# 5) Opaque surfaces only: no backdrop blur in components or stylesheets.
+#    The sign-in files keep their approved look.
+blur=$(grep -rlE "backdrop-blur|backdrop-filter" resources/js resources/css \
+  --include=*.jsx --include=*.tsx --include=*.ts --include=*.css 2>/dev/null \
   | grep -v "/Design/" \
   | grep -v "Components/Auth/" \
-  | grep -v "Components/ChangePasswordModal.jsx")
+  | grep -v "Pages/Auth/" \
+  | grep -v "Components/ChangePasswordModal.jsx" \
+  | grep -v "resources/css/auth.css")
 if [ -n "$blur" ]; then
-  new_blur=""
-  while IFS= read -r f; do
-    grandfathered=0
-    for g in "${BLUR_GRANDFATHERED[@]}"; do
-      [ "$f" = "$g" ] && grandfathered=1 && break
-    done
-    [ "$grandfathered" -eq 0 ] && new_blur="${new_blur}${f}"$'\n'
-  done <<< "$blur"
-  if [ -n "$new_blur" ]; then
-    echo "❌ backdrop-blur (glassmorphism) in non-sanctioned, non-grandfathered file(s):"
-    printf '%s' "$new_blur"
-    echo "   Use the solid .modal-backdrop/.modal-surface scrim instead."
+  echo "❌ backdrop blur found (surfaces are opaque; use .modal-backdrop / .modal-surface):"
+  echo "$blur"
+  fail=1
+fi
+
+# 5b) Retired systems must not return: the Liquid Glass stylesheet and class
+#     names, the NeumorUI package, and the Figtree family.
+retired=$(grep -rnE "command-glass|\bz-glass(-nav)?\b|from 'neumorui'|--neu-|Figtree" \
+  resources/js resources/css resources/views tailwind.config.js package.json 2>/dev/null \
+  | grep -v "/Design/")
+if [ -n "$retired" ]; then
+  echo "❌ retired design-system reference found (Liquid Glass, NeumorUI or Figtree):"
+  echo "$retired"
+  fail=1
+fi
+
+# 5c) Text on a themed fill: dark-theme fills are light, so white text on them
+#     fails contrast. Use text-healthcare-on-fill dark:text-healthcare-on-fill-dark.
+onfill=$(grep -rnE "dark:bg-healthcare-(primary|critical|warning|success|info|purple|teal|orange|accent)-dark([^/a-z-]|$)" \
+  resources/js --include=*.jsx --include=*.tsx 2>/dev/null \
+  | grep -v "/Design/" | grep -v "/Auth/" \
+  | grep -E "(^|[^:a-z-])text-white\b")
+if [ -n "$onfill" ]; then
+  echo "❌ text-white on a themed fill (use text-healthcare-on-fill dark:text-healthcare-on-fill-dark):"
+  echo "$onfill"
+  fail=1
+fi
+
+# 5d) Undefined healthcare-* colour names RATCHET. Tailwind drops an undefined
+#     class silently. The baseline is the backlog left for the domain passes
+#     (Operations CaseTracker, RTDC SystemCapacityOverview, Arena focus rings);
+#     it may only go down.
+UNDEFINED_TOKEN_BASELINE=47
+if [ -d node_modules/tailwindcss ]; then
+  undefined_tokens=$(node scripts/check-healthcare-tokens.cjs)
+  undefined_count=$(echo "$undefined_tokens" | awk 'NF { n += $2 } END { print n + 0 }')
+  if [ "$undefined_count" -gt "$UNDEFINED_TOKEN_BASELINE" ]; then
+    echo "❌ undefined healthcare-* colour uses ROSE: ${undefined_count} > baseline ${UNDEFINED_TOKEN_BASELINE}."
+    echo "$undefined_tokens"
     fail=1
+  elif [ "$undefined_count" -lt "$UNDEFINED_TOKEN_BASELINE" ]; then
+    echo "ℹ️  undefined healthcare-* uses ${undefined_count} < baseline ${UNDEFINED_TOKEN_BASELINE} — ratchet the baseline down in scripts/check-ui-canon.sh."
   fi
+else
+  echo "⚠️  node_modules missing — skipped the undefined healthcare-* token check."
 fi
 
 # 6) Raw Tailwind palette RATCHET: bg/text/border-(gray|red|blue|green|amber|
@@ -107,6 +130,6 @@ elif [ "$raw_count" -lt "$RAW_PALETTE_BASELINE" ]; then
 fi
 
 if [ "$fail" -eq 0 ]; then
-  echo "✅ UI canon check passed (no faux-bold, no arbitrary sizes, no oklch, no new glassmorphism, raw-palette ≤ ${RAW_PALETTE_BASELINE})."
+  echo "✅ UI canon check passed (weights, type scale, opaque surfaces, no retired systems, on-fill text, undefined tokens ≤ ${UNDEFINED_TOKEN_BASELINE}, raw palette ≤ ${RAW_PALETTE_BASELINE})."
 fi
 exit "$fail"

@@ -1,11 +1,17 @@
 // resources/js/Components/ui/Surface.tsx
 //
-// THE single canonical surface primitive for Zephyrus. Every card / panel in
-// the app must resolve to this treatment so there is exactly ONE definition of
-// "a surface": healthcare-surface background, healthcare-border, soft elevation
-// that lifts on hover, a smooth light/dark transition, and a subtle top-down
-// "3D" sheen. Pass padding (p-2 / p-3 / p-4) and any accent border via
-// className / style.
+// THE single surface primitive for Zephyrus. Every card and panel resolves to
+// this so there is exactly one definition of depth.
+//
+//   raised (default)  something you act on, or a group of related content
+//   inset             an input, a track or a data well
+//   flat              a region inside a raised panel that needs an edge only
+//
+// A shadow never carries meaning alone: every elevation has a border.
+// `interactive` upgrades that border to the 3:1 control edge and adds hover
+// lift; use it when the whole surface is a button or link. Do not nest one
+// raised surface directly inside another: step the inner one to `inset` or
+// `flat`.
 //
 // Consumers (do not re-implement this treatment elsewhere):
 //   - Components/Dashboard/Card.jsx        (Card root)
@@ -13,29 +19,39 @@
 //   - Components/ui/Panel.jsx              (title/header convenience wrapper)
 //   - Components/ui/MetricCard.jsx         (compact metric tile)
 import { forwardRef, type HTMLAttributes } from 'react';
-import { useDarkMode } from '@/hooks/useDarkMode';
 
-// Gold-standard sheen — a soft top-down highlight layered over the surface
-// color. Light mode gets a brighter sheen; dark mode a faint one.
-const SHEEN_LIGHT = 'linear-gradient(to bottom, rgba(255,255,255,0.55), rgba(255,255,255,0))';
-const SHEEN_DARK = 'linear-gradient(to bottom, rgba(255,255,255,0.10), transparent)';
+export type SurfaceElevation = 'raised' | 'inset' | 'flat';
 
-export const Surface = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
-  function Surface({ className = '', style, children, ...rest }, ref) {
-    const [isDarkMode] = useDarkMode();
+export interface SurfaceProps extends HTMLAttributes<HTMLDivElement> {
+  elevation?: SurfaceElevation;
+  interactive?: boolean;
+}
+
+const ELEVATION: Record<SurfaceElevation, string> = {
+  raised: 'bg-healthcare-surface dark:bg-healthcare-surface-dark shadow-raised',
+  inset: 'bg-healthcare-well dark:bg-healthcare-well-dark shadow-inset',
+  flat: 'bg-healthcare-surface dark:bg-healthcare-surface-dark',
+};
+
+const EDGE = 'border border-healthcare-border dark:border-healthcare-border-dark';
+const INTERACTIVE_EDGE =
+  'border border-healthcare-border-control dark:border-healthcare-border-control-dark ' +
+  'cursor-pointer transition-shadow duration-150 hover:shadow-raised-hover';
+
+export const Surface = forwardRef<HTMLDivElement, SurfaceProps>(
+  function Surface({ elevation = 'raised', interactive = false, className = '', children, ...rest }, ref) {
     return (
       <div
         ref={ref}
         {...rest}
+        data-elevation={elevation}
         className={[
-          'relative rounded-lg overflow-hidden',
-          'bg-healthcare-surface dark:bg-healthcare-surface-dark',
-          'border border-healthcare-border dark:border-healthcare-border-dark',
-          'shadow-sm hover:shadow-md dark:shadow-none dark:hover:shadow-[0_4px_12px_rgba(0,0,0,0.25)]',
-          'transition-all duration-300',
+          'relative rounded-xl overflow-hidden',
+          ELEVATION[elevation],
+          interactive ? INTERACTIVE_EDGE : EDGE,
+          'forced-colors:border-[CanvasText]',
           className,
         ].join(' ')}
-        style={{ backgroundImage: isDarkMode ? SHEEN_DARK : SHEEN_LIGHT, ...style }}
       >
         {children}
       </div>

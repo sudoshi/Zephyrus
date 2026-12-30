@@ -69,7 +69,7 @@ export default function AuthenticatedLayout({ header, children }: AuthenticatedL
                     minHeight: '100vh',
                     background: 'var(--surface-base)',
                     color: 'var(--text-primary)',
-                    fontFamily: "'Figtree', ui-sans-serif, system-ui, sans-serif",
+                    fontFamily: 'var(--font-body)',
                     display: 'flex',
                     flexDirection: 'column',
                 }}

@@ -170,7 +170,7 @@ export function ActionInboxModal({ open, onClose }: { open: boolean; onClose: ()
                             setReviewingId(null);
                           }}
                           aria-label={`Approve: ${approvalSubject}`}
-                          className="rounded-md bg-healthcare-primary px-2.5 py-1 text-xs font-medium text-white transition-colors duration-200 hover:bg-healthcare-primary-hover disabled:opacity-50 dark:bg-healthcare-primary-dark"
+                          className="rounded-md bg-healthcare-primary px-2.5 py-1 text-xs font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark transition-colors duration-200 hover:bg-healthcare-primary-hover disabled:opacity-50 dark:bg-healthcare-primary-dark"
                         >
                           Approve
                         </button>

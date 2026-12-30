@@ -1008,7 +1008,7 @@ export default function Demo({ initialScenario }: DemoProps) {
                                         loading ||
                                         currentStep === scenario.meta.max_step
                                     }
-                                    className="inline-flex items-center gap-2 rounded-lg bg-healthcare-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-healthcare-primary-hover disabled:opacity-40 dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary-hover-dark"
+                                    className="inline-flex items-center gap-2 rounded-lg bg-healthcare-primary px-4 py-2 text-sm font-semibold text-healthcare-on-fill dark:text-healthcare-on-fill-dark shadow-sm hover:bg-healthcare-primary-hover disabled:opacity-40 dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary-hover-dark"
                                 >
                                     Advance
                                     <ArrowRight
@@ -1086,7 +1086,7 @@ export default function Demo({ initialScenario }: DemoProps) {
                                     onClick={() => setSurface(key)}
                                     className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium ${
                                         surface === key
-                                            ? "bg-healthcare-primary text-white dark:bg-healthcare-primary-dark"
+                                            ? "bg-healthcare-primary text-healthcare-on-fill dark:text-healthcare-on-fill-dark dark:bg-healthcare-primary-dark"
                                             : "text-healthcare-text-secondary hover:bg-healthcare-surface-hover dark:text-healthcare-text-secondary-dark dark:hover:bg-healthcare-surface-hover-dark"
                                     }`}
                                 >

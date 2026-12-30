@@ -131,7 +131,7 @@ const CompactAlertItem = ({ alert, onClick }) => {
                         {alert.title}
                     </span>
                 </div>
-                <div className="flex items-center space-x-2 text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">
+                <div className="flex items-center space-x-2 text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">
                     <span>{alert.department}</span>
                     <span>•</span>
                     <span>{alert.time}</span>
@@ -195,7 +195,7 @@ const CompactAlerts = ({ alerts, statistics }) => {
                                         {mostCritical.title}
                                     </span>
                                 </div>
-                                <span className="text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">
+                                <span className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">
                                     {mostCritical.time}
                                 </span>
                             </div>
