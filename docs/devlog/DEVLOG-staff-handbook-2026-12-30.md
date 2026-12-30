@@ -34,13 +34,18 @@ Delivered the screen-independent documentation foundation per lead assignment (s
 - Rewrote all 8 role handbooks (`docs/guides/handbook/roles/*.md`) and the role index in plain staff language, moving all route strings, capability code names, environment flag names, service class names, config paths, and role codes exclusively into `docs/guides/handbook/capability-reference.md`.
 - Documented the new **Administration > Hospital Branding** screen (`/admin/branding`, draft PR #140) in both `capability-reference.md` (§1 & §9) and `roles/administrator.md`, including organization/facility scoping, bounded display locations, status-colour safeguard, reset-to-default behavior, and enterprise setup view/manage permissions.
 
+### Step 2 Pass (2026-12-30 — Cockpit & Decision Queue from Draft PR #141)
+- Traced draft PR #141 (`feature/cockpit-decisions`) across `CommandCenter.tsx`, `AttentionList.tsx`, `DecisionsPanel.tsx`, `DecisionQueue.tsx`, `AgentInbox.tsx`, and `navigationConfig.ts`.
+- Updated `docs/guides/handbook/capability-reference.md` (§1) with the redesigned Command Cockpit ("Needs action now", "Waiting for a decision", read-only wall display) and the renamed **Decision Queue** (`Study > Overview`, formerly Agent Inbox, same route `/ops/agent-inbox`).
+- Added plain-language step-by-step walkthroughs for the Cockpit, wall display, and Decision Queue across all 8 role handbooks and dropped the `screens pending redesign` marker on those rows only (holding screenshots until PRs #140 and #141 merge).
+
 ---
 
 ## Per-Domain Phase 2 Walkthrough Tracker
 
 | # | Domain | Phase 2 UI Merged? | Role Handbooks Updated | Screenshots & Browser Verification |
 |---:|---|---|---|---|
-| 1 | Cockpit | Pending | — | `screens pending redesign` |
+| 1 | Cockpit | Draft PR #141 (Cockpit & Decision Queue) | All 8 role handbooks (Cockpit & Decision Queue rows) | Screenshots held until PR #141 merges; Executive Brief & Eddy dock `screens pending redesign` |
 | 2 | Capacity | Pending | — | `screens pending redesign` |
 | 3 | Perioperative | Pending | — | `screens pending redesign` |
 | 4 | Emergency | Pending | — | `screens pending redesign` |

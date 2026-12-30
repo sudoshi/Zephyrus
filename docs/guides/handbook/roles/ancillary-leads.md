@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Radiology leads, radiologists, imaging technologists, sonographers, medical laboratory scientists, pharmacists, pharmacy technicians, and process improvement leads (plus a mobile-only cross-reference for Environmental Services).  
 **Scope:** Staff desktop web application and department wall displays. Environmental Services bed-cleaning workflows run in the separate Hummingbird mobile app, and patient-facing apps (Nightingale) are separate products.  
-**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step instructions and screenshots will be added as each section's updated screens arrive).  
+**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(draft PR #141; screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -13,7 +13,27 @@ Diagnostic Imaging, Clinical Laboratory & Blood Bank, Inpatient Pharmacy, and Pr
 
 - **Key permissions:** Patient-level detail on Radiology, Laboratory, and Pharmacy boards requires the ancillary patient detail permission; flagging or resolving operational barriers requires the ancillary barriers permission; Controlled Substances requires the dedicated controlled substances permission.
 - **Environmental Services (EVS):** Bed-cleaning requests are handled by EVS staff in the Hummingbird mobile app — there is no standalone desktop EVS board.
-- **AI assistance (Eddy):** Off unless your hospital has turned it on. When on, Eddy can draft barrier flags or PDSA improvement proposals for human review in the Agent Inbox.
+- **AI assistance (Eddy):** Off unless your hospital has turned it on. When on, Eddy can draft barrier flags or PDSA improvement proposals for human review in the Decision Queue.
+
+---
+
+## Ready Now: Cockpit and Decision Queue
+
+*Documented from draft PR #141; screenshots will be added once merged.*
+
+### Working the Cockpit ("Needs action now")
+1. Open **Cockpit** from the top bar. It opens with **Needs action now**, a ranked list of measures outside their target band (most serious first).
+2. Each row shows the **measure**, its **value and target**, and the **recorded owner** (or **"Not recorded"**). Five rows appear first; select **"Show N more"** to reveal the rest.
+3. Act from the row:
+   - Select **Open radiology**, **Open laboratory**, or **Open pharmacy** (or another domain button) to jump into that department's detail.
+   - Select **Acknowledge** on an open alert to take ownership of it.
+   - Select **Draft** *(when Eddy is turned on)* to draft a barrier or improvement proposal for review.
+4. On **department wall displays**, **Needs action now** shows the same ranked list with **no controls**.
+
+### Deciding Items in the Decision Queue
+1. Use **Waiting for a decision** beside **Needs action now** on the Cockpit to open the queue, or go to **Decision Queue** under **Study > Overview** *(formerly Agent Inbox)*.
+2. Each item shows **risk in words**, **owner**, and **waiting time**.
+3. Select **"Review and decide"** to view the supporting evidence, then choose **"Approve"** or **"Reject"** (with an optional reason).
 
 ---
 
@@ -24,7 +44,8 @@ Diagnostic Imaging, Clinical Laboratory & Blood Bank, Inpatient Pharmacy, and Pr
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Monitor house-wide operational pressure** *(Cockpit; Agent Inbox — Study > Analytics)* | Are ED surges, high census, or quality alerts driving elevated STAT ancillary volume? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). | `screens pending redesign` |
+| **Monitor house-wide & ancillary alerts on the Cockpit & wall display** *(Cockpit)* | Are ED surges, high census, or turnaround breaches triggering alerts that need action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Review & decide drafted operational actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are there drafted barrier or improvement recommendations waiting for human sign-off? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
 | **Ask Eddy for an ancillary bottleneck summary** *(Eddy dock in the top bar)* | Can Eddy summarize turnaround delays or draft a barrier or PDSA proposal? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity

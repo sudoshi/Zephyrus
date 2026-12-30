@@ -16,14 +16,14 @@ Staff role handbooks are written in plain language for day-to-day hospital teams
 
 | Role Handbook | Who Uses It | Current Status |
 |---|---|---|
-| [Charge Nurse](./roles/charge-nurse.md) | Charge nurses, bedside nurses, hospitalists, intensivists, case managers, and discharge coordinators | Skeleton ready (`screens pending redesign`) |
-| [Bed Manager](./roles/bed-manager.md) | Bed managers, house supervisors, capacity leads, and operations leaders | Skeleton ready (`screens pending redesign`) |
-| [Perioperative Manager](./roles/perioperative-manager.md) | Perioperative managers and operating room nurses | Skeleton ready (`screens pending redesign`) |
-| [Emergency Lead](./roles/emergency-lead.md) | Emergency department charge nurses, triage nurses, and emergency physicians | Skeleton ready (`screens pending redesign`) |
-| [Transport and Staffing Coordinator](./roles/transport-and-staffing.md) | Transport dispatchers, transfer center coordinators, transport leads, and staffing office coordinators | Skeleton ready (`screens pending redesign`) |
-| [Ancillary Leads](./roles/ancillary-leads.md) | Radiology, laboratory, blood bank, pharmacy, and process improvement leads (plus mobile-only EVS reference) | Skeleton ready (`screens pending redesign`) |
-| [Executive](./roles/executive.md) | Hospital executives and read-only operational observers | Skeleton ready (`screens pending redesign`) |
-| [Administrator](./roles/administrator.md) | System, identity, privilege, facility, policy, AI, audit, integration, data, and care-pathway administrators | Skeleton ready (`Hospital Branding` documented from draft PR #140; remaining screens pending redesign) |
+| [Charge Nurse](./roles/charge-nurse.md) | Charge nurses, bedside nurses, hospitalists, intensivists, case managers, and discharge coordinators | Cockpit & Decision Queue walkthrough ready (draft PR #141); remaining screens pending redesign |
+| [Bed Manager](./roles/bed-manager.md) | Bed managers, house supervisors, capacity leads, and operations leaders | Cockpit & Decision Queue walkthrough ready (draft PR #141); remaining screens pending redesign |
+| [Perioperative Manager](./roles/perioperative-manager.md) | Perioperative managers and operating room nurses | Cockpit & Decision Queue walkthrough ready (draft PR #141); remaining screens pending redesign |
+| [Emergency Lead](./roles/emergency-lead.md) | Emergency department charge nurses, triage nurses, and emergency physicians | Cockpit & Decision Queue walkthrough ready (draft PR #141); remaining screens pending redesign |
+| [Transport and Staffing Coordinator](./roles/transport-and-staffing.md) | Transport dispatchers, transfer center coordinators, transport leads, and staffing office coordinators | Cockpit & Decision Queue walkthrough ready (draft PR #141); remaining screens pending redesign |
+| [Ancillary Leads](./roles/ancillary-leads.md) | Radiology, laboratory, blood bank, pharmacy, and process improvement leads (plus mobile-only EVS reference) | Cockpit & Decision Queue walkthrough ready (draft PR #141); remaining screens pending redesign |
+| [Executive](./roles/executive.md) | Hospital executives and read-only operational observers | Cockpit & Decision Queue walkthrough ready (draft PR #141); remaining screens pending redesign |
+| [Administrator](./roles/administrator.md) | System, identity, privilege, facility, policy, AI, audit, integration, data, and care-pathway administrators | Hospital Branding (draft PR #140) and Cockpit & Decision Queue (draft PR #141) documented; remaining screens pending redesign |
 
 ---
 
@@ -48,7 +48,7 @@ Detailed screen walkthroughs and screenshots are added domain by domain strictly
 
 | # | Domain | Capability Reference Section | Handbook Screen Walkthrough Status |
 |---:|---|---|---|
-| 1 | **Cockpit** | [§1 Cockpit & Shell](./capability-reference.md#1-cockpit-and-shared-shell) | `screens pending redesign` |
+| 1 | **Cockpit** | [§1 Cockpit & Shell](./capability-reference.md#1-cockpit-and-shared-shell) | Cockpit ("Needs action now", "Waiting for a decision", wall display) & Decision Queue documented from draft PR #141 (screenshots pending merge); Executive Brief & Eddy dock `screens pending redesign` |
 | 2 | **Capacity** (RTDC, Flow 4D, Virtual Rounds) | [§2 Capacity](./capability-reference.md#2-capacity-rtdc-flow-4d-and-virtual-rounds) | `screens pending redesign` |
 | 3 | **Perioperative** | [§3 Perioperative](./capability-reference.md#3-perioperative) | `screens pending redesign` |
 | 4 | **Emergency** | [§4 Emergency](./capability-reference.md#4-emergency) | `screens pending redesign` |

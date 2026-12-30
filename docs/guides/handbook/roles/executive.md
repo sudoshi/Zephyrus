@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Hospital executives (COO, CNO, CMO, VP of Operations) and read-only operational observers.  
 **Scope:** Staff desktop web application and executive wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step instructions and screenshots will be added as each section's updated screens arrive).  
+**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(draft PR #141; screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -16,6 +16,23 @@ Hospital executives and read-only observers work primarily at the **Cockpit** an
 
 ---
 
+## Ready Now: Cockpit and Decision Queue
+
+*Documented from draft PR #141; screenshots will be added once merged.*
+
+### Reading the Cockpit ("Needs action now") & Wall Display
+1. Open **Cockpit** from the top bar. It opens with **Needs action now**, a ranked list of every measure outside its target band (most serious first).
+2. Each row shows the **measure**, its **value and target**, and the **recorded owner** (or **"Not recorded"**). Five rows appear first; select **"Show N more"** to reveal the rest.
+3. On desktop, each row lets you **open the domain** for deeper detail, **Acknowledge** an open alert to take ownership, or *(when Eddy is turned on)* start a **Draft**.
+4. On an **executive wall display**, **Needs action now** shows the same ranked list in larger type with **no controls**.
+
+### Checking the Decision Queue
+1. Look at **Waiting for a decision** beside **Needs action now** on the Cockpit to see pending approvals and open the queue, or go to **Decision Queue** under **Study > Overview** *(formerly Agent Inbox)*.
+2. Each item displays its **risk in words**, **owner**, and **waiting time**.
+3. Select **"Review and decide"** to view the supporting evidence. Authorized decision-makers can choose **"Approve"** or **"Reject"** (with an optional reason); if a read-only account cannot decide an item, Zephyrus states that and directs you to the item's owner or a supervisor.
+
+---
+
 ## Tasks by Domain
 
 ### 1. Cockpit
@@ -23,9 +40,9 @@ Hospital executives and read-only observers work primarily at the **Cockpit** an
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Monitor the Command Cockpit & wall display** *(Cockpit, including domain drill-downs and wall-display mode)* | How is the hospital performing today across capacity, ED, perioperative, flow, and quality alerts? | Your staff sign-in. Uses live hospital records (rehearsal environments and early rollouts label any demo sparklines or scorecards). | `screens pending redesign` |
-| **Read the Executive Brief** *(Executive Brief — Study > Analytics)* | What are the top operational risks, drivers, and recommended actions for leadership today? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
-| **Inspect governance drafts & decisions** *(Agent Inbox — Study > Analytics)* | Which operational or AI-assisted recommendations are pending or decided by operational leaders? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Monitor the Command Cockpit & wall display** *(Cockpit, including domain drill-downs and wall-display mode)* | How is the hospital performing today, and what needs action now across capacity, ED, perioperative, flow, and quality? | Your staff sign-in. Uses live hospital records (rehearsal environments and early rollouts label any demo sparklines or scorecards). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Read the Executive Brief** *(Executive Brief — Study > Overview)* | What are the top operational risks, drivers, and recommended actions for leadership today? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Inspect & decide governance drafts** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Which operational or AI-assisted recommendations are waiting for a decision, and what evidence backs them? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
 | **Ask Eddy for an executive briefing** *(Eddy dock in the top bar)* | Can Eddy summarize today's house-wide operational posture? | Your staff sign-in. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity

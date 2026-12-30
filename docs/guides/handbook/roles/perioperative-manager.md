@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Perioperative managers, operating room board runners, and operating room nurses.  
 **Scope:** Staff desktop web application and surgical suite wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step instructions and screenshots will be added as each section's updated screens arrive).  
+**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(draft PR #141; screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -11,7 +11,27 @@
 
 Perioperative leaders and OR nursing coordinators use Zephyrus to run live operating room status, manage block schedules and add-on cases, track first-case on-time starts and room turnovers, forecast surgical demand and staffing, and coordinate downstream PACU-to-inpatient bed availability with Capacity Operations.
 
-- **AI assistance (Eddy):** Off unless your hospital has turned it on. When on, Eddy summarizes OR delays or turnover outliers and drafts barrier or transport proposals for human approval in the Agent Inbox.
+- **AI assistance (Eddy):** Off unless your hospital has turned it on. When on, Eddy summarizes OR delays or turnover outliers and drafts barrier or transport proposals for human approval in the Decision Queue.
+
+---
+
+## Ready Now: Cockpit and Decision Queue
+
+*Documented from draft PR #141; screenshots will be added once merged.*
+
+### Working the Cockpit ("Needs action now")
+1. Open **Cockpit** from the top bar. It opens with **Needs action now**, a ranked list of measures outside their target band (most serious first).
+2. Each row shows the **measure**, its **value and target**, and the **recorded owner** (or **"Not recorded"**). Five rows appear first; select **"Show N more"** to reveal the rest.
+3. Take the next step directly from the row:
+   - Select **Open perioperative** (or another domain button) to jump into that area's detail.
+   - Select **Acknowledge** on an open alert to take ownership of it.
+   - Select **Draft** *(when Eddy is turned on)* to open a pre-filled proposal for review.
+4. On a **surgical suite wall display**, **Needs action now** shows the same ranked list with **no controls**.
+
+### Deciding Items in the Decision Queue
+1. Check **Waiting for a decision** beside **Needs action now** on the Cockpit to open the queue, or open **Decision Queue** under **Study > Overview** *(formerly Agent Inbox)*.
+2. Each item displays **risk in words**, **owner**, and **waiting time**.
+3. Select **"Review and decide"** to view the evidence, then choose **"Approve"** or **"Reject"** (with an optional reason).
 
 ---
 
@@ -22,8 +42,9 @@ Perioperative leaders and OR nursing coordinators use Zephyrus to run live opera
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Monitor the Perioperative Cockpit drill-down** *(Cockpit — Perioperative view)* | How is the OR suite tracking against today's schedule, on-time starts, turnovers, and PACU hold alerts? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). | `screens pending redesign` |
-| **Review shift briefs & pending actions** *(Executive Brief and Agent Inbox — Study > Analytics)* | Are there perioperative recommendations or cross-department flow drafts waiting for approval? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Monitor the Cockpit & wall display** *(Cockpit — including Perioperative detail)* | How is the OR suite tracking against today's targets, and what needs action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Read the shift Executive Brief** *(Executive Brief — Study > Overview)* | What are the top hospital-wide risks and drivers affecting surgical flow today? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Review & decide pending actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are there perioperative recommendations or cross-department flow drafts waiting for approval? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
 | **Ask Eddy for an OR summary or draft** *(Eddy dock in the top bar)* | Can Eddy summarize today's room delays, turnover outliers, or PACU bed holds? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity

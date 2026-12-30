@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Bed managers, house supervisors, capacity leads, and operations leaders.  
 **Scope:** Staff desktop web application and command-center wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step instructions and screenshots will be added as each section's updated screens arrive).  
+**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(draft PR #141; screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -11,8 +11,30 @@
 
 Bed managers, house supervisors, and capacity leads coordinate house-wide patient flow across the Emergency Department, inpatient units, perioperative recovery, and inter-facility transfers. You chair the daily **Global Huddle**, balance predicted bed supply against incoming demand, manage bed placements and red-stretch surge plans, and coordinate urgent transport escalations.
 
-- **Command-center wall displays:** Wall screens run the Cockpit in wall-display mode inside a dedicated signed-in display session.
-- **AI assistance (Eddy):** Off unless your hospital has turned it on. When on, Eddy can draft bed-placement, step-down cohort, transport, or surge-plan proposals — every proposal waits for human approval in the Agent Inbox.
+- **Command-center wall displays:** Wall screens show the same **Needs action now** list in larger type with **no controls**, running inside a dedicated signed-in display session.
+- **AI assistance (Eddy):** Off unless your hospital has turned it on. When on, Eddy can draft bed-placement, step-down cohort, transport, or surge-plan proposals — every proposal waits for human approval in the Decision Queue.
+
+---
+
+## Ready Now: Cockpit and Decision Queue
+
+*Documented from draft PR #141; screenshots will be added once merged.*
+
+### Working the Cockpit ("Needs action now")
+1. Open **Cockpit** from the top bar. It opens with **Needs action now**, a ranked list of every house-wide measure outside its target band (most serious first).
+2. Review each row's **measure**, **current value and target**, and **recorded owner** (or **"Not recorded"** if unassigned).
+3. Five rows display initially; select **"Show N more"** to expand the full house-wide list.
+4. Act directly from the row:
+   - **Open the domain** (such as **Open capacity**, **Open emergency**, or **Open flow and transport**) to inspect the underlying pressure.
+   - **Acknowledge** an open alert to take ownership and signal to unit leads that Capacity Operations is on it.
+   - **Draft** *(shown only when Eddy is turned on)* to draft a bed-placement, transport, or surge-plan proposal for human review.
+5. On **command-center wall displays**, **Needs action now** shows the same ranked list with **no controls**.
+
+### Deciding Items in the Decision Queue
+1. Check **Waiting for a decision** beside **Needs action now** on the Cockpit and open the queue, or navigate to **Decision Queue** under **Study > Overview** *(formerly Agent Inbox)*.
+2. Each row shows **risk in words**, **owner**, and **waiting time**.
+3. Select **"Review and decide"** to inspect the supporting evidence before taking action.
+4. Select **"Approve"** to authorize the action, or select **"Reject"**, add an optional reason, and confirm.
 
 ---
 
@@ -23,9 +45,9 @@ Bed managers, house supervisors, and capacity leads coordinate house-wide patien
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Monitor the Command Cockpit & wall display** *(Cockpit, including capacity, emergency, and flow drill-downs)* | Where is hospital capacity tightest right now, and which house-wide alerts have persisted? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo sparklines or scorecards). | `screens pending redesign` |
-| **Read the Executive Brief** *(Executive Brief — Study > Analytics)* | What are the top house-wide throughput risks, drivers, and active recommendations for this shift? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
-| **Review & decide drafted operational actions** *(Agent Inbox — Study > Analytics)* | Which proposed bed placements, barrier escalations, or surge plans are waiting for human approval? | Your staff sign-in (human web approval governance applies). Uses live hospital records. | `screens pending redesign` |
+| **Monitor the Command Cockpit & wall display** *(Cockpit, including capacity, emergency, and flow drill-downs)* | Where is hospital capacity tightest right now, and what needs action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo sparklines or scorecards). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Read the Executive Brief** *(Executive Brief — Study > Overview)* | What are the top house-wide throughput risks, drivers, and active recommendations for this shift? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Review & decide drafted operational actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Which proposed bed placements, barrier escalations, or surge plans are waiting for human approval? | Your staff sign-in (human web approval governance applies). Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
 | **Use Eddy for huddle prep & flow drafts** *(Eddy dock in the top bar)* | Can Eddy summarize cross-unit bottlenecks and draft a bed-placement or surge-plan recommendation? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity

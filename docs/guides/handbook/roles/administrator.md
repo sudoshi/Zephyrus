@@ -2,7 +2,7 @@
 
 **Who this guide is for:** System administrators, identity administrators, privilege administrators, facility administrators, cockpit policy stewards, AI governance stewards, compliance auditors, integration administrators/operators/approvers, data stewards, and care-pathway governance reviewers.  
 **Scope:** Staff desktop web administration, access governance, hospital branding, enterprise topology, AI governance, care-pathway governance, and the integration control plane.  
-**Status:** **Hospital Branding** documented below (ready in draft PR #140); remaining administration screens are **`screens pending redesign`** (step-by-step instructions and screenshots will be added as each section merges).  
+**Status:** **Hospital Branding** *(draft PR #140)* and **Cockpit & Decision Queue** *(draft PR #141)* documented below *(screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -44,6 +44,17 @@ Zephyrus divides administrative authority into focused least-privilege roles so 
 
 ---
 
+## Ready Now: Cockpit and Decision Queue
+
+*Documented from draft PR #141; screenshots will be added once merged.*
+
+1. **Cockpit ("Needs action now"):** Opens with a ranked list of measures outside their target band (most serious first). Each row shows the **measure**, its **value and target**, the **recorded owner** (or **"Not recorded"**), and the next steps: **open the domain**, **Acknowledge** (takes ownership of an open alert), and **Draft** *(when Eddy is turned on)*. Five rows show initially; **"Show N more"** reveals the rest.
+2. **Waiting for a decision:** Sits beside **Needs action now** on the desktop Cockpit and opens the decision queue.
+3. **Decision Queue** *(Study > Overview, formerly Agent Inbox)*: Lists each pending item with **risk in words**, **owner**, and **waiting time**. Select **"Review and decide"** to view the supporting evidence, then choose **"Approve"** or **"Reject"** with an optional reason.
+4. **Wall display:** Shows the same **Needs action now** list with **no controls**.
+
+---
+
 ## Tasks by Domain
 
 ### 1. Cockpit
@@ -51,7 +62,9 @@ Zephyrus divides administrative authority into focused least-privilege roles so 
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Verify Cockpit & Agent Inbox operation** *(Cockpit; Executive Brief and Agent Inbox — Study > Analytics)* | Are cockpit alert thresholds, wall-display mode, and human approval queues working as expected? | Your staff sign-in. Uses live hospital records (rehearsal environments label demo trend or scorecard fields). | `screens pending redesign` |
+| **Verify Cockpit & wall display operation** *(Cockpit)* | Are cockpit thresholds, "Needs action now" alerts, and wall-display mode working cleanly? | Your staff sign-in. Uses live hospital records (rehearsal environments label demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Verify Executive Brief** *(Executive Brief — Study > Overview)* | Is the daily leadership brief loading operational summaries and attribution cleanly? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Verify Decision Queue operation** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are pending decisions, evidence panels, and approve/reject governance controls operating as expected? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
 
 ### 5. Transport and Staffing
 *Technical details: [Capability Reference §5](../capability-reference.md#5-transport-and-staffing)*

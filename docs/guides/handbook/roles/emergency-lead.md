@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Emergency Department charge nurses, triage nurses, and emergency physicians.  
 **Scope:** Staff desktop web application and ED charge wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step instructions and screenshots will be added as each section's updated screens arrive).  
+**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(draft PR #141; screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -12,7 +12,27 @@
 Emergency Department leaders use Zephyrus to track live crowding (NEDOCS), triage acuity (ESI 1–5), active treatment bays, inpatient boarding pressure, STAT imaging and laboratory dependencies, upcoming arrival and acuity forecasts, and — where your hospital has turned it on — direct Hospital-at-Home referrals for stable ED patients.
 
 - **Clinical safety notice:** Triage and treatment boards never simulate patient names, vital signs, or diagnoses. Unrecorded triage acuity displays "No ESI recorded".
-- **AI assistance (Eddy):** Off unless your hospital has turned it on. When on, Eddy can draft surge-plan or barrier proposals, which always wait for human approval in the Agent Inbox.
+- **AI assistance (Eddy):** Off unless your hospital has turned it on. When on, Eddy can draft surge-plan or barrier proposals, which always wait for human approval in the Decision Queue.
+
+---
+
+## Ready Now: Cockpit and Decision Queue
+
+*Documented from draft PR #141; screenshots will be added once merged.*
+
+### Working the Cockpit ("Needs action now")
+1. Open **Cockpit** from the top bar. It opens with **Needs action now**, a ranked list of measures outside their target band (most serious first).
+2. Each row shows the **measure**, its **value and target**, and the **recorded owner** (or **"Not recorded"**). Five rows appear first; select **"Show N more"** to reveal the rest.
+3. Act from the row:
+   - Select **Open emergency** (or another domain button) to inspect the underlying crowding or boarding detail.
+   - Select **Acknowledge** on an open alert to take ownership of it.
+   - Select **Draft** *(when Eddy is turned on)* to draft a surge or barrier proposal for human review.
+4. On an **ED charge wall display**, **Needs action now** shows the same ranked list with **no controls**.
+
+### Deciding Items in the Decision Queue
+1. Use **Waiting for a decision** beside **Needs action now** on the Cockpit to open the queue, or go to **Decision Queue** under **Study > Overview** *(formerly Agent Inbox)*.
+2. Each waiting item shows **risk in words**, **owner**, and **waiting time**.
+3. Select **"Review and decide"** to view the supporting evidence, then choose **"Approve"** or **"Reject"** (with an optional reason).
 
 ---
 
@@ -23,8 +43,9 @@ Emergency Department leaders use Zephyrus to track live crowding (NEDOCS), triag
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Monitor the Emergency Cockpit drill-down** *(Cockpit — Emergency view)* | What is our live NEDOCS crowding level, waiting-room count, boarding count, and walkout risk? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). | `screens pending redesign` |
-| **Review shift briefs & pending actions** *(Executive Brief and Agent Inbox — Study > Analytics)* | Are there pending surge or bed-placement recommendations needing ED leadership review? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Monitor the Cockpit & wall display** *(Cockpit — including Emergency detail)* | What is our live NEDOCS crowding level, boarding pressure, and what needs action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Read the shift Executive Brief** *(Executive Brief — Study > Overview)* | What house-wide pressures and recommendations are active for this shift? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Review & decide pending actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are there pending surge or bed-placement recommendations needing ED leadership review? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
 | **Ask Eddy for an ED shift briefing or surge draft** *(Eddy dock in the top bar)* | Can Eddy summarize current ED bottlenecks or draft a surge-plan recommendation? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity

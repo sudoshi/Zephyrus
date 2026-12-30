@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Charge nurses, bedside nurses, hospitalists, intensivists, case managers, and discharge coordinators.  
 **Scope:** Staff desktop web application and unit wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step instructions and screenshots will be added as each section's updated screens arrive).  
+**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(draft PR #141; screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -12,7 +12,29 @@
 Unit clinical leaders and inpatient care teams use Zephyrus to run unit and service discharge huddles, track bed readiness, clear discharge barriers, request patient transport, follow ancillary turnaround delays, and — where your hospital has turned them on — join Virtual Rounds, refer stable patients to Hospital-at-Home, and answer patient messages.
 
 - **Clinical boundary:** Operational boards support flow and coordination; they never replace the clinical chart in your EHR. Unrecorded patient fields read "Not recorded" (in rehearsal environments, any filled-in demo fields are clearly labeled on screen).
-- **AI assistance (Eddy):** Off unless your hospital has turned it on. When on, Eddy only drafts recommendations for a human leader to review and approve in the Agent Inbox — it never changes bed assignments or patient records on its own.
+- **AI assistance (Eddy):** Off unless your hospital has turned it on. When on, Eddy only drafts recommendations for a human leader to review and approve in the Decision Queue — it never changes bed assignments or patient records on its own.
+
+---
+
+## Ready Now: Cockpit and Decision Queue
+
+*Documented from draft PR #141; screenshots will be added once merged.*
+
+### Working the Cockpit ("Needs action now")
+1. Open **Cockpit** from the top bar. The screen opens with **Needs action now**, a ranked list of measures outside their target band (most serious first).
+2. Scan each row for the **measure**, its **current value and target**, and the **recorded owner** (shown as **"Not recorded"** if no one owns it yet).
+3. Five rows appear first. Select **"Show N more"** to reveal the rest of the list.
+4. Use the row controls to take the next step:
+   - **Open the domain** (such as **Open capacity** or **Open flow and transport**) to inspect the underlying detail.
+   - **Acknowledge** on an open alert to take ownership so the rest of the hospital sees who is handling it.
+   - **Draft** *(shown only when Eddy is turned on)* to open a pre-filled proposal for your review.
+5. On a **unit wall display**, **Needs action now** shows the same ranked list in larger type with **no controls**.
+
+### Deciding Items in the Decision Queue
+1. From the Cockpit, look at **Waiting for a decision** beside **Needs action now** to see pending items, then open the queue — or go to **Decision Queue** under **Study > Overview** *(formerly Agent Inbox)*.
+2. Each waiting item shows its **risk in words**, **owner**, and **waiting time**.
+3. Select **"Review and decide"** to read the supporting evidence for that proposal.
+4. Choose **"Approve"** to accept it, or choose **"Reject"**, enter an optional reason, and confirm the rejection.
 
 ---
 
@@ -24,8 +46,8 @@ Unit clinical leaders and inpatient care teams use Zephyrus to run unit and serv
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
 | **Sign in & manage your account** *(Sign In, Change Password, User Profile in user menu)* | How do I sign in, update a required password, or review my account profile? | Your staff sign-in. Single sign-on is off unless your hospital has turned it on. | `screens pending redesign` |
-| **Monitor your unit on the Command Cockpit** *(Cockpit)* | What is my unit's current occupancy, alert level, and throughput posture? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). | `screens pending redesign` |
-| **Review & approve drafted actions** *(Agent Inbox — Study > Analytics)* | Are there drafted barrier flags or flow actions waiting for human sign-off? | Your staff sign-in (human approval rules apply in the web session). Uses live hospital records. | `screens pending redesign` |
+| **Monitor your unit on the Command Cockpit & wall display** *(Cockpit)* | What is my unit's current occupancy, alert level, and what needs action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Review & decide drafted actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are there drafted barrier flags or flow actions waiting for human sign-off? | Your staff sign-in (human approval rules apply in the web session). Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
 | **Ask Eddy for a unit briefing or draft** *(Eddy dock in the top bar)* | Can Eddy summarize unit discharge blockers or draft a barrier/transport recommendation? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity
