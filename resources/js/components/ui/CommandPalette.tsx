@@ -40,7 +40,7 @@ export function CommandPalette() {
   return (
     <Dialog open={open} onClose={setOpen} aria-label="Search Zephyrus" className="fixed inset-0 z-[90]">
       <div className="modal-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />
-      <DialogPanel className="z-glass z-sheet z-search fixed left-1/2 top-[12dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 overflow-hidden">
+      <DialogPanel className="z-raised z-sheet z-search fixed left-1/2 top-[12dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 overflow-hidden">
         <Command className="text-healthcare-text-primary dark:text-healthcare-text-primary-dark" label="Command Palette">
           <Command.Input
             className="w-full border-b border-healthcare-border dark:border-healthcare-border-dark bg-transparent px-4 py-3 text-sm text-inherit placeholder:text-healthcare-text-secondary dark:placeholder:text-healthcare-text-secondary-dark outline-none"

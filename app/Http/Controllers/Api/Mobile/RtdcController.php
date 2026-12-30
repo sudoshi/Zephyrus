@@ -70,7 +70,7 @@ class RtdcController extends Controller
         $occupied = (int) $rows->sum('occupied');
         $staffed = (int) $rows->sum('staffed_bed_count');
 
-        $netBedNeed = (int) RtdcPrediction::where('service_date', now()->toDateString())
+        $netBedNeed = (int) RtdcPrediction::physicalBeds()->where('service_date', now()->toDateString())
             ->where('horizon', 'by_2pm')
             ->where('is_deleted', false)
             ->sum('bed_need');

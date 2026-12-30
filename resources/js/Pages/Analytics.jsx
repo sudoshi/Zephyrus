@@ -304,7 +304,7 @@ function SectionNav({ activeKey }) {
                         href={item.href}
                         className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                             active
-                                ? 'border-healthcare-primary bg-healthcare-primary text-white dark:border-healthcare-primary-dark dark:bg-healthcare-primary-dark'
+                                ? 'border-healthcare-primary bg-healthcare-primary text-healthcare-on-fill dark:text-healthcare-on-fill-dark dark:border-healthcare-primary-dark dark:bg-healthcare-primary-dark'
                                 : 'border-healthcare-border bg-healthcare-surface text-healthcare-text-secondary hover:bg-healthcare-hover hover:text-healthcare-text-primary dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark dark:text-healthcare-text-secondary-dark dark:hover:bg-healthcare-hover-dark dark:hover:text-healthcare-text-primary-dark'
                         }`}
                     >
@@ -806,7 +806,7 @@ function GraphRecommendationsPanel({ recommendations, summary, onLifecycleChange
                                                 `${recommendation.recommendationUuid}:complete`,
                                                 () => axios.post(`/api/ops/actions/${action.actionId}/complete`, { note: 'Completed from Operations Intelligence review.' }),
                                             )}
-                                            className="inline-flex min-h-[34px] items-center gap-2 rounded-lg bg-healthcare-primary px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-healthcare-primary-hover disabled:cursor-not-allowed disabled:opacity-60 dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary"
+                                            className="inline-flex min-h-[34px] items-center gap-2 rounded-lg bg-healthcare-primary px-3 py-2 text-xs font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark transition-colors hover:bg-healthcare-primary-hover disabled:cursor-not-allowed disabled:opacity-60 dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary"
                                         >
                                             <ClipboardCheck className="h-4 w-4" />
                                             Complete
@@ -1096,7 +1096,7 @@ export default function Analytics({ section = 'hub' }) {
                         </Link>
                         <Link
                             href="/improvement/pdsa"
-                            className="inline-flex min-h-[36px] items-center gap-2 rounded-lg bg-healthcare-primary px-3 py-2 text-sm font-medium text-white hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary"
+                            className="inline-flex min-h-[36px] items-center gap-2 rounded-lg bg-healthcare-primary px-3 py-2 text-sm font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary"
                         >
                             <RefreshCcw className="h-4 w-4" />
                             PDSA

@@ -36,4 +36,14 @@ class RtdcPrediction extends Model
     {
         return $this->hasMany(RtdcPlan::class, 'rtdc_prediction_id', 'rtdc_prediction_id')->where('is_deleted', false);
     }
+
+    /**
+     * Predictions for units with physical beds. The home virtual ward stores a
+     * forecast in the same table (home-eligible patients against free home
+     * slots); it is reported on its own and never added to the house bed need.
+     */
+    public function scopePhysicalBeds($query)
+    {
+        return $query->whereIn('unit_id', Unit::query()->where('type', '!=', 'virtual_home')->select('unit_id'));
+    }
 }

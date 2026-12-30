@@ -584,7 +584,7 @@ function AccessScopePanel({ user, scopes, options, disabled }: {
                                 disabled={grantForm.processing
                                     || grantForm.data.grant_reason.trim().length < 10
                                     || (grantForm.data.organization_id === '' && grantForm.data.facility_id === '')}
-                                className="rounded-md bg-healthcare-info px-3 py-2 text-sm font-semibold text-white disabled:opacity-50 dark:bg-healthcare-info-dark"
+                                className="rounded-md bg-healthcare-info px-3 py-2 text-sm font-semibold text-healthcare-on-fill dark:text-healthcare-on-fill-dark disabled:opacity-50 dark:bg-healthcare-info-dark"
                             >
                                 Grant scope
                             </button>
@@ -714,7 +714,7 @@ function CapabilityPanel({ user, authorization, disabled }: {
                         <button
                             type="submit"
                             disabled={grantForm.processing || grantForm.data.capability === ''}
-                            className="rounded-md bg-healthcare-info px-3 py-2 text-sm font-semibold text-white disabled:opacity-50 dark:bg-healthcare-info-dark"
+                            className="rounded-md bg-healthcare-info px-3 py-2 text-sm font-semibold text-healthcare-on-fill dark:text-healthcare-on-fill-dark disabled:opacity-50 dark:bg-healthcare-info-dark"
                         >
                             Grant capability
                         </button>
@@ -933,7 +933,7 @@ export default function Edit({
                                     <button
                                         type="submit"
                                         disabled={processing || Boolean(user.identity_purged_at)}
-                                        className="inline-flex items-center px-4 py-2 bg-healthcare-info dark:bg-healthcare-info-dark text-white rounded-md hover:bg-healthcare-info-dark dark:hover:bg-healthcare-info transition-colors duration-300 disabled:opacity-50"
+                                        className="inline-flex items-center px-4 py-2 bg-healthcare-info dark:bg-healthcare-info-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark rounded-md hover:bg-healthcare-info-dark dark:hover:bg-healthcare-info transition-colors duration-300 disabled:opacity-50"
                                     >
                                         Update User
                                     </button>

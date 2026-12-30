@@ -362,6 +362,8 @@ class CommandCenterDataService
         $rows = DB::table('prod.rtdc_predictions')
             ->whereBetween('service_date', [$start->toDateString(), Carbon::today()->toDateString()])
             ->where('is_deleted', false)
+            // The home virtual ward is reported separately, not as physical bed need.
+            ->whereNotIn('unit_id', DB::table('prod.units')->where('type', 'virtual_home')->select('unit_id'))
             ->selectRaw(
                 'service_date,
                  SUM(bed_need) AS bed_need,

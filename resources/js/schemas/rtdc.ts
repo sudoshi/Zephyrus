@@ -61,6 +61,7 @@ export const barrierSchema = z.object({
   reason_code: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   owner: z.string().nullable().optional(),
+  opened_at: z.string().nullable().optional(),
   status: z.enum(['open', 'resolved']),
 });
 export type Barrier = z.infer<typeof barrierSchema>;
@@ -86,6 +87,8 @@ export const bedRequestSchema = z.object({
   isolation_required: z.enum(['none', 'contact', 'droplet', 'airborne']),
   required_unit_type: z.enum(['any', 'med_surg', 'icu', 'step_down']),
   status: z.enum(['pending', 'placed', 'cancelled']),
+  // Already in the response; needed to show how long each patient has waited.
+  created_at: z.string().nullable().optional(),
 });
 export type BedRequest = z.infer<typeof bedRequestSchema>;
 

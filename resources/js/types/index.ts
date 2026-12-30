@@ -1,3 +1,5 @@
+import type { Branding } from '@/Components/Branding/branding';
+
 export interface User {
   id: number;
   username: string;
@@ -11,6 +13,8 @@ export interface User {
 }
 
 export interface PageProps {
+  /** Hospital branding; absent only on responses that predate it. */
+  branding?: Branding;
   auth: {
     user: User | null;
     roles?: string[];

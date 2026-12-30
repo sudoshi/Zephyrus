@@ -69,7 +69,7 @@ const StatusBadge = ({ status, tone }) => {
 };
 
 const ReadinessChip = ({ axis, countLabel }) => {
-    if (!axis) return <span className="text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">Unavailable</span>;
+    if (!axis) return <span className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">Unavailable</span>;
 
     const stale = axis.freshness?.status !== 'fresh';
     const state = stale ? 'unknown' : axis.state;
@@ -291,7 +291,7 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = []
                                                                 ))}
                                                             </div>
                                                         ) : (
-                                                            <span className="text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">
+                                                            <span className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">
                                                                 None
                                                             </span>
                                                         )}

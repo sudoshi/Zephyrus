@@ -6,6 +6,7 @@ use App\Models\Bed;
 use App\Models\BedRequest;
 use App\Models\Encounter;
 use App\Models\Unit;
+use App\Rtdc\Optimizer\BedFeasibility;
 use App\Rtdc\Optimizer\HeuristicBedAssignmentOptimizer;
 use App\Services\AcuityService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -41,6 +42,46 @@ class HeuristicOptimizerTest extends TestCase
         $excludedIds = array_map(fn ($e) => $e->bedId, $result->excluded);
         $this->assertContains($msBed->bed_id, $excludedIds);
         $this->assertContains($icuBed->bed_id, $excludedIds);
+    }
+
+    public function test_beds_on_a_retired_unit_are_never_offered_or_accepted(): void
+    {
+        $open = Unit::create(['name' => '5 East', 'type' => 'med_surg', 'staffed_bed_count' => 10, 'ratio_floor' => 5]);
+        $retired = Unit::create(['name' => 'Old 5 East', 'type' => 'med_surg', 'staffed_bed_count' => 10, 'ratio_floor' => 5]);
+        $retired->forceFill(['is_deleted' => true])->save();
+
+        $openBed = Bed::create(['unit_id' => $open->unit_id, 'label' => '5E-01', 'status' => 'available']);
+        $retiredBed = Bed::create(['unit_id' => $retired->unit_id, 'label' => 'X5E-01', 'status' => 'available']);
+
+        $req = BedRequest::create(['patient_ref' => 'p', 'source' => 'ed', 'acuity_tier' => 1, 'isolation_required' => 'none', 'required_unit_type' => 'any']);
+        $result = $this->optimizer()->recommend($req);
+
+        $this->assertSame([$openBed->bed_id], array_map(fn ($r) => $r->bedId, $result->recommendations));
+        // The accept path re-checks the same rule, whatever the client sends.
+        $this->assertNotNull(app(BedFeasibility::class)->violation($req, $retiredBed->load('unit')));
+    }
+
+    public function test_a_request_for_any_unit_is_only_offered_inpatient_beds(): void
+    {
+        $beds = [];
+        foreach (['med_surg', 'icu', 'step_down', 'periop', 'ed', 'virtual_home'] as $type) {
+            $unit = Unit::create(['name' => $type, 'type' => $type, 'staffed_bed_count' => 10, 'ratio_floor' => 5]);
+            $beds[$type] = Bed::create(['unit_id' => $unit->unit_id, 'label' => $type.'-01', 'status' => 'available']);
+        }
+
+        $req = BedRequest::create(['patient_ref' => 'p', 'source' => 'ed', 'acuity_tier' => 1, 'isolation_required' => 'none', 'required_unit_type' => 'any']);
+        $result = $this->optimizer()->recommend($req);
+
+        $offered = array_map(fn ($r) => $r->bedId, $result->recommendations);
+        sort($offered);
+        $expected = [$beds['med_surg']->bed_id, $beds['icu']->bed_id, $beds['step_down']->bed_id];
+        sort($expected);
+        $this->assertSame($expected, $offered);
+
+        // An operating room, an ED bay and a home slot are refused on accept too.
+        foreach (['periop', 'ed', 'virtual_home'] as $type) {
+            $this->assertNotNull(app(BedFeasibility::class)->violation($req, $beds[$type]->load('unit')), $type);
+        }
     }
 
     public function test_unsafe_unit_is_pruned(): void

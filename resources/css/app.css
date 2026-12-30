@@ -1,8 +1,9 @@
-/* Acumenus Clinical Design System Tokens */
+/* Design tokens (Aetheris) */
 @import './tokens-base.css';
 @import './tokens-dark.css';
 @import './tokens-light.css';
 @import './components/focus.css';
+@import './components/shell.css';
 @import './auth.css';
 
 /* Import ReactFlow styles */
@@ -15,64 +16,62 @@
 
 :root {
   color-scheme: dark;
-  
-  /* Core healthcare colors */
-  --healthcare-primary: #2563EB;      /* Deep blue for Hospital */
-  --healthcare-primary-dark: #3B82F6;
-  
-  --healthcare-purple: #7C3AED;       /* Purple for Transition */
-  --healthcare-purple-dark: #8B5CF6;
-  
-  --healthcare-orange: #F97316;       /* Orange for Home Setup */
-  --healthcare-orange-dark: #FB923C;
-  
-  --healthcare-success: #059669;      /* light: saturated green reads on white */
-  --healthcare-success-dark: #2DD4BF; /* dark: DESIGN.md teal */
-  
-  --healthcare-teal: #0D9488;         /* Teal for Monitoring */
-  --healthcare-teal-dark: #14B8A6;
 
-  /* Supporting colors */
-  --healthcare-warning: #D97706;
-  --healthcare-warning-dark: #E5A84B;  /* dark: DESIGN.md amber */
-  --healthcare-critical: #DC2626;
-  --healthcare-critical-dark: #E85A6B; /* dark: DESIGN.md coral */
-  --healthcare-info: #0284C7;
-  --healthcare-info-dark: #60A5FA;     /* dark: DESIGN.md sky */
-  --healthcare-accent: #2563EB;
-  --healthcare-accent-dark: #3B82F6;
-  
-  /* Chart and visualization colors */
-  --color-gray-100: #f3f4f6;
-  --color-gray-200: #e5e7eb;
-  --color-gray-300: #d1d5db;
-  --color-gray-400: #9ca3af;
-  --color-gray-500: #6b7280;
-  --color-gray-600: #4b5563;
-  --color-gray-700: #374151;
-  --color-gray-800: #1f2937;
-  --color-gray-900: #111827;
+  /* Colour variables for SVG and chart fills. They track the theme, so
+     var(--healthcare-critical) always equals the Tailwind class of the same
+     name in the active theme. The `-dark` twins exist for older code that
+     picks a value by theme itself. Values mirror tokens-light/dark.css. */
+  --healthcare-primary: #006397;
+  --healthcare-primary-dark: #38bdf8;
+  --healthcare-purple: #6236ab;
+  --healthcare-purple-dark: #c4afff;
+  --healthcare-orange: #883704;
+  --healthcare-orange-dark: #ffa369;
+  --healthcare-teal: #0e6679;
+  --healthcare-teal-dark: #66c9db;
+  --healthcare-success: #00583f;
+  --healthcare-success-dark: #2ee6a6;
+  --healthcare-warning: #774100;
+  --healthcare-warning-dark: #f5b041;
+  --healthcare-critical: #a50f39;
+  --healthcare-critical-dark: #ff8295;
+  --healthcare-info: #005683;
+  --healthcare-info-dark: #54c9ff;
+  --healthcare-accent: #005683;
+  --healthcare-accent-dark: #54c9ff;
+
+  /* Neutral ramp for chart axes and grids */
+  --color-gray-100: #e3e9f1;
+  --color-gray-200: #ccd3db;
+  --color-gray-300: #bfc8d2;
+  --color-gray-400: #8a9bb0;
+  --color-gray-500: #687e97;
+  --color-gray-600: #435972;
+  --color-gray-700: #354c66;
+  --color-gray-800: #1c2c40;
+  --color-gray-900: #101d2e;
 }
 
-/* Dark mode color variables */
 .dark {
-  /* §7: in dark mode the status vars track the DESIGN.md rationed-urgency
-     vocabulary so chart/SVG fills (var(--healthcare-*)) match the Tailwind
-     healthcare-*-dark classes and the --critical/--success CSS vars. */
-  --healthcare-success: #2DD4BF;
-  --healthcare-warning: #E5A84B;
-  --healthcare-critical: #E85A6B;
-  --healthcare-info: #60A5FA;
+  --healthcare-primary: #38bdf8;
+  --healthcare-purple: #c4afff;
+  --healthcare-orange: #ffa369;
+  --healthcare-teal: #66c9db;
+  --healthcare-success: #2ee6a6;
+  --healthcare-warning: #f5b041;
+  --healthcare-critical: #ff8295;
+  --healthcare-info: #54c9ff;
+  --healthcare-accent: #54c9ff;
 
-  --color-gray-100: #1f2937;
-  --color-gray-200: #374151;
-  --color-gray-300: #4b5563;
-  --color-gray-400: #6b7280;
-  --color-gray-500: #9ca3af;
-  --color-gray-600: #d1d5db;
-  --color-gray-700: #e5e7eb;
-  --color-gray-800: #f3f4f6;
-  --color-gray-900: #f9fafb;
+  --color-gray-100: #161f2c;
+  --color-gray-200: #2b3746;
+  --color-gray-300: #354355;
+  --color-gray-400: #637f9e;
+  --color-gray-500: #8296af;
+  --color-gray-600: #9ab0c7;
+  --color-gray-700: #b3c6db;
+  --color-gray-800: #d5e2f0;
+  --color-gray-900: #eaf2fb;
 }
 
 /* Base styles */
@@ -96,11 +95,6 @@
 
   body {
     @apply min-h-screen;
-  }
-
-  /* Improved focus styles for accessibility */
-  :focus-visible:not(.guest-page :focus-visible) {
-    @apply outline-none ring-2 ring-healthcare-primary ring-offset-2;
   }
 
   /* Smooth transitions for dark mode (exclude guest pages for clean animations) */
@@ -148,22 +142,20 @@
     }
   }
 
-  /* Links.
-     The dark link color is the lighter blue accent (#60A5FA), not
-     primary-dark (#3B82F6): #3B82F6 only reaches 3.98:1 on the standard dark
-     surface (#1E293B) and fails WCAG 2.2 AA (1.4.3), whereas #60A5FA clears
-     5.75:1 there and 7:1+ on the page background. Light primary (#2563EB) on
-     white is 5.17:1 and already compliant. */
-  a:not(.guest-page a) {
-    @apply text-healthcare-primary hover:text-healthcare-primary-hover dark:text-healthcare-accent-dark;
+  /* Links. :where() keeps this at element specificity so a colour utility on
+     a link (for example a filled tab) wins; with a bare :not() the selector
+     outranked every utility and hid the label of filled links. */
+  a:where(:not(.guest-page a)) {
+    @apply text-healthcare-primary hover:text-healthcare-primary-hover dark:text-healthcare-primary-dark dark:hover:text-healthcare-primary-hover-dark;
   }
 
   /* Form elements */
   input:not(.guest-page input), select:not(.guest-page select), textarea:not(.guest-page textarea) {
-    @apply bg-healthcare-surface dark:bg-healthcare-surface-dark;
-    @apply border-healthcare-border dark:border-healthcare-border-dark;
+    /* Fields are inset wells with a 3:1 edge */
+    @apply bg-healthcare-well dark:bg-healthcare-well-dark;
+    @apply border-healthcare-border-control dark:border-healthcare-border-control-dark;
     @apply text-healthcare-text-primary dark:text-healthcare-text-primary-dark;
-    @apply rounded-md shadow-sm;
+    @apply rounded-md shadow-inset;
   }
 
   /* Reduced motion for accessibility */
@@ -201,9 +193,10 @@
   }
 
   .healthcare-panel {
-    @apply bg-healthcare-panel dark:bg-healthcare-panel-dark;
+    @apply bg-healthcare-surface dark:bg-healthcare-surface-dark;
     @apply rounded-lg shadow-sm;
     @apply p-4;
+    @apply border border-healthcare-border dark:border-healthcare-border-dark;
   }
 
   /* ---- Modal / dialog scrim ----------------------------------------------
@@ -216,25 +209,20 @@
   .modal-backdrop {
     position: fixed;
     inset: 0;
-    background-color: rgb(15 23 42 / 0.62); /* slate-900 @ 62% */
+    background-color: var(--scrim);
   }
 
-  .dark .modal-backdrop {
-    background-color: rgb(15 23 42 / 0.80); /* surface-base-dark #0F172A @ 80% */
-  }
-
-  /* Canonical solid modal panel: a real surface (bg + border + radius) with
-     floating elevation. Apply to any dialog panel so content never sits on a
-     transparent box. Floating elements earn shadow-lg per the elevation system. */
+  /* Canonical modal panel: an opaque elevated surface with a control-weight
+     edge and floating elevation. */
   .modal-surface {
-    @apply bg-healthcare-surface dark:bg-healthcare-surface-dark;
-    @apply border border-healthcare-border dark:border-healthcare-border-dark;
-    @apply rounded-lg shadow-lg;
+    @apply bg-healthcare-surface-elevated dark:bg-healthcare-surface-elevated-dark;
+    @apply border border-healthcare-border-control dark:border-healthcare-border-control-dark;
+    @apply rounded-xl shadow-float;
   }
 
   .healthcare-button {
-    @apply bg-healthcare-primary hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark;
-    @apply text-white font-medium;
+    @apply bg-healthcare-primary hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary-hover-dark;
+    @apply text-healthcare-on-fill dark:text-healthcare-on-fill-dark font-semibold;
     @apply rounded-md px-4 py-2;
     @apply transition-all duration-200;
     @apply flex items-center justify-center gap-2;

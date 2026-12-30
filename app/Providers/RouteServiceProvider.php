@@ -46,6 +46,14 @@ class RouteServiceProvider extends ServiceProvider
             )->by('credential:'.$request->ip().':'.$principalRef);
         });
 
+        // Branding saves keep their own counter. The unnamed throttle counts
+        // per user across every route, so ordinary page activity would use
+        // up an administrator's allowance.
+        RateLimiter::for('branding-write', fn (Request $request) => Limit::perMinute(20)
+            ->by('branding-write:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        RateLimiter::for('branding-asset', fn (Request $request) => Limit::perMinute(240)
+            ->by('branding-asset:'.$request->ip()));
+
         RateLimiter::for('web-api', fn (Request $request) => Limit::perMinute(
             (int) config('ingress.rate_limits.web_api_per_minute', 120),
         )->by('web:'.($request->user()?->getAuthIdentifier() ?: $request->ip())));

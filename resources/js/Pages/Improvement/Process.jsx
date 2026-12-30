@@ -215,7 +215,7 @@ const Process = ({ savedLayout, sampleEvidence = false }) => {
                 <p className="text-sm">{error}</p>
                 <button 
                   onClick={() => fetchData(selectedMap)}
-                  className="mt-3 px-4 py-2 bg-healthcare-primary dark:bg-healthcare-primary-dark text-white rounded hover:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary transition-colors"
+                  className="mt-3 px-4 py-2 bg-healthcare-primary dark:bg-healthcare-primary-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark rounded hover:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary transition-colors"
                 >
                   Retry
                 </button>
@@ -285,7 +285,7 @@ const Process = ({ savedLayout, sampleEvidence = false }) => {
                 {/* Floating action button for resetting layout */}
                 <button
                   onClick={() => diagramRef.current?.resetLayout()}
-                  className="absolute bottom-4 right-4 p-3 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark text-white shadow-lg hover:bg-healthcare-primary-hover dark:hover:bg-healthcare-primary-dark-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-healthcare-primary dark:focus:ring-healthcare-primary-dark transition-colors duration-200"
+                  className="absolute bottom-4 right-4 p-3 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark shadow-lg hover:bg-healthcare-primary-hover dark:hover:bg-healthcare-primary-hover-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-healthcare-primary dark:focus:ring-healthcare-primary-dark transition-colors duration-200"
                   title="Reset Layout"
                 >
                   <Icon icon="lucide:refresh-cw" className="h-5 w-5" />
@@ -327,7 +327,7 @@ const Process = ({ savedLayout, sampleEvidence = false }) => {
                 The requested tab does not exist.
               </p>
               <button 
-                className="mt-4 px-4 py-2 bg-healthcare-primary dark:bg-healthcare-primary-dark text-white rounded-md hover:bg-healthcare-primary-hover dark:hover:bg-healthcare-primary-dark-hover"
+                className="mt-4 px-4 py-2 bg-healthcare-primary dark:bg-healthcare-primary-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark rounded-md hover:bg-healthcare-primary-hover dark:hover:bg-healthcare-primary-hover-dark"
                 onClick={() => handleTabChange('process-map')}
               >
                 Go to Process Maps

@@ -259,6 +259,63 @@ class CockpitSnapshotSectionsTest extends TestCase
         $this->assertNotNull($nedocs['openedAt'] ?? null);
     }
 
+    public function test_attention_lists_every_visible_breach_ranked_with_its_recorded_owner(): void
+    {
+        $payload = app(SnapshotBuilder::class)->build();
+        $attention = collect($payload['attention']);
+
+        // Every tile or OKR outside its band is listed, alert template or not.
+        $visible = collect($payload['domains'])->flatMap(fn (array $domain): array => $domain['tiles'])
+            ->concat($payload['okrs'])
+            ->filter(fn (array $metric): bool => in_array($metric['status'], ['warn', 'crit'], true))
+            ->pluck('key')->unique()->sort()->values()->all();
+        $this->assertSame($visible, $attention->pluck('key')->sort()->values()->all());
+        $this->assertGreaterThan(count($payload['alerts']), $attention->count());
+
+        // Breaches come before warnings.
+        $statuses = $attention->pluck('status')->all();
+        $firstWarn = array_search('warn', $statuses, true);
+        if ($firstWarn !== false) {
+            $this->assertNotContains('crit', array_slice($statuses, $firstWarn));
+        }
+
+        $nedocs = $attention->firstWhere('key', 'ed.nedocs');
+        $this->assertSame('crit', $nedocs['status']);
+        $this->assertSame('ed', $nedocs['domain']);
+        $this->assertTrue($nedocs['paged']);
+        $this->assertSame(
+            DB::table('ops.metric_definitions')->where('metric_key', 'ed.nedocs')->value('owner'),
+            $nedocs['owner'],
+        );
+
+        // A measure with no recorded owner says so with null, never a guess.
+        foreach ($attention as $item) {
+            $recorded = DB::table('ops.metric_definitions')->where('metric_key', $item['key'])->value('owner');
+            $this->assertSame($recorded !== null && trim($recorded) !== '' ? trim($recorded) : null, $item['owner'], $item['key']);
+        }
+    }
+
+    public function test_attention_names_a_breach_while_its_alert_is_still_held_back(): void
+    {
+        config(['cockpit.alerts.open_holds' => 2, 'cockpit.alerts.min_reconcile_interval' => 0]);
+
+        $builder = app(SnapshotBuilder::class);
+
+        // The damped alert set is empty on the first snapshot, but the breach
+        // is real and visible, so the attention list already names it.
+        $first = $builder->refresh();
+        $this->assertSame([], $first['alerts']);
+        $held = collect($first['attention'])->firstWhere('key', 'ed.nedocs');
+        $this->assertSame('crit', $held['status']);
+        $this->assertArrayNotHasKey('alertId', $held);
+
+        // Once the alert opens, its id and age ride on the same item.
+        $second = $builder->refresh();
+        $open = collect($second['attention'])->firstWhere('key', 'ed.nedocs');
+        $this->assertNotNull($open['openedAt'] ?? null);
+        $this->assertNotNull($open['action'] ?? null);
+    }
+
     public function test_hide_demo_domains_flag_keeps_now_live_domains_visible(): void
     {
         // Post-P7 every operational domain is live, so the D5 hide-demo flag

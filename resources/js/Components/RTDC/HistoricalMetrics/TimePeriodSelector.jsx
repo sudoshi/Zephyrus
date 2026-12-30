@@ -19,7 +19,7 @@ const TimePeriodSelector = ({ selectedPeriod, onPeriodChange }) => {
                         onClick={() => onPeriodChange(period.key)}
                         className={`px-3 py-1 text-sm rounded-md transition-colors duration-150 ${
                             selectedPeriod === period.key
-                                ? 'bg-healthcare-primary text-white dark:bg-healthcare-primary-dark'
+                                ? 'bg-healthcare-primary text-healthcare-on-fill dark:text-healthcare-on-fill-dark dark:bg-healthcare-primary-dark'
                                 : 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark hover:bg-healthcare-surface dark:hover:bg-healthcare-surface-dark'
                         }`}
                     >

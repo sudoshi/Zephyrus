@@ -123,7 +123,7 @@ const HierarchicalFilters = ({
         <div className="pt-2">
           <button
             type="button"
-            className="w-full text-white bg-healthcare-primary hover:bg-healthcare-primary-hover focus:ring-4 focus:ring-healthcare-primary/40 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary-hover-dark dark:focus:ring-healthcare-primary-dark/40"
+            className="w-full text-healthcare-on-fill dark:text-healthcare-on-fill-dark bg-healthcare-primary hover:bg-healthcare-primary-hover focus:ring-4 focus:ring-healthcare-primary/40 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary-hover-dark dark:focus:ring-healthcare-primary-dark/40"
           >
             Apply Filters
           </button>

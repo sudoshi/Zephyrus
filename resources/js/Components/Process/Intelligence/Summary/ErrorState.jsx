@@ -16,7 +16,7 @@ const ErrorState = ({ message, onRetry }) => {
         </p>
         <button
           onClick={onRetry}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-healthcare-primary dark:bg-healthcare-primary-dark text-white hover:bg-healthcare-primary-hover dark:hover:bg-healthcare-primary-hover-dark healthcare-transition"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-healthcare-primary dark:bg-healthcare-primary-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark hover:bg-healthcare-primary-hover dark:hover:bg-healthcare-primary-hover-dark healthcare-transition"
         >
           <RefreshCw className="h-4 w-4" />
           Retry

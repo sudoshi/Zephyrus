@@ -95,7 +95,7 @@ export function EddyThreadsTab() {
         <button
           type="button"
           onClick={startNewConversation}
-          className="inline-flex items-center gap-1 rounded-md bg-healthcare-primary px-2.5 py-1.5 text-xs font-medium text-white hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark"
+          className="inline-flex items-center gap-1 rounded-md bg-healthcare-primary px-2.5 py-1.5 text-xs font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>New</span>

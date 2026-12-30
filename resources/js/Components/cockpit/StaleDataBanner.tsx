@@ -37,8 +37,9 @@ export function StaleDataBanner({
         aria-atomic="true"
         className={[
           'flex items-center gap-2 rounded-md px-3 py-2 text-sm',
-          // White on amber is unreadable in both themes (3.2:1 and 2.1:1).
-          'bg-healthcare-warning text-healthcare-background-dark dark:bg-healthcare-warning-dark',
+          // The warning fill is dark in the light theme and light in the dark
+          // theme, so the text on it flips with it.
+          'bg-healthcare-warning text-healthcare-on-fill dark:bg-healthcare-warning-dark dark:text-healthcare-on-fill-dark',
           className ?? '',
         ]
           .filter(Boolean)

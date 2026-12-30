@@ -4,7 +4,7 @@ import { Icon } from '@iconify/react';
 export const StatusDot = ({ status, pulse = false }) => {
   const colors = {
     onTime: "bg-healthcare-success dark:bg-healthcare-success-dark",
-    delayed: "bg-healthcare-error dark:bg-healthcare-error-dark",
+    delayed: "bg-healthcare-critical dark:bg-healthcare-critical-dark",
     warning: "bg-healthcare-warning dark:bg-healthcare-warning-dark",
     completed: "bg-healthcare-info dark:bg-healthcare-info-dark",
     default: "bg-healthcare-text-secondary dark:bg-healthcare-text-secondary-dark"
@@ -25,7 +25,7 @@ export const ProgressBar = ({ value, max, status, estimatedCompletion }) => {
   const getStatusColor = () => {
     switch (status) {
       case "delayed":
-        return "bg-healthcare-error dark:bg-healthcare-error-dark";
+        return "bg-healthcare-critical dark:bg-healthcare-critical-dark";
       case "warning":
         return "bg-healthcare-warning dark:bg-healthcare-warning-dark";
       case "completed":
@@ -42,11 +42,11 @@ export const ProgressBar = ({ value, max, status, estimatedCompletion }) => {
   const getStatusBg = () => {
     switch (status) {
       case "delayed":
-        return "bg-healthcare-error-light dark:bg-healthcare-error-dark/20";
+        return "bg-healthcare-critical/10 dark:bg-healthcare-critical-dark/20";
       case "warning":
-        return "bg-healthcare-warning-light dark:bg-healthcare-warning-dark/20";
+        return "bg-healthcare-warning/10 dark:bg-healthcare-warning-dark/20";
       case "completed":
-        return "bg-healthcare-success-light dark:bg-healthcare-success-dark/20";
+        return "bg-healthcare-success/10 dark:bg-healthcare-success-dark/20";
       default:
         return "bg-healthcare-background dark:bg-healthcare-background-dark";
     }
@@ -68,7 +68,7 @@ export const ProgressBar = ({ value, max, status, estimatedCompletion }) => {
   const getStatusTextColor = () => {
     switch (status) {
       case "delayed":
-        return "text-healthcare-error dark:text-healthcare-error-dark";
+        return "text-healthcare-critical dark:text-healthcare-critical-dark";
       case "warning":
         return "text-healthcare-warning dark:text-healthcare-warning-dark";
       case "completed":
@@ -109,35 +109,35 @@ export const CaseStatusBadge = ({ status, showIcon = true }) => {
       case 'in_progress':
       case 'in progress':
         return {
-          color: 'bg-healthcare-info-light dark:bg-healthcare-info-dark/20',
+          color: 'bg-healthcare-info/10 dark:bg-healthcare-info-dark/20',
           text: 'text-healthcare-info dark:text-healthcare-info-dark',
           icon: 'heroicons:play',
           label: 'In Progress'
         };
       case 'delayed':
         return {
-          color: 'bg-healthcare-error-light dark:bg-healthcare-error-dark/20',
-          text: 'text-healthcare-error dark:text-healthcare-error-dark',
+          color: 'bg-healthcare-critical/10 dark:bg-healthcare-critical-dark/20',
+          text: 'text-healthcare-critical dark:text-healthcare-critical-dark',
           icon: 'heroicons:clock',
           label: 'Delayed'
         };
       case 'completed':
         return {
-          color: 'bg-healthcare-success-light dark:bg-healthcare-success-dark/20',
+          color: 'bg-healthcare-success/10 dark:bg-healthcare-success-dark/20',
           text: 'text-healthcare-success dark:text-healthcare-success-dark',
           icon: 'heroicons:check-circle',
           label: 'Completed'
         };
       case 'cancelled':
         return {
-          color: 'bg-healthcare-error-light dark:bg-healthcare-error-dark/20',
-          text: 'text-healthcare-error dark:text-healthcare-error-dark',
+          color: 'bg-healthcare-critical/10 dark:bg-healthcare-critical-dark/20',
+          text: 'text-healthcare-critical dark:text-healthcare-critical-dark',
           icon: 'heroicons:x-circle',
           label: 'Cancelled'
         };
       case 'scheduled':
         return {
-          color: 'bg-healthcare-warning-light dark:bg-healthcare-warning-dark/20',
+          color: 'bg-healthcare-warning/10 dark:bg-healthcare-warning-dark/20',
           text: 'text-healthcare-warning dark:text-healthcare-warning-dark',
           icon: 'heroicons:calendar',
           label: 'Scheduled'

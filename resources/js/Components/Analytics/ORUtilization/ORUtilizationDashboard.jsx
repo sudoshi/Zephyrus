@@ -151,7 +151,7 @@ const ORUtilizationDashboard = ({ activeView: initialActiveView, liveData = null
       <div className="mb-4 md:hidden">
         <button
           onClick={toggleFilters}
-          className="flex items-center justify-center w-full px-4 py-2 text-sm font-medium text-white bg-healthcare-primary dark:bg-healthcare-primary-dark border border-transparent rounded-md shadow-sm hover:bg-healthcare-primary/90 dark:hover:bg-healthcare-primary-dark/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-healthcare-primary dark:focus:ring-healthcare-primary-dark"
+          className="flex items-center justify-center w-full px-4 py-2 text-sm font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark bg-healthcare-primary dark:bg-healthcare-primary-dark border border-transparent rounded-md shadow-sm hover:bg-healthcare-primary/90 dark:hover:bg-healthcare-primary-dark/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-healthcare-primary dark:focus:ring-healthcare-primary-dark"
         >
           {filtersVisible ? 'Hide Filters' : 'Show Filters'}
         </button>
