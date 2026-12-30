@@ -8,7 +8,7 @@ const mockMutate = vi.fn();
 
 vi.mock('@/features/ops/hooks', () => ({
   useAgentInbox: () => mockInbox(),
-  useDecideApproval: () => ({ mutate: mockMutate, isPending: false }),
+  useDecideApproval: () => ({ mutate: mockMutate, isPending: false, isError: false, error: null }),
 }));
 
 vi.mock('@inertiajs/react', () => ({
@@ -39,35 +39,41 @@ describe('ActionInboxModal', () => {
     expect(screen.queryByTestId('cockpit-action-inbox')).toBeNull();
   });
 
-  it('lists pending approvals with the WS-6 severity glyph and decides through the FSM endpoint', () => {
+  it('shows risk in words, shows evidence before any decision, and decides through the FSM endpoint', () => {
     render(<ActionInboxModal open onClose={() => {}} />);
 
-    expect(screen.getAllByText('Open the surge unit').length).toBeGreaterThan(0);
-    // critical risk → crit ◆ via the one riskStatus mapping.
-    expect(screen.getByRole('img', { name: 'Critical' })).toBeInTheDocument();
+    expect(screen.getByText('Open the surge unit')).toBeInTheDocument();
+    // Risk is a glyph plus a word, never colour alone.
+    expect(screen.getByText('Critical risk')).toBeInTheDocument();
+    expect(screen.getByText('Owner: not assigned')).toBeInTheDocument();
 
-    // HFE Phase 1: no one-click inline decision — Approve/Reject only exist
-    // inside the expanded review evidence sheet.
+    // No one-click decision: Approve and Reject exist only after review.
     expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Review: Open the surge unit' }));
-
-    // The evidence sheet is visible before any decision control.
-    expect(screen.getByText('Rationale')).toBeInTheDocument();
+    expect(screen.getByText('Why')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Approve: Open the surge unit' }));
-    expect(mockMutate).toHaveBeenCalledWith({ approvalId: 42, decision: 'approved' });
+    expect(mockMutate).toHaveBeenCalledWith({ approvalId: 42, decision: 'approved', reason: undefined });
 
-    // Deciding collapses the review; re-open it to reject.
-    fireEvent.click(screen.getByRole('button', { name: 'Review: Open the surge unit' }));
+    // Rejecting asks for a reason first, then confirms.
     fireEvent.click(screen.getByRole('button', { name: 'Reject: Open the surge unit' }));
-    expect(mockMutate).toHaveBeenCalledWith({ approvalId: 42, decision: 'rejected' });
+    fireEvent.change(screen.getByLabelText('Reason for rejecting (optional)'), { target: { value: 'Unit is not staffed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm reject: Open the surge unit' }));
+    expect(mockMutate).toHaveBeenCalledWith({ approvalId: 42, decision: 'rejected', reason: 'Unit is not staffed' });
+  });
+
+  it('lists an action that is still waiting for its decision once, not twice', () => {
+    render(<ActionInboxModal open onClose={() => {}} />);
+
+    expect(screen.getAllByText('Open the surge unit')).toHaveLength(1);
+    expect(screen.getByText('Nothing is in progress.')).toBeInTheDocument();
   });
 
   it('keeps the standalone agent inbox as a deep-link and closes on Escape', () => {
     const onClose = vi.fn();
     render(<ActionInboxModal open onClose={onClose} />);
 
-    expect(screen.getByRole('link', { name: /full agent inbox/i })).toHaveAttribute('href', '/ops/agent-inbox');
+    expect(screen.getByRole('link', { name: /decision queue page/i })).toHaveAttribute('href', '/ops/agent-inbox');
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalled();

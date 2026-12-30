@@ -150,6 +150,8 @@ class SnapshotBuilder
             ];
         }, $payload['alerts']);
 
+        $payload['attention'] = $this->attachAlertState($payload['attention'] ?? [], $payload['alerts']);
+
         CockpitSnapshot::query()->updateOrCreate(
             ['facility_key' => $facilityKey],
             ['payload' => $payload, 'generated_at' => now()],
@@ -270,6 +272,7 @@ class SnapshotBuilder
         );
         $payload['domains'] = $domains;
         $payload['alerts'] = $this->deriveAlerts($domains, $okrs, $ctx);
+        $payload['attention'] = $this->deriveAttention($domains, $okrs, $ctx);
         // INT-OBS 6: contributing integration source health rides on every
         // snapshot so a stale/degraded upstream visibly degrades the cockpit.
         $payload['sourceHealth'] = $this->safeSourceHealth();
@@ -366,6 +369,127 @@ class SnapshotBuilder
             'gaugeKey' => self::DOMAIN_GAUGES[$domain] ?? null,
             'tiles' => array_map(fn (MetricValue $v): array => $v->toArray(), $values),
         ];
+    }
+
+    /**
+     * Everything on the cockpit that is outside its band, ranked, with the
+     * recorded owner. The alert ticker is rationed to metrics that carry an
+     * alert template; this list is not, so the cockpit can never say that
+     * nothing needs action while a visible metric is in breach.
+     *
+     * @param  array<string, array{tiles: list<array<string, mixed>>}>  $domains
+     * @param  list<MetricValue>  $okrs
+     * @return list<array<string, mixed>>
+     */
+    private function deriveAttention(array $domains, array $okrs, SnapshotContext $ctx): array
+    {
+        /** @var array<string, string> $drillByKey metric key => drill domain */
+        $drillByKey = [];
+
+        foreach ($domains as $domain => $section) {
+            foreach ($section['tiles'] as $tile) {
+                $drillByKey[$tile['key']] ??= $domain;
+            }
+        }
+
+        foreach ($okrs as $okr) {
+            $drillByKey[$okr->key] ??= 'okr';
+        }
+
+        $items = [];
+
+        foreach ($ctx->allEmitted() as $key => $value) {
+            if (! isset($drillByKey[$key]) || ! $value->status->isAlerting()) {
+                continue;
+            }
+
+            $definition = $ctx->definition($key);
+            $owner = trim((string) ($definition?->owner ?? ''));
+            $targetDisplay = trim((string) ($definition?->target_display ?? ''));
+
+            $item = [
+                'key' => $key,
+                'label' => $value->label,
+                'status' => $value->status->value,
+                'display' => $value->display,
+                'detail' => $value->sub,
+                'target' => $targetDisplay !== '' ? $targetDisplay : $this->plainTarget($value),
+                // Null means no owner is recorded for this measure. The
+                // client says so; it never invents one.
+                'owner' => $owner !== '' ? $owner : null,
+                'domain' => in_array($drillByKey[$key], DrillBuilder::DOMAINS, true) ? $drillByKey[$key] : null,
+                'paged' => ($definition?->alert_template ?? '') !== '',
+            ];
+
+            if (($value->metadata['provenance'] ?? null) === 'demo') {
+                $item['provenance'] = 'demo';
+            }
+
+            $items[] = $item;
+        }
+
+        // Breaches first; within a level, measures the hospital has chosen to
+        // page on come before the rest; then a stable alphabetical order.
+        usort($items, fn (array $a, array $b): int => [
+            $a['status'] === 'crit' ? 0 : 1, $a['paged'] ? 0 : 1, $a['label'],
+        ] <=> [
+            $b['status'] === 'crit' ? 0 : 1, $b['paged'] ? 0 : 1, $b['label'],
+        ]);
+
+        return $items;
+    }
+
+    /** The numeric target as text when the definition has no display form. */
+    private function plainTarget(MetricValue $value): ?string
+    {
+        if ($value->target === null) {
+            return null;
+        }
+
+        $number = fmod($value->target, 1.0) === 0.0
+            ? number_format($value->target)
+            : rtrim(rtrim(number_format($value->target, 2), '0'), '.');
+
+        return match ($value->unit) {
+            null, '' => $number,
+            '%' => $number.'%',
+            default => $number.' '.$value->unit,
+        };
+    }
+
+    /**
+     * Carry each open alert's id, age, owner-by-acknowledgement and catalog
+     * action onto its attention item, so the list can offer the same controls
+     * as the ticker.
+     *
+     * @param  list<array<string, mixed>>  $attention
+     * @param  list<array<string, mixed>>  $alerts
+     * @return list<array<string, mixed>>
+     */
+    private function attachAlertState(array $attention, array $alerts): array
+    {
+        $byKey = [];
+
+        foreach ($alerts as $alert) {
+            $byKey[$alert['key']] = $alert;
+        }
+
+        return array_map(function (array $item) use ($byKey): array {
+            $alert = $byKey[$item['key']] ?? null;
+
+            if ($alert === null) {
+                return $item;
+            }
+
+            return $item + array_filter([
+                'alertId' => $alert['id'] ?? null,
+                'alertText' => $alert['text'] ?? null,
+                'openedAt' => $alert['openedAt'] ?? null,
+                'acknowledgedBy' => $alert['acknowledgedBy'] ?? null,
+                'action' => $alert['action'] ?? null,
+                'actionLabel' => $alert['actionLabel'] ?? null,
+            ], fn (mixed $value): bool => $value !== null);
+        }, $attention);
     }
 
     /** @return list<array<string, mixed>> */

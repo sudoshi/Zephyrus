@@ -27,6 +27,7 @@ import {
   isScopedMount,
   safeParseCockpitSections,
   type CockpitAlert,
+  type CockpitAttentionItem,
   type CockpitDrillDomain,
 } from '@/types/cockpit';
 import { isPatientContextRef } from '@/types/patientLens';
@@ -44,6 +45,7 @@ import { DrillModal } from '@/Components/cockpit/DrillModal';
 import { PatientLensModal } from '@/Components/cockpit/PatientLensModal';
 import { ActionInboxModal } from '@/Components/cockpit/ActionInboxModal';
 import { ExecutiveBriefPanel } from '@/Components/cockpit/ExecutiveBriefPanel';
+import { DecisionsPanel } from '@/Components/cockpit/DecisionsPanel';
 import { useAgentInbox } from '@/features/ops/hooks';
 import { useCommandCenterStore } from '@/stores/commandCenterStore';
 
@@ -211,6 +213,17 @@ export default function CommandCenter({
 
   // P6 WS-5: the governed action queue in the cockpit — one fetch per mount
   // (no polling; the useDecideApproval mutation invalidates on decisions).
+  const handleAttentionDraft = useCallback(
+    (item: CockpitAttentionItem) => {
+      if (!item.actionLabel) return;
+      openWithPrefill(
+        `Cockpit item ${item.key} (${item.status.toUpperCase()}): ${item.alertText ?? `${item.label} ${item.display}`}. Draft a "${item.actionLabel}" proposal for my review.`,
+        item.key,
+      );
+    },
+    [openWithPrefill],
+  );
+
   const inbox = useAgentInbox(!wall);
   const [inboxOpen, setInboxOpen] = useState(false);
   const pendingApprovals = inbox.data?.summary.pendingApprovals ?? 0;
@@ -318,6 +331,16 @@ export default function CommandCenter({
                   onOpenInbox={!wall ? () => setInboxOpen(true) : undefined}
                   inboxCount={pendingApprovals}
                   briefPanel={!wall && role === 'executive' ? <ExecutiveBriefPanel /> : undefined}
+                  onAttentionDraft={!wall && eddyEnabled ? handleAttentionDraft : undefined}
+                  decisionsPanel={!wall ? (
+                    <DecisionsPanel
+                      inbox={inbox.data}
+                      loading={inbox.isPending}
+                      failed={inbox.isError}
+                      onRetry={() => { void inbox.refetch(); }}
+                      onOpenQueue={() => setInboxOpen(true)}
+                    />
+                  ) : undefined}
                 />
                 {/* A2 drill (P3): opens from panel/OKR headers AND from ?drill=
                     deep links; closing (ESC, backdrop, ×) clears the URL param. */}
