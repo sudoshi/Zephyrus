@@ -17,6 +17,7 @@ use App\Models\RtdcReconciliation;
 use App\Models\Unit;
 use App\Services\Demo\DistributionSampler;
 use App\Services\Demo\FacilityTime;
+use App\Services\Operations\PerioperativeBoardSource;
 use App\Support\Hospital\HospitalManifest;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -1774,8 +1775,11 @@ class CommandCenterDemoSeeder extends Seeder
         $today = FacilityTime::today();
         $isToday = fn (Carbon $d) => $d->toDateString() === $today;
 
-        // Current hour — used to decide which today-cases are already completed.
-        $currentHour = (int) now(FacilityTime::zone())->format('G');
+        // Before the first slot, seed the same midmorning replay disclosed by both boards.
+        $local = now(FacilityTime::zone());
+        $currentHour = $local->format('H:i') < '07:30'
+            ? (int) $local->copy()->setTimeFromTimeString(PerioperativeBoardSource::IDLE_REPLAY_TIME)->format('G')
+            : (int) $local->format('G');
 
         $allCaseIds = [];
         // P7: exactly 4 patients currently held in PACU (pacu_out NULL, dwell

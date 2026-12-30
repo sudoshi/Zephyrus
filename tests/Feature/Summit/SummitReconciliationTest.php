@@ -28,6 +28,7 @@ use Database\Seeders\StaffingReferenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\Scenario\CommittedScenarioState;
 use Tests\TestCase;
 
 class SummitReconciliationTest extends TestCase
@@ -75,6 +76,14 @@ class SummitReconciliationTest extends TestCase
         $next = new DemoClock('2027-05-29T17:30:00Z');
         $coordinator = app(DemoRefreshCoordinator::class);
         foreach ([$clock, $next] as $anchor) {
+            // A real refresh starts after the preceding publication committed.
+            // Avoid carrying thousands of old row versions and nested savepoints
+            // through every replay. The scenario guard resets the disposable
+            // database before another test can inherit this committed fixture.
+            CommittedScenarioState::$activeClass = static::class;
+            DB::commit();
+            DB::statement('VACUUM ANALYZE');
+            DB::beginTransaction();
             $attempt = $coordinator->refresh($anchor);
             $this->assertTrue($attempt['published'], json_encode([$attempt['error'], array_column($attempt['domains'], 'error')]));
             $this->assertSame($initial, app(HouseCensusService::class)->houseTotals());
@@ -96,6 +105,19 @@ class SummitReconciliationTest extends TestCase
         $this->assertSame(16, Bed::where('bed_type', 'reserve')->where('is_deleted', false)->where('status', 'blocked')->count());
         $this->assertSame(500, app(BedTrackingService::class)->build()['bedMetrics']['total-beds']);
         $this->assertSame(500, app(HouseCensusService::class)->houseTotals()['available']);
+    }
+
+    public function test_preopening_replay_has_a_logged_procedure_for_the_frozen_section(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-30T09:15:00Z'));
+        $this->seed([RtdcSeeder::class, StaffingReferenceSeeder::class, CaseManagementSeeder::class, CommandCenterDemoSeeder::class]);
+        $rooms = app(RoomStatusService::class)->build();
+        $cases = app(CaseManagementService::class)->getData();
+        $this->assertStringContainsString('10:30', $rooms['source']['label']);
+        $this->assertSame($rooms['source']['label'], $cases['source']['label']);
+        $active = collect($rooms['rooms'])->whereNotNull('currentCase')->count();
+        $this->assertGreaterThan(0, $active);
+        $this->assertSame($active, array_sum(array_column($cases['locations'], 'inUse')));
     }
 
     public function test_snapshots_match_final_inventory_after_replay(): void
