@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AdminScopeController;
 use App\Http\Controllers\Admin\AiProviderPolicyController;
 use App\Http\Controllers\Admin\AuthorizationCatalogController;
 use App\Http\Controllers\Admin\AuthProviderController;
+use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\CockpitPolicyController;
 use App\Http\Controllers\Admin\DataProtectionController;
 use App\Http\Controllers\Admin\EnterpriseRegistryController;
@@ -76,6 +77,16 @@ Route::get('/', function (Request $request) {
 // SessionAuthMiddleware is the existing local/demo auto-login gate. Keeping it
 // Direct viewer URLs create a valid session here, while API routes retain their
 // normal web-session authentication.
+// Hospital logos. Public because the sign-in page shows them; the files are
+// sanitized on upload and served with a locked-down policy.
+Route::get('/branding/{profile}/{slot}', [BrandingController::class, 'asset'])
+    ->whereNumber('profile')
+    ->whereIn('slot', ['logo-light', 'logo-dark', 'mark'])
+    // A cacheable public image must not start a session or set cookies.
+    ->withoutMiddleware('web')
+    ->middleware('throttle:branding-asset')
+    ->name('branding.asset');
+
 Route::middleware([SessionAuthMiddleware::class])
     ->group(function () {
         // RTDC Routes
@@ -308,6 +319,24 @@ Route::middleware([SessionAuthMiddleware::class])
         Route::get('/admin/enterprise-setup', [DeploymentConsoleController::class, 'index'])
             ->middleware('can:viewDeploymentConsole')
             ->name('admin.enterprise-setup');
+
+        // Hospital branding. Reads need viewDeploymentConsole; every change
+        // needs manageDeploymentConfig and is audited.
+        Route::get('/admin/branding', [BrandingController::class, 'index'])
+            ->middleware('can:viewDeploymentConsole')
+            ->name('admin.branding');
+        Route::post('/admin/branding/preview', [BrandingController::class, 'preview'])
+            // No throttle here: Laravel's default limiter counts per user across
+            // routes, so live previews would use up the save allowance below.
+            ->middleware('can:viewDeploymentConsole')
+            ->name('admin.branding.preview');
+        Route::post('/admin/branding', [BrandingController::class, 'update'])
+            ->middleware(['can:manageDeploymentConfig', 'throttle:branding-write'])
+            ->name('admin.branding.update');
+        Route::delete('/admin/branding/{profile}', [BrandingController::class, 'destroy'])
+            ->whereNumber('profile')
+            ->middleware(['can:manageDeploymentConfig', 'throttle:branding-write'])
+            ->name('admin.branding.destroy');
 
         Route::get('/staffing/administration', [DeploymentConsoleController::class, 'staffingWizard'])
             ->middleware('can:manageDeploymentConfig')

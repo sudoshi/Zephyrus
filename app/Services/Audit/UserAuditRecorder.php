@@ -44,6 +44,7 @@ class UserAuditRecorder
         'patient_message_thread',
         'mobile_patient_context',
         'mobile_token_session',
+        'brand_profile',
     ];
 
     private const CHANGE_KEYS = [
