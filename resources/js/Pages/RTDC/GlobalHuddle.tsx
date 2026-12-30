@@ -124,7 +124,7 @@ export default function GlobalHuddle() {
     : [];
 
   return (
-    <RTDCPageLayout title="Hospital Bed Meeting" subtitle="Where the house will be short of beds by 2 pm, from each unit\u2019s huddle">
+    <RTDCPageLayout title="Hospital Bed Meeting" subtitle="Where the house will be short of beds by 2 pm, from the unit huddles">
       <div className="flex flex-col gap-5">
         <Section title="System roll-up" icon="heroicons:building-office-2" summary="Net bed need and total deficit by 2pm">
           <MetricGrid metrics={kpiMetrics} />
