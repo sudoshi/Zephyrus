@@ -53,4 +53,16 @@ final class BlockScheduleServiceTest extends TestCase
         $this->assertNull($metrics['below70']);
         $this->assertNull($metrics['atLeast90']);
     }
+
+    public function test_a_block_after_today_is_upcoming_and_an_earlier_one_is_not(): void
+    {
+        $this->travelTo('2026-06-02T12:00:00Z');
+        $this->block(Carbon::parse('2026-06-01'));
+        $this->block(Carbon::parse('2026-06-02'));
+        $this->block(Carbon::parse('2026-06-03'));
+
+        $cells = app(BlockScheduleService::class)->build()['calendar']['rows'][0]['cells'];
+
+        $this->assertSame([false, false, true], array_column($cells, 'upcoming'));
+    }
 }
