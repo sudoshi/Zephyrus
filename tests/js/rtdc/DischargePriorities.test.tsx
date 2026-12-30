@@ -79,9 +79,11 @@ describe('Discharge Priorities', () => {
       key, label, status, pendingCount: status === 'pending' ? 2 : 0, oldestAgeMinutes: status === 'pending' ? 45 : null,
       freshness: { status: fresh }, drillHref: null,
     });
-    const withAxes = { ...patient, readiness: [axis('imaging', 'Imaging', 'unknown', 'stale'), axis('lab', 'Lab', 'pending', 'fresh'), axis('rx', 'Pharmacy', 'unknown', 'unknown')] };
+    const withAxes = { ...patient, readiness: [axis('imaging', 'Imaging', 'unknown', 'stale'), axis('lab', 'Lab', 'pending', 'fresh'), axis('rx', 'Pharmacy', 'not_applicable', 'fresh')] };
     render(<DischargePriorities {...payload} priority1={[withAxes]} />);
-    expect(screen.getByText('Not recorded: Imaging, Pharmacy')).toBeInTheDocument();
+    expect(screen.getByText('Not applicable: Pharmacy')).toBeInTheDocument();
+    // A stale source is shown, not folded away: it is something to act on.
+    expect(screen.getByText('Imaging')).toBeInTheDocument();
     expect(screen.getByText('Lab')).toBeInTheDocument();
   });
 

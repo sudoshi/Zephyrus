@@ -77,9 +77,12 @@ function stayText(patient: DischargePatient): string {
     : `Day ${patient.los} of ${patient.expectedLos} expected`;
 }
 
-/** An axis no source reports on is one line of text, not a card of its own. */
-const isReported = (axis: ReadinessAxisContract) =>
-  axis.freshness.status !== 'stale' && axis.status !== 'unknown' && axis.status !== 'not_applicable';
+/**
+ * Only an axis that does not apply to the patient is folded into one line.
+ * "Unknown" stays a card: it means the source feed is stale or unresolved,
+ * which is something to act on, not an absence of data.
+ */
+const isReported = (axis: ReadinessAxisContract) => axis.status !== 'not_applicable';
 
 function PatientRow({ patient }: { patient: DischargePatient }) {
   const axes = patient.readiness ?? [];
@@ -110,7 +113,7 @@ function PatientRow({ patient }: { patient: DischargePatient }) {
         </div>
       )}
       <div className={`mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs ${MUTED}`}>
-        {silent.length > 0 && <span>Not recorded: {silent.map((axis) => axis.label).join(', ')}</span>}
+        {silent.length > 0 && <span>Not applicable: {silent.map((axis) => axis.label).join(', ')}</span>}
         {patient.transport ? (
           <Link href={patient.transport.href} className={OWNER_LINK}>
             Discharge transport: {patient.transport.status.replaceAll('_', ' ')}

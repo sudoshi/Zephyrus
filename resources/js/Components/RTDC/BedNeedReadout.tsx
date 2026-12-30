@@ -19,7 +19,7 @@ export function BedNeedReadout({ bedNeed, capacityNow, demandExpected }: BedNeed
         {bedNeed === 0 && 'Balanced'}
       </div>
       <div className="text-caption mt-2">
-        Expected admissions {demandExpected} · Beds expected to be free {capacityNow}
+        Expected admissions {demandExpected} · Open beds now {capacityNow}
       </div>
       {/* S2 safety note (spec §10): bed-need surfaces capacity vs demand for the huddle to decide;
           it never recommends a discharge. */}
