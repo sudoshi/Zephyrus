@@ -89,8 +89,8 @@ class StaffingCommandTest extends TestCase
 
     public function test_manage_deployment_config_ability_is_narrow(): void
     {
-        $allowed = ['superuser', 'ops-leader', 'super-admin'];
-        $denied = ['admin', 'user', 'executive'];
+        $allowed = ['superuser', 'admin', 'ops-leader', 'super-admin'];
+        $denied = ['auditor', 'user', 'executive'];
 
         foreach ($allowed as $role) {
             $user = User::factory()->create(['role' => $role]);

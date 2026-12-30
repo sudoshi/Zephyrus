@@ -1,10 +1,23 @@
-import React from 'react';
+import type { FormEvent } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import Card from '@/Components/Dashboard/Card';
 import InputError from '@/Components/InputError';
 
-export default function Create({ auth, sso_only: ssoOnly }) {
+interface RoleOption {
+    value: string;
+    label: string;
+}
+
+interface CreateProps {
+    auth?: { can?: { manage_privileges?: boolean } };
+    assignable_roles?: RoleOption[];
+    sso_only?: boolean;
+}
+
+const FALLBACK_ROLES: RoleOption[] = [{ value: 'user', label: 'User' }];
+
+export default function Create({ auth, assignable_roles: roles = FALLBACK_ROLES, sso_only: ssoOnly }: CreateProps) {
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
         email: '',
@@ -12,11 +25,11 @@ export default function Create({ auth, sso_only: ssoOnly }) {
         password: '',
         password_confirmation: '',
         role: 'user',
-        is_active: true,
+        is_active: true as boolean,
         change_reason: 'new_account',
     });
 
-    const submit = (e) => {
+    const submit = (e: FormEvent) => {
         e.preventDefault();
         post('/users', {
             onSuccess: () => reset(),
@@ -151,9 +164,7 @@ export default function Create({ auth, sso_only: ssoOnly }) {
                                         onChange={(e) => setData('role', e.target.value)}
                                         className="mt-1 block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark bg-healthcare-surface dark:bg-healthcare-surface-dark text-healthcare-text-primary dark:text-healthcare-text-primary-dark focus:border-healthcare-info dark:focus:border-healthcare-info-dark focus:ring-healthcare-info dark:focus:ring-healthcare-info-dark transition-colors duration-300"
                                     >
-                                        <option value="user">User</option>
-                                        <option value="admin">Admin</option>
-                                        <option value="superuser">Superuser</option>
+                                        {roles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                                     </select>
                                     <InputError message={errors.role} className="mt-2" />
                                 </div>}
