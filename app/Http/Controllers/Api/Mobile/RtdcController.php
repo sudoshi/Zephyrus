@@ -70,7 +70,7 @@ class RtdcController extends Controller
 
         $house = app(HouseCensusService::class)->houseTotals();
 
-        $netBedNeed = (int) RtdcPrediction::where('service_date', now()->toDateString())
+        $netBedNeed = (int) RtdcPrediction::physicalBeds()->where('service_date', now()->toDateString())
             ->where('horizon', 'by_2pm')
             ->where('is_deleted', false)
             ->sum('bed_need');

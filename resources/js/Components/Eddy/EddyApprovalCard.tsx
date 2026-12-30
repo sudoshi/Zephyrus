@@ -202,7 +202,7 @@ export function EddyApprovalCard({ message, surface }: EddyApprovalCardProps) {
               type="button"
               onClick={() => void saveEdit()}
               disabled={busy}
-              className="rounded-md bg-healthcare-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-healthcare-primary-hover disabled:opacity-50 dark:bg-healthcare-primary-dark"
+              className="rounded-md bg-healthcare-primary px-2.5 py-1 text-xs font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark hover:bg-healthcare-primary-hover disabled:opacity-50 dark:bg-healthcare-primary-dark"
             >
               {busy ? 'Saving…' : 'Save revision'}
             </button>
@@ -257,7 +257,7 @@ export function EddyApprovalCard({ message, surface }: EddyApprovalCardProps) {
                 onClick={approve}
                 disabled={busy}
                 aria-label={`${busy ? 'Approving' : 'Approve'}: ${action.title}`}
-                className="rounded-md bg-healthcare-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-healthcare-primary-hover disabled:opacity-50 dark:bg-healthcare-primary-dark"
+                className="rounded-md bg-healthcare-primary px-3 py-1.5 text-xs font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark hover:bg-healthcare-primary-hover disabled:opacity-50 dark:bg-healthcare-primary-dark"
               >
                 {busy ? 'Approving…' : 'Approve'}
               </button>

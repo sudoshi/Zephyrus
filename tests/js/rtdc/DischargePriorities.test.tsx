@@ -42,7 +42,9 @@ describe('Discharge Priorities', () => {
 
   it('separates an empty tier from a filter with no match', () => {
     render(<DischargePriorities {...payload} />);
-    expect(screen.getAllByText('No patients in this tier.')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: /Priority 2/ }));
+    expect(screen.getByText('No patients in this tier.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Priority 1/ }));
     fireEvent.change(screen.getByLabelText('Service'), { target: { value: 'Cardiology' } });
     expect(screen.getByText('No listed patient matches these filters.')).toBeInTheDocument();
   });
@@ -64,6 +66,25 @@ describe('Discharge Priorities', () => {
 
     rerender(<DischargePriorities {...payload} priority1={[{ ...linked, transport: null }]} />);
     expect(screen.queryByText(/transport/i)).not.toBeInTheDocument();
+  });
+
+  it('opens on the most urgent tier that has patients and states the stay in days', () => {
+    render(<DischargePriorities {...payload} priority1={[]} priority3={[{ ...patient, id: 7, label: 'Encounter 7', los: 9, expectedLos: 4 }]} totals={{ 1: 0, 2: 0, 3: 1, 4: 0 }} />);
+    expect(screen.getByRole('button', { name: /Priority 3/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Day 9 of 4 expected · 5 days over')).toBeInTheDocument();
+  });
+
+  it('folds axes no source reports on into one line', () => {
+    const axis = (key: string, label: string, status: string, fresh: string) => ({
+      key, label, status, pendingCount: status === 'pending' ? 2 : 0, oldestAgeMinutes: status === 'pending' ? 45 : null,
+      freshness: { status: fresh }, drillHref: null,
+    });
+    const withAxes = { ...patient, readiness: [axis('imaging', 'Imaging', 'unknown', 'stale'), axis('lab', 'Lab', 'pending', 'fresh'), axis('rx', 'Pharmacy', 'not_applicable', 'fresh')] };
+    render(<DischargePriorities {...payload} priority1={[withAxes]} />);
+    expect(screen.getByText('Not applicable: Pharmacy')).toBeInTheDocument();
+    // A stale source is shown, not folded away: it is something to act on.
+    expect(screen.getByText('Imaging')).toBeInTheDocument();
+    expect(screen.getByText('Lab')).toBeInTheDocument();
   });
 
   it('reports a missing payload as unavailable', () => {

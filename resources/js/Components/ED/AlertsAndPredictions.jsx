@@ -74,7 +74,7 @@ const AlertsAndPredictions = ({ alerts, predictions }) => {
                                         <h4 className="font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
                                             {alert.title}
                                         </h4>
-                                        <span className="text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">
+                                        <span className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">
                                             {formatTime(alert.timestamp)}
                                         </span>
                                     </div>
@@ -109,7 +109,7 @@ const AlertsAndPredictions = ({ alerts, predictions }) => {
                             <div className="grid grid-cols-4 gap-2">
                                 {predictions.arrivals.map((arrival) => (
                                     <div key={arrival.hour} className="text-center p-2 bg-healthcare-background dark:bg-healthcare-background-dark rounded-lg">
-                                        <div className="text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">
+                                        <div className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">
                                             {arrival.hour}
                                         </div>
                                         <div className="text-lg font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
@@ -165,7 +165,7 @@ const AlertsAndPredictions = ({ alerts, predictions }) => {
                                                 {Math.round(bottleneck.probability * 100)}% probability
                                             </span>
                                         </div>
-                                        <div className="text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">
+                                        <div className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">
                                             {formatTimeframe(bottleneck.timeframe)}
                                         </div>
                                     </div>

@@ -10,7 +10,7 @@ export function BedNeedReadout({ bedNeed, capacityNow, demandExpected }: BedNeed
   const tone = deficit ? 'text-[var(--critical)]' : surplus ? 'text-[var(--success)]' : 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark';
 
   return (
-    <div className="rounded-lg bg-healthcare-surface dark:bg-healthcare-surface-dark p-5">
+    <div className="rounded-xl border border-healthcare-border bg-healthcare-surface p-4 shadow-raised dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
       <div className="text-label">Bed Need</div>
       <div className={`text-2xl font-semibold tabular-nums ${tone}`}>{bedNeed > 0 ? `+${bedNeed}` : bedNeed}</div>
       <div className="text-caption">
@@ -19,11 +19,11 @@ export function BedNeedReadout({ bedNeed, capacityNow, demandExpected }: BedNeed
         {bedNeed === 0 && 'Balanced'}
       </div>
       <div className="text-caption mt-2">
-        Demand {demandExpected} · Effective capacity {capacityNow}
+        Expected admissions {demandExpected} · Open beds now {capacityNow}
       </div>
       {/* S2 safety note (spec §10): bed-need surfaces capacity vs demand for the huddle to decide;
           it never recommends a discharge. */}
-      <div className="text-caption mt-2 italic">For huddle decision — not an automated action.</div>
+      <div className="text-caption mt-2 italic">For the huddle to decide. Nothing is done automatically.</div>
     </div>
   );
 }

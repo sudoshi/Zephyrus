@@ -8,7 +8,7 @@ const StatusDot = ({ status, pulse = false }) => {
       case 'turnover':
         return 'bg-healthcare-warning dark:bg-healthcare-warning-dark';
       case 'delayed':
-        return 'bg-healthcare-error dark:bg-healthcare-error-dark';
+        return 'bg-healthcare-critical dark:bg-healthcare-critical-dark';
       case 'available':
         return 'bg-healthcare-info dark:bg-healthcare-info-dark';
       default:

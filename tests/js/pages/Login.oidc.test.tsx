@@ -6,6 +6,8 @@ vi.mock('@inertiajs/react', () => ({
   Head: () => null,
   Link: ({ children, ...p }: any) => React.createElement('a', p, children),
   useForm: () => ({ data: {}, setData: vi.fn(), post: vi.fn(), processing: false, errors: {} }),
+  // The sign-in layout reads the shared hospital branding; none is set here.
+  usePage: () => ({ props: {} }),
 }));
 vi.mock('@iconify/react', () => ({ Icon: () => null }));
 vi.mock('framer-motion', () => ({

@@ -237,7 +237,7 @@ export default function Index({ users, redaction }: IndexProps) {
                         </h1>
                         <Link
                             href="/users/create"
-                            className="inline-flex items-center px-4 py-2 bg-healthcare-info dark:bg-healthcare-info-dark text-white rounded-md hover:bg-healthcare-info-dark dark:hover:bg-healthcare-info transition-colors duration-300"
+                            className="inline-flex items-center px-4 py-2 bg-healthcare-info dark:bg-healthcare-info-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark rounded-md hover:bg-healthcare-info-dark dark:hover:bg-healthcare-info transition-colors duration-300"
                         >
                             <Icon icon="heroicons:plus" className="w-5 h-5 mr-2" />
                             Add User

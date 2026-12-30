@@ -62,7 +62,7 @@ export function UserMenu({ access }: UserMenuProps) {
         leaveFrom="transform opacity-100 scale-100"
         leaveTo="transform opacity-0 scale-95"
       >
-        <Menu.Items className="z-glass z-sheet max-h-[75vh] overflow-y-auto absolute right-0 z-[70] mt-2 w-56 rounded-md border border-healthcare-border bg-healthcare-surface py-1 shadow-lg dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
+        <Menu.Items className="z-raised z-sheet max-h-[75vh] overflow-y-auto absolute right-0 z-[70] mt-2 w-56 rounded-md border border-healthcare-border bg-healthcare-surface py-1 shadow-lg dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
           {userId !== undefined && duties.length > 0 && (
             <div role="group" aria-label="Working as" className="mb-1 border-b border-healthcare-border pb-1 dark:border-healthcare-border-dark">
               <div aria-hidden="true" className="px-4 pb-1 pt-2 text-xs font-medium uppercase text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">

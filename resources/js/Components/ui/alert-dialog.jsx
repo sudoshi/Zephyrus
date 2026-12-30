@@ -61,7 +61,7 @@ const AlertDialogAction = ({ children, onClick, className }) => {
     <button
       onClick={onClick}
       className={cn(
-        'px-4 py-2 text-sm font-medium text-white bg-healthcare-primary hover:bg-healthcare-primary-hover',
+        'px-4 py-2 text-sm font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark bg-healthcare-primary hover:bg-healthcare-primary-hover',
         'dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary-hover-dark rounded-md focus:outline-none focus:ring-2',
         'focus:ring-offset-2 focus:ring-healthcare-primary transition-colors',
         className

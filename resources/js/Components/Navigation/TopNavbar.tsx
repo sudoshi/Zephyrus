@@ -1,6 +1,8 @@
 import { type Dispatch, type SetStateAction } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { Search } from 'lucide-react';
+import { BrandAccent } from '@/Components/Branding/BrandAccent';
+import { HospitalIdentity } from '@/Components/Branding/HospitalIdentity';
 import DarkModeToggle from '@/Components/Common/DarkModeToggle';
 import { CommandPalette } from '@/components/ui/CommandPalette';
 import { useUIStore } from '@/stores/uiStore';
@@ -29,9 +31,10 @@ export function TopNavbar({ isDarkMode, setIsDarkMode }: TopNavbarProps) {
 
   return (
     <>
+      <BrandAccent />
       <nav
         aria-label="Primary"
-        className="z-glass-nav sticky top-0 z-[65]"
+        className="z-topbar sticky top-0 z-[65]"
       >
         <div className="mx-auto flex h-[var(--topbar-height)] max-w-full items-center gap-3 px-4">
           <MobileNavDrawer sections={sections} access={access} url={url} />
@@ -53,7 +56,9 @@ export function TopNavbar({ isDarkMode, setIsDarkMode }: TopNavbarProps) {
             </span>
           </Link>
 
-          <div className="z-glass z-segments absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 lg:flex">
+          <HospitalIdentity isDarkMode={isDarkMode} />
+
+          <div className="z-raised z-segments absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 lg:flex">
             {centeredSections.map((section) => {
               const active = isSectionActive(section, url);
               const Icon = section.icon;

@@ -174,7 +174,7 @@ export default function ContributionComposer({ sections, roles, busy, onSubmit }
       <div className="flex gap-2">
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-md bg-healthcare-primary px-2.5 py-1.5 text-sm font-medium text-white hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md bg-healthcare-primary px-2.5 py-1.5 text-sm font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark disabled:opacity-50"
           onClick={() => submit(false)}
           disabled={busy}
           data-testid="composer-submit"

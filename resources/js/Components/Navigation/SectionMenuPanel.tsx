@@ -71,7 +71,7 @@ export function SectionMenuPanel({ section, access, url, onNavigate }: SectionMe
   );
 
   return (
-    <div className="z-glass z-sheet flex max-h-[min(70vh,42rem)] w-[min(58rem,calc(100vw-2rem))] overflow-hidden rounded-md border border-healthcare-border bg-healthcare-surface shadow-xl dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
+    <div className="z-raised z-sheet flex max-h-[min(70vh,42rem)] w-[min(58rem,calc(100vw-2rem))] overflow-hidden rounded-md border border-healthcare-border bg-healthcare-surface shadow-xl dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
       <div
         role="tablist"
         aria-label={`${section.title} navigation`}

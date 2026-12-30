@@ -9,19 +9,19 @@ const rec = {
 };
 
 describe('RecommendationCard', () => {
-  it('shows bed, score, chips, breakdown, and the not-automated safety note', () => {
+  it('shows bed, score, chips and the breakdown in plain words', () => {
     render(<RecommendationCard rec={rec} isTop runnerUpDelta={12} onAccept={() => {}} />);
     expect(screen.getByText('5E-01')).toBeInTheDocument();
     expect(screen.getByText(/5 East/)).toBeInTheDocument();
     expect(screen.getByText('Ratio OK')).toBeInTheDocument();
-    expect(screen.getByText(/acuity_headroom/)).toBeInTheDocument();
-    expect(screen.getByText(/not an automated assignment/i)).toBeInTheDocument();
+    expect(screen.getByText('Nursing capacity for this acuity')).toBeInTheDocument();
+    expect(screen.getByText(/12 points ahead of the next bed/)).toBeInTheDocument();
   });
 
   it('fires onAccept with the bed id', () => {
     const onAccept = vi.fn();
     render(<RecommendationCard rec={rec} isTop runnerUpDelta={12} onAccept={onAccept} />);
-    fireEvent.click(screen.getByRole('button', { name: /accept/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Assign bed 5E-01' }));
     expect(onAccept).toHaveBeenCalledWith(1);
   });
 });

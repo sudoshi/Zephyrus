@@ -419,6 +419,8 @@ class OperationsAnalyticsService
         $row = DB::table('prod.rtdc_predictions')
             ->whereDate('service_date', $today)
             ->where('is_deleted', false)
+            // The home virtual ward is reported separately, not as physical bed need.
+            ->whereNotIn('unit_id', DB::table('prod.units')->where('type', 'virtual_home')->select('unit_id'))
             ->selectRaw(
                 'COALESCE(SUM(discharges_weighted), 0) AS weighted_discharges,
                  COALESCE(SUM(demand_expected), 0) AS demand_expected,
