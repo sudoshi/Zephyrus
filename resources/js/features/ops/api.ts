@@ -79,7 +79,20 @@ const runSchema = z.object({
   safetyEvents: z.array(z.object({ eventType: z.string(), severity: z.string(), status: z.string(), detail: z.string() })),
 });
 
-const recommendationStubSchema = z.object({ title: z.string().nullable(), riskLevel: z.string().nullable() }).nullable();
+// The evidence fields must be named here: Zod drops anything it is not told
+// about, and a dropped rationale reads to the reviewer as "none was given".
+const recommendationStubSchema = z
+  .object({
+    title: z.string().nullable(),
+    riskLevel: z.string().nullable(),
+    scopeType: z.string().nullish(),
+    scopeKey: z.string().nullish(),
+    rationale: z.string().nullish(),
+    confidence: z.number().nullish(),
+    expectedImpact: z.record(z.string(), z.unknown()).or(z.array(z.unknown()).transform(() => ({}))).optional(),
+    source: z.string().nullish(),
+  })
+  .nullable();
 
 const inboxSchema = z.object({
   summary: z.object({
@@ -95,12 +108,15 @@ const inboxSchema = z.object({
       approvalId: z.number(),
       status: z.string(),
       reason: z.string().nullable(),
+      requestedAtIso: z.string().nullish(),
       action: z
         .object({
           actionId: z.number(),
           type: z.string(),
           status: z.string(),
           ownerName: z.string().nullable(),
+          dueAtIso: z.string().nullish(),
+          expiresAtIso: z.string().nullish(),
           recommendation: recommendationStubSchema,
         })
         .nullable(),
