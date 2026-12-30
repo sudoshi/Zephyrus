@@ -118,7 +118,7 @@ describe('BedPlacement', () => {
     serve({ ...RANKED, excluded: [{ bed_id: 1, reason: 'safety: isolation mismatch' }, { bed_id: 2, reason: 'safety: isolation mismatch' }] });
     renderPage();
     fireEvent.click(await screen.findByText('PT-4'));
-    expect(await screen.findByText('2 open beds ruled out for safety')).toBeInTheDocument();
+    expect(await screen.findByText('2 open beds ruled out')).toBeInTheDocument();
     expect(screen.getByText(/isolation mismatch/)).toBeInTheDocument();
   });
 });

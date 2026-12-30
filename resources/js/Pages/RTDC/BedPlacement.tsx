@@ -89,7 +89,7 @@ export default function BedPlacement() {
     if (!recs || recs.excluded.length === 0) return [];
     const counts = new Map<string, number>();
     for (const item of recs.excluded) {
-      const text = item.reason.replace(/^safety:\s*/, '');
+      const text = item.reason.replace(/^[a-z]+:\s*/, '');
       counts.set(text, (counts.get(text) ?? 0) + 1);
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
@@ -174,7 +174,7 @@ export default function BedPlacement() {
           )}
           {recs && recs.recommendations.length === 0 && (
             <p role="alert" className="rounded-md border border-healthcare-critical p-4 text-sm font-medium text-healthcare-critical dark:border-healthcare-critical-dark dark:text-healthcare-critical-dark">
-              No safe bed is available. Every open bed failed a safety rule for this patient ({recs.excluded.length} ruled out).
+              No safe bed is available. Every open bed failed a placement rule for this patient ({recs.excluded.length} ruled out).
             </p>
           )}
           {recs?.recommendations.slice(0, shown).map((rec, i) => (
@@ -231,7 +231,7 @@ export default function BedPlacement() {
           )}
           {excludedSummary.length > 0 && (
             <details className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-              <summary className="cursor-pointer">{recs?.excluded.length} open beds ruled out for safety</summary>
+              <summary className="cursor-pointer">{recs?.excluded.length} open beds ruled out</summary>
               <ul className="mt-1 list-disc pl-5">
                 {excludedSummary.map(([text, count]) => (
                   <li key={text}><span className="tabular-nums">{count}</span>: {text}</li>

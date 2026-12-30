@@ -14,6 +14,10 @@ class BedFeasibility
     /** @return string|null the violated hard constraint, or null if the bed is feasible for the request. */
     public function violation(BedRequest $req, Bed $bed): ?string
     {
+        // A retired unit keeps its bed rows; they must never receive a patient.
+        if ($bed->unit === null || $bed->unit->is_deleted) {
+            return 'unit: bed belongs to a unit that is not in service';
+        }
         $unitType = $bed->unit->type;
         if ($req->required_unit_type !== 'any' && $unitType !== $req->required_unit_type) {
             return "capability: needs {$req->required_unit_type}, bed is {$unitType}";
