@@ -61,6 +61,7 @@ export const barrierSchema = z.object({
   reason_code: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   owner: z.string().nullable().optional(),
+  opened_at: z.string().nullable().optional(),
   status: z.enum(['open', 'resolved']),
 });
 export type Barrier = z.infer<typeof barrierSchema>;

@@ -95,7 +95,7 @@ function UnitHuddleBoard({ unitId, unit }: { unitId: number; unit?: UnitCensus }
       })
     : null;
 
-  const linkBtn = 'text-sm font-medium text-healthcare-primary dark:text-healthcare-primary-dark hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline';
+  const saveBtn = 'mt-3 inline-flex h-9 items-center rounded-md border border-healthcare-border-control bg-healthcare-surface px-4 text-sm font-semibold text-healthcare-text-primary shadow-raised-sm hover:bg-healthcare-hover disabled:cursor-not-allowed disabled:opacity-60 dark:border-healthcare-border-control-dark dark:bg-healthcare-surface-dark dark:text-healthcare-text-primary-dark dark:hover:bg-healthcare-hover-dark';
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -105,23 +105,23 @@ function UnitHuddleBoard({ unitId, unit }: { unitId: number; unit?: UnitCensus }
           <OperationalDataError title="Saved predictions did not load" error={prediction.error} onRetry={() => void prediction.refetch()} />
         ) : (
           <>
-            <Section title="Step 1 — Predict discharges" icon="heroicons:arrow-up-tray"
-                     actions={<button type="button" onClick={saveCapacity} disabled={!ready || !isEntered(tiers) || capacityMut.isPending} className={linkBtn}>Save capacity</button>}>
+            <Section title="Step 1: expected discharges by 2 pm" icon="heroicons:arrow-up-tray">
               <Panel className="p-4">
                 <DischargeTierEntry {...tiers} disabled={!ready} onChange={(next) => { setTierDraft(next); capacityMut.reset(); }} />
+                <button type="button" onClick={saveCapacity} disabled={!ready || !isEntered(tiers) || capacityMut.isPending} className={saveBtn}>Save capacity</button>
                 {ready && <EntryNote noun="Capacity" entered={isEntered(tiers)} saved={capacityMut.isSuccess} failed={capacityMut.isError} />}
               </Panel>
             </Section>
-            <Section title="Step 2 — Predict demand" icon="heroicons:arrow-down-tray"
-                     actions={<button type="button" onClick={saveDemand} disabled={!ready || !isEntered(demand) || demandMut.isPending} className={linkBtn}>Save demand</button>}>
+            <Section title="Step 2: expected admissions by 2 pm" icon="heroicons:arrow-down-tray">
               <Panel className="p-4">
                 <DemandBySourceEntry {...demand} disabled={!ready} onChange={(next) => { setDemandDraft(next); demandMut.reset(); }} />
+                <button type="button" onClick={saveDemand} disabled={!ready || !isEntered(demand) || demandMut.isPending} className={saveBtn}>Save demand</button>
                 {ready && <EntryNote noun="Demand" entered={isEntered(demand)} saved={demandMut.isSuccess} failed={demandMut.isError} />}
               </Panel>
             </Section>
           </>
         )}
-        <Section title="Barriers" icon="heroicons:exclamation-triangle">
+        <Section title="Barriers to discharge" icon="heroicons:exclamation-triangle">
           <Panel className="p-4">
             {barriers.isError ? (
               <OperationalDataError title="Barriers did not load" error={barriers.error} onRetry={() => void barriers.refetch()} />
@@ -135,11 +135,14 @@ function UnitHuddleBoard({ unitId, unit }: { unitId: number; unit?: UnitCensus }
       </div>
 
       <aside className="flex flex-col gap-5">
-        {censusMetric && <KpiTile metric={censusMetric} detailed />}
+        {censusMetric && <div><KpiTile metric={censusMetric} /></div>}
         <button type="button" onClick={computePlan} disabled={!capacityRecorded || !demandRecorded || planMut.isPending}
-                className="rounded-md bg-healthcare-primary dark:bg-healthcare-primary-dark p-3 text-healthcare-on-fill dark:text-healthcare-on-fill-dark font-medium disabled:cursor-not-allowed disabled:opacity-50">
-          Step 3 — Compute bed-need
+                className="inline-flex h-10 items-center justify-center rounded-md bg-healthcare-primary px-4 text-sm font-semibold text-healthcare-on-fill shadow-raised-sm hover:bg-healthcare-primary-hover disabled:cursor-not-allowed disabled:opacity-60 dark:bg-healthcare-primary-dark dark:text-healthcare-on-fill-dark dark:hover:bg-healthcare-primary-hover-dark">
+          Step 3: Compute bed-need
         </button>
+        {ready && (!capacityRecorded || !demandRecorded) && (
+          <p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Save steps 1 and 2 first.</p>
+        )}
         {planMut.isError && <p role="alert" className={failureClass}>Bed need was not computed. Try again.</p>}
         {saved && planComputed ? (
           <BedNeedReadout bedNeed={saved.bed_need} capacityNow={saved.capacity_now} demandExpected={saved.demand_expected} />
@@ -160,7 +163,7 @@ export default function UnitHuddle({ unitId: initialUnitId }: UnitHuddleProps) {
   const unit = units?.find((u) => u.unit_id === unitId);
 
   return (
-    <RTDCPageLayout title={unit ? `Unit Huddle — ${unit.name}` : 'Unit Huddle'} subtitle="Real-Time Demand Capacity — Step 1–3">
+    <RTDCPageLayout title={unit ? `Unit Huddle — ${unit.name}` : 'Unit Huddle'} subtitle="Record what the unit expects by 2 pm, then compute its bed need">
       <div className="flex flex-col gap-4">
         {isError && <OperationalDataError title="Units did not load" error={error} onRetry={() => void refetch()} />}
         {units && units.length > 1 && (
