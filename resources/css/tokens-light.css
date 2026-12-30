@@ -65,6 +65,9 @@
   --primary-glow:   rgba(0, 99, 151, 0.18);
   --focus:          #005896;
 
+  /* Hospital brand accent for this theme; see tokens-dark.css for its boundary. */
+  --brand-accent:   var(--brand-accent-light, var(--primary));
+
   --accent:         #6236ab;
   --accent-dark:    #4c2889;
   --accent-light:   #7c3aed;

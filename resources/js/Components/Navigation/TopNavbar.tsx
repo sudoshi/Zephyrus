@@ -1,6 +1,8 @@
 import { type Dispatch, type SetStateAction } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { Search } from 'lucide-react';
+import { BrandAccent } from '@/Components/Branding/BrandAccent';
+import { HospitalIdentity } from '@/Components/Branding/HospitalIdentity';
 import DarkModeToggle from '@/Components/Common/DarkModeToggle';
 import { CommandPalette } from '@/components/ui/CommandPalette';
 import { useUIStore } from '@/stores/uiStore';
@@ -29,6 +31,7 @@ export function TopNavbar({ isDarkMode, setIsDarkMode }: TopNavbarProps) {
 
   return (
     <>
+      <BrandAccent />
       <nav
         aria-label="Primary"
         className="z-topbar sticky top-0 z-[65]"
@@ -52,6 +55,8 @@ export function TopNavbar({ isDarkMode, setIsDarkMode }: TopNavbarProps) {
               Zephyrus
             </span>
           </Link>
+
+          <HospitalIdentity isDarkMode={isDarkMode} />
 
           <div className="z-raised z-segments absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 lg:flex">
             {centeredSections.map((section) => {

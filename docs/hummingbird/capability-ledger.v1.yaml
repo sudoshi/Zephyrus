@@ -982,7 +982,7 @@ capabilities:
     owners: { product: Deployment Product, engineering: Platform Operations }
     user_roles: ["@web_authorized"]
     verification_evidence: []
-    web_routes: [/admin/enterprise-setup]
+    web_routes: [/admin/enterprise-setup, /admin/branding]
     staff_bff_operations: []
     ios_routes: []
     android_routes: []
