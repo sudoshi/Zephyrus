@@ -1,71 +1,70 @@
 # Transport and Staffing Coordinator Handbook
 
-**Covered Role Codes:** `transport_dispatcher`, `transfer_center`, `transport`, `staffing_coordinator`  
-**Scope:** Staff desktop web application and dispatch/staffing-office wall displays (excludes Hummingbird mobile transporter app and Nightingale patient apps).  
-**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step UI walkthroughs and screenshots are held until each domain's Phase 2 Aetheris screens merge).  
-**Related:** [Handbook Index](../README.md) · [Staff Capability Reference](../capability-reference.md)
+**Who this guide is for:** Transport dispatchers, transfer center coordinators, transport operations leads, and staffing office coordinators.  
+**Scope:** Staff desktop web application and dispatch or staffing-office wall displays. Transporter mobile workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
+**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step instructions and screenshots will be added as each section's updated screens arrive).  
+**Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
 
-## Role Overview & Operational Cadence
+## How You Use Zephyrus on Shift
 
-This handbook covers two tightly coupled operational logistics teams:
-1. **Transport & Transfer Operations (`transport_dispatcher`, `transfer_center`, `transport`):** Queue intake, dispatcher assignment, intrahospital moves, discharge & EMS runs, care-transitions coordination, and inter-facility transfer tracking.
-2. **Staffing Office (`staffing_coordinator`):** Shift-level nurse and clinical staffing coverage, open-shift fulfillment, float pool allocation, and staffing alignment coordination with facility administrators.
+This guide supports two closely linked logistics teams:
+1. **Transport & Transfer Operations:** Triage incoming move requests, assign transporters, manage inpatient, discharge, EMS, and care-transitions queues, and coordinate inter-facility transfers.
+2. **Staffing Office:** Monitor shift-level nursing and clinical staffing coverage, fill open shifts, allocate float-pool resources, and coordinate unit roster alignment with enterprise administrators.
 
-- **Key operational capabilities:** `requestTransportOperations`, `manageTransportDispatch`, `progressTransportOperations`, `manageStaffingOperations`, and `useEddyActions` (when Eddy is enabled). Note: Staffing Alignment Administration (`/staffing/administration`) requires `can:manageDeploymentConfig` (`Capability::ManageEnterpriseSetup`), typically held by enterprise/facility administrators.
+- **AI assistance (Eddy):** Off unless your hospital has turned it on. When on, Eddy can draft transport dispatch or staffing huddle recommendations that wait for human approval in the Agent Inbox.
 
 ---
 
-## Tasks by Domain (Approved Build Order)
+## Tasks by Domain
 
 ### 1. Cockpit
-*Reference: [Capability Reference §1](../capability-reference.md#1-cockpit-and-shared-shell)*
+*Technical details: [Capability Reference §1](../capability-reference.md#1-cockpit-and-shared-shell)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Monitor Flow & Staffing Cockpit drill-downs** | Are transport queues or shift staffing deficits triggering house-wide flow alerts? | `GET /dashboard?drill=flow`, `GET /dashboard` | Authenticated staff | `recorded (demo fallback)`; flag: `none` | `screens pending redesign` |
-| **Review drafted dispatch & huddle actions** | Did Eddy or operational rules draft a transport dispatch or staffing huddle item for human approval? | `GET /ops/agent-inbox` | Authenticated staff (human web approval rules apply) | `recorded`; flag: `none` | `screens pending redesign` |
-| **Consult Eddy 2.0 Co-Pilot** | Can Eddy summarize transport backlog or open shift coverage and draft a proposal? | Global shell dock (`/api/eddy/*`) | Authenticated staff; drafts require `can:useEddyActions` | `recorded` (Offline Ops Core fallback); **`EDDY_ENABLED` (`disabled by default`)** | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Monitor flow & staffing alerts on the Cockpit** *(Cockpit — Flow view)* | Are transport backlogs or shift staffing gaps triggering house-wide flow alerts? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). | `screens pending redesign` |
+| **Review drafted dispatch & huddle actions** *(Agent Inbox — Study > Analytics)* | Are there drafted transport dispatch or staffing huddle actions waiting for human sign-off? | Your staff sign-in (human web approval rules apply). Uses live hospital records. | `screens pending redesign` |
+| **Ask Eddy for a queue or coverage summary** *(Eddy dock in the top bar)* | Can Eddy summarize transport backlogs or shift deficits and draft a recommendation? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity
-*Reference: [Capability Reference §2](../capability-reference.md#2-capacity-rtdc-flow-4d-and-virtual-rounds)*
+*Technical details: [Capability Reference §2](../capability-reference.md#2-capacity-rtdc-flow-4d-and-virtual-rounds)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Align transport & staffing with the Global Huddle** | Which incoming admissions, discharges, and unit openings drive peak transport and float-pool demand today? | `GET /rtdc/global-huddle`, `/rtdc/bed-tracking`, `/rtdc/predictions/resources` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Align transport & staffing with the Global Huddle** *(Global Huddle, Bed Tracking, and Resource Planning — Workspaces > Capacity)* | Which planned discharges, incoming admissions, and unit openings will drive peak transport and float demand today? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 ### 5. Transport and Staffing
-*Reference: [Capability Reference §5](../capability-reference.md#5-transport-and-staffing)*
+*Technical details: [Capability Reference §5](../capability-reference.md#5-transport-and-staffing)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Intake & triage Transport Requests** | What new patient move requests have arrived and what priority/equipment do they need? | `GET /transport/requests` | Authenticated staff; write mutations require `can:requestTransportOperations` | `recorded` (synthetic sample button appears only when `source.synthetic = true`); flag: `none` | `screens pending redesign` |
-| **Run the Transport Dispatch Board** | Which transporter or team should be assigned next, and which active jobs are overdue? | `GET /transport/dispatch` | Authenticated staff; dispatch mutations require `can:manageTransportDispatch`; job progression requires `can:progressTransportOperations` | `recorded` (`TransportOperationsService`, `TransportLifecycleService`); flag: `none` | `screens pending redesign` |
-| **Monitor Inpatient, Discharge, EMS & Care Transitions queues** | How are specialized transport queues performing across internal moves, discharges, EMS, and post-acute transitions? | `GET /transport/inpatient`, `/transport/discharge`, `/transport/ems`, `/transport/care-transitions` | Authenticated staff (mutations gated by transport capabilities) | `recorded`; flag: `none` | `screens pending redesign` |
-| **Coordinate Inter-Facility Transfers** | What regional transfer requests and diversion states affect our receiving or sending units? | `GET /transport/transfers` | Authenticated staff (mutations gated by transport capabilities) | **`simulated`** (regional network & diversion fixtures `phase8-network-v1` via `RegionalTransferService`); flag: `none` | `screens pending redesign` |
-| **Check Transport Resources** | How many transport staff and vendor units are available versus currently assigned? | `GET /transport/resources` | Authenticated staff | **`simulated` (configured baseline)** — team/vendor totals from static `config/transport.php` minus active assignments; flag: `none` | `screens pending redesign` |
-| **Review Transport Analytics** | What are our response times, completion times, and peak demand hours by origin/destination? | `GET /transport/analytics` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
-| **Operate the Staffing Office** | Which units have open nursing/clinical shifts, acuity-weighted deficits, or pending float requests? | `GET /staffing` | Authenticated staff; fulfillment actions require `can:manageStaffingOperations` | `recorded` (synthetic workforce assumptions under `DEMO_MODE`); flag: `none` | `screens pending redesign` |
-| **Staffing Alignment Administration** *(Enterprise Admin gated)* | How are imported staff rosters and unit alignment templates configured? | `GET /staffing/administration` | `can:manageDeploymentConfig` (`Capability::ManageEnterpriseSetup`) | `recorded`; flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Intake & triage Transport Requests** *(Requests — Workspaces > Transport)* | What new patient move requests have arrived and what priority or equipment do they need? | Your staff sign-in; creating or editing requests needs the transport request permission. Uses live hospital records. | `screens pending redesign` |
+| **Run the Transport Dispatch Board** *(Dispatch — Workspaces > Transport)* | Which transporter or team should take the next job, and which active runs are overdue? | Your staff sign-in; dispatching needs the transport dispatch permission and updating job progress needs the transport progress permission. Uses live hospital records. | `screens pending redesign` |
+| **Work Inpatient, Discharge, EMS & Care Transitions queues** *(Inpatient, Discharge, EMS, and Care Transitions — Workspaces > Transport)* | How are specialized transport queues moving across internal transfers, discharges, EMS, and post-acute handoffs? | Your staff sign-in (changes require the matching transport request, dispatch, or progress permission). Uses live hospital records. | `screens pending redesign` |
+| **Coordinate Inter-Facility Transfers** *(Transfers — Workspaces > Transport)* | What regional transfer requests and hospital diversion states affect sending or receiving patients? | Your staff sign-in (changes require transport permissions). Currently uses a simulated regional hospital network and diversion scenarios. | `screens pending redesign` |
+| **Check Transport Resources** *(Transport Resources — Workspaces > Transport)* | How many transport staff and vendor units are available versus actively assigned? | Your staff sign-in. Uses a configured baseline team count minus live active assignments. | `screens pending redesign` |
+| **Review Transport Analytics** *(Transport Analytics — Study > Analytics)* | What are our response times, completion times, and peak demand windows by origin and destination? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Operate the Staffing Office** *(Staffing Office — Workspaces > Staffing)* | Which units have open clinical shifts, acuity-weighted deficits, or pending float requests? | Your staff sign-in; filling or updating shifts needs the staffing operations permission. Uses live hospital records (rehearsal environments label synthetic workforce assumptions). | `screens pending redesign` |
+| **Review Staffing Alignment Administration** *(Staffing Alignment — Workspaces > Staffing)* | How are imported staff rosters aligned to hospital units and roles? | Needs the manage enterprise setup permission (typically held by enterprise or facility administrators). Uses live hospital records. | `screens pending redesign` |
 
 ### 7. Home and Patient Messages
-*Reference: [Capability Reference §7](../capability-reference.md#7-home-and-patient-messages)*
+*Technical details: [Capability Reference §7](../capability-reference.md#7-home-and-patient-messages)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Coordinate Hospital-at-Home field logistics** | What mobile nursing visits, equipment deliveries, and home-transfer transport runs are scheduled? | `GET /home/logistics`, `/home/transitions` | Authenticated staff | `recorded`; **`HOME_HOSPITAL_ENABLED` (`disabled by default`)** | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Coordinate Hospital-at-Home field logistics** *(Field Ops & Logistics and Transitions of Care — Workspaces > Home Hospital)* | What mobile nursing visits, equipment deliveries, and home-transfer runs are scheduled? | Your staff sign-in. Uses live hospital records. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 8. Analysis and Improvement
-*Reference: [Capability Reference §8](../capability-reference.md#8-analysis-and-improvement)*
+*Technical details: [Capability Reference §8](../capability-reference.md#8-analysis-and-improvement)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Track logistics & staffing improvement cycles** | Where are recurring transport delays or staffing bottlenecks appearing in retrospective analytics? | `GET /analytics/retrospective`, `/improvement/bottlenecks`, `/improvement/pdsa` | Authenticated staff | `recorded` (`recorded (demo fallback)` on Bottlenecks); flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Track transport & staffing improvement cycles** *(Retrospective Review — Study > Analytics; Bottlenecks and PDSA Cycles — Study > Improvement)* | Where are recurring transport delays or staffing shortfalls showing up over time? | Your staff sign-in. Uses live hospital records (Bottlenecks labels demo panels in rehearsal mode). | `screens pending redesign` |
 
 ---
 
-## Eddy 2.0 & Relevant Methods
+## Methods & Operational Notes
 
-- **Eddy 2.0 (`EDDY_ENABLED=false` by default):** Maps `flow.*` alerts to Tier 2 `propose_transport_dispatch` and `staffing.*` alerts to Tier 1 `propose_huddle_action` drafts (`can:useEddyActions`), always routed to `/ops/agent-inbox` for human approval. See [Capability Reference §11](../capability-reference.md#11-eddy-20-draft-only-action-catalog-15-actions).
-- **Clinical & Operational Methods:** Acuity-weighted nursing capacity heuristic (`1.0 / 1.3 / 1.7 / 2.2`, institutional operational heuristic — not statutory staffing ratios) and IHI RTDC demand-capacity reconciliation. Full citations in [Capability Reference §12](../capability-reference.md#12-clinical--operational-methods-and-citations).
+Staffing office capacity indicators use an institutional acuity-weighted nursing capacity heuristic (not statutory staffing ratios) alongside IHI RTDC demand-capacity reconciliation. Full citations are listed in [Capability Reference §12](../capability-reference.md#12-clinical--operational-methods-and-citations).

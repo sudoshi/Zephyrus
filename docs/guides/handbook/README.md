@@ -12,18 +12,18 @@
 
 ## Role Handbooks
 
-All 31 canonical account roles in `config/authorization.php` (plus `super_user -> superuser` and `navigationConfig.ts` workforce role codes) map to one primary handbook below. Step-by-step screen instructions and screenshots are held until each domain's Phase 2 Aetheris screens merge.
+Staff role handbooks are written in plain language for day-to-day hospital teams (technical routes, role codes, capability identifiers, and feature-flag names live in the [Staff Capability Reference](./capability-reference.md)). Step-by-step screen walkthroughs and screenshots are held until each domain's Phase 2 screens merge.
 
-| Role Handbook | Primary Audience & Covered Role Codes | Current Status |
+| Role Handbook | Who Uses It | Current Status |
 |---|---|---|
-| [Charge Nurse](./roles/charge-nurse.md) | `charge_nurse`, `bedside_nurse`, `hospitalist`, `intensivist`, `case_manager`, `discharge_coordinator` | Skeleton ready (`screens pending redesign`) |
-| [Bed Manager](./roles/bed-manager.md) | `bed_manager`, `house_supervisor`, `capacity_lead`, `ops_leader` | Skeleton ready (`screens pending redesign`) |
-| [Perioperative Manager](./roles/perioperative-manager.md) | `periop_manager`, `or_nurse` (`perioperative_nurse`) | Skeleton ready (`screens pending redesign`) |
-| [Emergency Lead](./roles/emergency-lead.md) | `ed_nurse` (`emergency_nurse`), `emergency_physician` | Skeleton ready (`screens pending redesign`) |
-| [Transport and Staffing Coordinator](./roles/transport-and-staffing.md) | `transport_dispatcher`, `transfer_center`, `transport`, `staffing_coordinator` | Skeleton ready (`screens pending redesign`) |
-| [Ancillary Leads](./roles/ancillary-leads.md) | `radiologist`, `radiologic_technologist`, `ct_technologist`, `mri_technologist`, `sonographer`, `medical_laboratory_scientist`, `pharmacist`, `pharmacy_technician`, `pi_lead`, plus mobile-only `evs` cross-reference | Skeleton ready (`screens pending redesign`) |
-| [Executive](./roles/executive.md) | `executive`, `user` (read-only baseline) | Skeleton ready (`screens pending redesign`) |
-| [Administrator](./roles/administrator.md) | `super_admin`, `admin`, `superuser`, `identity_admin`, `privilege_admin`, `facility_admin`, `cockpit_policy_steward`, `ai_governance_steward`, `auditor`, `integration_admin`, `integration_operator`, `integration_approver`, `data_steward`, `care_pathway_*` | Skeleton ready (`screens pending redesign`) |
+| [Charge Nurse](./roles/charge-nurse.md) | Charge nurses, bedside nurses, hospitalists, intensivists, case managers, and discharge coordinators | Skeleton ready (`screens pending redesign`) |
+| [Bed Manager](./roles/bed-manager.md) | Bed managers, house supervisors, capacity leads, and operations leaders | Skeleton ready (`screens pending redesign`) |
+| [Perioperative Manager](./roles/perioperative-manager.md) | Perioperative managers and operating room nurses | Skeleton ready (`screens pending redesign`) |
+| [Emergency Lead](./roles/emergency-lead.md) | Emergency department charge nurses, triage nurses, and emergency physicians | Skeleton ready (`screens pending redesign`) |
+| [Transport and Staffing Coordinator](./roles/transport-and-staffing.md) | Transport dispatchers, transfer center coordinators, transport leads, and staffing office coordinators | Skeleton ready (`screens pending redesign`) |
+| [Ancillary Leads](./roles/ancillary-leads.md) | Radiology, laboratory, blood bank, pharmacy, and process improvement leads (plus mobile-only EVS reference) | Skeleton ready (`screens pending redesign`) |
+| [Executive](./roles/executive.md) | Hospital executives and read-only operational observers | Skeleton ready (`screens pending redesign`) |
+| [Administrator](./roles/administrator.md) | System, identity, privilege, facility, policy, AI, audit, integration, data, and care-pathway administrators | Skeleton ready (`Hospital Branding` documented from draft PR #140; remaining screens pending redesign) |
 
 ---
 

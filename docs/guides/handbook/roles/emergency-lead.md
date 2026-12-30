@@ -1,84 +1,83 @@
 # Emergency Lead Handbook
 
-**Covered Role Codes:** `ed_nurse` (`emergency_nurse`), `emergency_physician`  
-**Scope:** Staff desktop web application and ED charge wall displays (excludes Hummingbird mobile and Nightingale patient apps).  
-**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step UI walkthroughs and screenshots are held until each domain's Phase 2 Aetheris screens merge).  
-**Related:** [Handbook Index](../README.md) · [Staff Capability Reference](../capability-reference.md)
+**Who this guide is for:** Emergency Department charge nurses, triage nurses, and emergency physicians.  
+**Scope:** Staff desktop web application and ED charge wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
+**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step instructions and screenshots will be added as each section's updated screens arrive).  
+**Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
 
-## Role Overview & Operational Cadence
+## How You Use Zephyrus on Shift
 
-Emergency Department charge nurses, triage leads, and attending physicians use Zephyrus to monitor live crowding (NEDOCS), triage acuity (ESI 1–5), active treatment bays, boarding pressure, ancillary turnaround dependencies (STAT labs and imaging), arrival/acuity predictions, and (when enabled) Hospital-at-Home referrals directly from the ED.
+Emergency Department leaders use Zephyrus to track live crowding (NEDOCS), triage acuity (ESI 1–5), active treatment bays, inpatient boarding pressure, STAT imaging and laboratory dependencies, upcoming arrival and acuity forecasts, and — where your hospital has turned it on — direct Hospital-at-Home referrals for stable ED patients.
 
-- **Key operational capabilities:** `requestTransportOperations` (ED-to-inpatient and imaging transport), `viewAncillaryPatientDetail` / `manageAncillaryBarriers` (STAT lab/imaging bottleneck escalation), and `useEddyActions` (when Eddy is enabled, including surge-plan and barrier drafts for human approval).
-- **Clinical safety notice:** Triage and treatment boards never simulate patient names, vital signs, or diagnoses. Unrecorded ESI levels display `"No ESI recorded"`.
+- **Clinical safety notice:** Triage and treatment boards never simulate patient names, vital signs, or diagnoses. Unrecorded triage acuity displays "No ESI recorded".
+- **AI assistance (Eddy):** Off unless your hospital has turned it on. When on, Eddy can draft surge-plan or barrier proposals, which always wait for human approval in the Agent Inbox.
 
 ---
 
-## Tasks by Domain (Approved Build Order)
+## Tasks by Domain
 
 ### 1. Cockpit
-*Reference: [Capability Reference §1](../capability-reference.md#1-cockpit-and-shared-shell)*
+*Technical details: [Capability Reference §1](../capability-reference.md#1-cockpit-and-shared-shell)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Monitor Emergency Cockpit drill-down** | What is our live NEDOCS score, waiting-room count, boarding count, and left-without-being-seen risk? | `GET /dashboard?drill=ed` | Authenticated staff | `recorded (demo fallback)`; flag: `none` | `screens pending redesign` |
-| **Review shift briefs & approval queue** | Are there pending surge or bed-placement recommendations needing ED leadership review? | `GET /ops/executive-brief`, `/ops/agent-inbox` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
-| **Consult Eddy 2.0 Co-Pilot** | Can Eddy brief the ED shift change or draft a surge/barrier proposal? | Global shell dock (`/api/eddy/*`) | Authenticated staff; drafts require `can:useEddyActions` | `recorded` (Offline Ops Core fallback); **`EDDY_ENABLED` (`disabled by default`)** | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Monitor the Emergency Cockpit drill-down** *(Cockpit — Emergency view)* | What is our live NEDOCS crowding level, waiting-room count, boarding count, and walkout risk? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). | `screens pending redesign` |
+| **Review shift briefs & pending actions** *(Executive Brief and Agent Inbox — Study > Analytics)* | Are there pending surge or bed-placement recommendations needing ED leadership review? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Ask Eddy for an ED shift briefing or surge draft** *(Eddy dock in the top bar)* | Can Eddy summarize current ED bottlenecks or draft a surge-plan recommendation? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity
-*Reference: [Capability Reference §2](../capability-reference.md#2-capacity-rtdc-flow-4d-and-virtual-rounds)*
+*Technical details: [Capability Reference §2](../capability-reference.md#2-capacity-rtdc-flow-4d-and-virtual-rounds)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Check house-wide bed availability & Global Huddle plan** | When will inpatient beds open for current ED boarders? | `GET /rtdc/bed-tracking`, `/rtdc/bed-placement`, `/rtdc/global-huddle` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Check house-wide bed availability & Global Huddle plan** *(Bed Tracking, Bed Placement, and Global Huddle — Workspaces > Capacity)* | When will clean inpatient beds open for current ED boarders? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 ### 4. Emergency
-*Reference: [Capability Reference §4](../capability-reference.md#4-emergency)*
+*Technical details: [Capability Reference §4](../capability-reference.md#4-emergency)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Manage the ED Triage Board** | Who is waiting to be seen, what is the ESI 1–5 distribution, and what is our current NEDOCS crowding band? | `GET /ed/operations/triage` | Authenticated staff | `recorded (demo fallback)` (`NedocsService`, `TriageService`; unrecorded fields filled only in `DEMO_MODE` with `SimulatedFieldsNote`); flag: `none` | `screens pending redesign` |
-| **Track ED Treatment areas** | Which active treatment bays are waiting on disposition, consults, labs, or imaging? | `GET /ed/operations/treatment` | Authenticated staff | `recorded (demo fallback)`; flag: `none` | `screens pending redesign` |
-| **Monitor ED Resource Management** | How are ED bays, trauma rooms, and staffing matched to live patient load? | `GET /ed/operations/resources` | Authenticated staff | `recorded (demo fallback)`; flag: `none` | `screens pending redesign` |
-| **Inspect ED Patient Flow (4D)** | Where are ED cohorts stalling between arrival, triage, rooming, disposition, and inpatient admission? | `GET /ed/analytics/flow` | Authenticated staff (patient-level dots gated by flow lens) | `recorded` + **`simulated`** ambient signals; conformance & pathway overlays **`disabled by default`** | `screens pending redesign` |
-| **Review ED arrival, acuity & resource predictions** | What arrival volume and ESI mix are forecast over the next shift, and how should ED bays/staff flex? | `GET /ed/predictions/arrival`, `/ed/predictions/acuity`, `/ed/predictions/resources` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
-| **Analyze ED wait-time & resource trends** | How have door-to-provider, door-to-disposition, and boarding hours trended over time? | `GET /ed/analytics/wait-time`, `/ed/analytics/resources` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Manage the ED Triage Board** *(Triage — Workspaces > Emergency)* | Who is waiting to be seen, what is the ESI 1–5 mix, and what is our current NEDOCS crowding band? | Your staff sign-in. Uses live hospital records (in rehearsal mode, unrecorded operational fields carry a clear demo notice). | `screens pending redesign` |
+| **Track ED Treatment areas** *(Treatment — Workspaces > Emergency)* | Which active treatment bays are waiting on disposition, consults, labs, or imaging? | Your staff sign-in. Uses live hospital records (rehearsal mode labels any demo fields). | `screens pending redesign` |
+| **Monitor ED Resource Management** *(Resource Management — Workspaces > Emergency)* | How are ED bays, trauma rooms, and staffing aligned to current patient load? | Your staff sign-in. Uses live hospital records (rehearsal mode labels any demo fields). | `screens pending redesign` |
+| **Inspect ED Patient Flow** *(Patient Flow — Workspaces > Emergency)* | Where are ED patients stalling between arrival, triage, rooming, disposition, and admission? | Your staff sign-in (patient-level views require flow-lens access). Live records plus simulated ambient signals; conformance and care-pathway overlays are off unless your hospital has turned them on. | `screens pending redesign` |
+| **Review ED arrival, acuity & resource forecasts** *(Arrival, Acuity, and Resource Optimization — Workspaces > Emergency)* | What arrival volume and acuity mix are expected over the next shift, and how should bays or staff flex? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Analyze ED wait-time & resource trends** *(ED Wait Time and ED Resource Analytics — Study > Analytics)* | How have door-to-provider, door-to-disposition, and boarding hours trended over time? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 ### 5. Transport and Staffing
-*Reference: [Capability Reference §5](../capability-reference.md#5-transport-and-staffing)*
+*Technical details: [Capability Reference §5](../capability-reference.md#5-transport-and-staffing)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Request ED patient transport & coordinate EMS / transfers** | How do I dispatch imaging/admission transport or view inbound EMS and outgoing transfer activity? | `GET /transport/requests`, `/transport/ems`, `/transport/transfers` | Authenticated staff; requests require `can:requestTransportOperations` | `recorded` (`/transport/transfers` uses **`simulated`** regional network fixtures); flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Request ED transport & monitor EMS / transfers** *(Requests, EMS, and Transfers — Workspaces > Transport)* | How do I call imaging or admission transport, or review inbound EMS and outgoing transfers? | Your staff sign-in; creating requests needs the transport request permission. Uses live records except Transfers, which currently uses a simulated regional facility network. | `screens pending redesign` |
 
 ### 6. Ancillary
-*Reference: [Capability Reference §6](../capability-reference.md#6-ancillary-radiology-laboratory-pharmacy-and-evs)*
+*Technical details: [Capability Reference §6](../capability-reference.md#6-ancillary-radiology-laboratory-pharmacy-and-evs)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Track STAT imaging & critical reads** | Which ED CT/X-ray/ultrasound exams are approaching SLA breach or awaiting radiologist read? | `GET /radiology`, `/radiology/reads` | Authenticated staff (`viewAncillaryPatientDetail` / `manageAncillaryBarriers`) | `recorded`; flag: `none` | `screens pending redesign` |
-| **Track STAT labs & blood readiness** | Which ED specimens or decision-pending results are delaying disposition? | `GET /lab`, `/lab/pending-decisions`, `/lab/blood-bank` | Authenticated staff (`viewAncillaryPatientDetail` / `manageAncillaryBarriers`) | `recorded` (+ optional `simulated` AM readiness model on pending decisions); flag: `none` | `screens pending redesign` |
-| **Check ED medication flow** | Are urgent first-dose or discharge medications queued in pharmacy? | `GET /pharmacy`, `/pharmacy/dispense` | Authenticated staff (`viewAncillaryPatientDetail`) | `recorded` (+ optional `simulated` stockout forecast on dispense); flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Track STAT imaging & critical reads** *(Imaging Flow Board and Reads & Results — Workspaces > Radiology)* | Which ED imaging studies are approaching turnaround limits or waiting on radiologist reads? | Your staff sign-in; patient details need the ancillary patient detail permission and raising barriers needs the ancillary barriers permission. Uses live hospital records. | `screens pending redesign` |
+| **Track STAT labs & blood readiness** *(Laboratory Flow Board, Decision-Pending Results, and Blood Bank Readiness — Workspaces > Laboratory)* | Which ED specimens or pending results are delaying disposition? | Your staff sign-in (ancillary patient detail / barriers permissions for patient detail and barrier actions). Uses live records (morning lab readiness includes an optional labeled planning model). | `screens pending redesign` |
+| **Check ED medication flow** *(Medication Flow Board and Dispense & Delivery — Workspaces > Pharmacy)* | Are urgent first-dose or discharge medications backed up in pharmacy? | Your staff sign-in (ancillary patient detail permission for patient detail). Uses live records (Dispense & Delivery includes an optional labeled stockout forecast). | `screens pending redesign` |
 
 ### 7. Home and Patient Messages
-*Reference: [Capability Reference §7](../capability-reference.md#7-home-and-patient-messages)*
+*Technical details: [Capability Reference §7](../capability-reference.md#7-home-and-patient-messages)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Screen ESI 3–5 patients for Hospital-at-Home** | Which stable ED patients qualify for direct Virtual Ward admission instead of brick-and-mortar boarding? | `GET /home/referrals`, `/home/transitions` | Authenticated staff | `recorded` (uses ESI 3–5 stability screen + CMS AHCAH waiver criteria); **`HOME_HOSPITAL_ENABLED` (`disabled by default`)** | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Screen stable ED patients for Hospital-at-Home** *(Referrals & Eligibility and Transitions of Care — Workspaces > Home Hospital)* | Which stable ESI 3–5 patients qualify for direct Virtual Ward admission instead of boarding? | Your staff sign-in. Uses live hospital records with CMS Acute Hospital Care at Home eligibility criteria. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 8. Analysis and Improvement
-*Reference: [Capability Reference §8](../capability-reference.md#8-analysis-and-improvement)*
+*Technical details: [Capability Reference §8](../capability-reference.md#8-analysis-and-improvement)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Review ED bottlenecks & PDSA improvement cycles** | Where are structural ED throughput bottlenecks and how are active PDSA tests performing? | `GET /improvement/bottlenecks`, `/improvement/pdsa`, `/analytics/live` | Authenticated staff | `recorded` (`recorded (demo fallback)` on Bottlenecks); flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Review ED bottlenecks & improvement cycles** *(Bottlenecks and PDSA Cycles — Study > Improvement; Live Signals — Study > Analytics)* | Where are structural ED throughput bottlenecks and how are active PDSA tests performing? | Your staff sign-in. Uses live hospital records (Bottlenecks labels demo panels in rehearsal mode). | `screens pending redesign` |
 
 ---
 
-## Eddy 2.0 & Relevant Methods
+## Methods & Operational Notes
 
-- **Eddy 2.0 (`EDDY_ENABLED=false` by default):** Maps `ed.*` alert keys to Tier 3 `propose_surge_plan` drafts (`can:useEddyActions`), always routed to `/ops/agent-inbox` for human review before any escalation takes effect. See [Capability Reference §11](../capability-reference.md#11-eddy-20-draft-only-action-catalog-15-actions).
-- **Clinical & Operational Methods:** NEDOCS (`0–200`, 6 Weiss bands, 36h lookback), Emergency Severity Index (ESI 1–5, AHRQ/ENA), Surviving Sepsis Campaign bundle monitoring (when quality alerts fire), and CMS AHCAH Hospital-at-Home referral screening. Full citations in [Capability Reference §12](../capability-reference.md#12-clinical--operational-methods-and-citations).
+Emergency workflows use the standard NEDOCS crowding scale (0–200 across six bands), the Emergency Severity Index (ESI 1–5), Surviving Sepsis Campaign quality-bundle monitoring, and CMS Acute Hospital Care at Home referral screening. Full clinical and operational citations are listed in [Capability Reference §12](../capability-reference.md#12-clinical--operational-methods-and-citations).

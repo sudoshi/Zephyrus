@@ -1,76 +1,75 @@
 # Perioperative Manager Handbook
 
-**Covered Role Codes:** `periop_manager`, `or_nurse` (`perioperative_nurse`)  
-**Scope:** Staff desktop web application and surgical suite wall displays (excludes Hummingbird mobile and Nightingale patient apps).  
-**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step UI walkthroughs and screenshots are held until each domain's Phase 2 Aetheris screens merge).  
-**Related:** [Handbook Index](../README.md) · [Staff Capability Reference](../capability-reference.md)
+**Who this guide is for:** Perioperative managers, operating room board runners, and operating room nurses.  
+**Scope:** Staff desktop web application and surgical suite wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
+**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step instructions and screenshots will be added as each section's updated screens arrive).  
+**Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
 
-## Role Overview & Operational Cadence
+## How You Use Zephyrus on Shift
 
-Perioperative managers, OR board runners, and surgical nursing leaders use Zephyrus to run daily operating room status, manage block schedules and add-on cases, monitor first-case on-time starts (FCOTS) and room turnovers, forecast surgical demand and staffing, and coordinate downstream PACU-to-inpatient bed availability with Capacity Operations.
+Perioperative leaders and OR nursing coordinators use Zephyrus to run live operating room status, manage block schedules and add-on cases, track first-case on-time starts and room turnovers, forecast surgical demand and staffing, and coordinate downstream PACU-to-inpatient bed availability with Capacity Operations.
 
-- **Key operational capabilities:** `writeOrCases` (OR case creation/updates on case management APIs), `requestTransportOperations` (pre-op / post-op patient transport), and `useEddyActions` (when Eddy is enabled).
+- **AI assistance (Eddy):** Off unless your hospital has turned it on. When on, Eddy summarizes OR delays or turnover outliers and drafts barrier or transport proposals for human approval in the Agent Inbox.
 
 ---
 
-## Tasks by Domain (Approved Build Order)
+## Tasks by Domain
 
 ### 1. Cockpit
-*Reference: [Capability Reference §1](../capability-reference.md#1-cockpit-and-shared-shell)*
+*Technical details: [Capability Reference §1](../capability-reference.md#1-cockpit-and-shared-shell)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Monitor Perioperative Cockpit drill-down** | How is the OR suite tracking against today's schedule, FCOTS, turnover targets, and PACU hold alerts? | `GET /dashboard?drill=periop` | Authenticated staff | `recorded (demo fallback)`; flag: `none` | `screens pending redesign` |
-| **Review operational briefs & approvals** | Are there perioperative recommendations or cross-department actions pending approval? | `GET /ops/executive-brief`, `/ops/agent-inbox` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
-| **Consult Eddy 2.0 Co-Pilot** | Can Eddy summarize today's OR delays, turnover outliers, or PACU holds? | Global shell dock (`/api/eddy/*`) | Authenticated staff; drafts require `can:useEddyActions` | `recorded` (Offline Ops Core fallback); **`EDDY_ENABLED` (`disabled by default`)** | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Monitor the Perioperative Cockpit drill-down** *(Cockpit — Perioperative view)* | How is the OR suite tracking against today's schedule, on-time starts, turnovers, and PACU hold alerts? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). | `screens pending redesign` |
+| **Review shift briefs & pending actions** *(Executive Brief and Agent Inbox — Study > Analytics)* | Are there perioperative recommendations or cross-department flow drafts waiting for approval? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Ask Eddy for an OR summary or draft** *(Eddy dock in the top bar)* | Can Eddy summarize today's room delays, turnover outliers, or PACU bed holds? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity
-*Reference: [Capability Reference §2](../capability-reference.md#2-capacity-rtdc-flow-4d-and-virtual-rounds)*
+*Technical details: [Capability Reference §2](../capability-reference.md#2-capacity-rtdc-flow-4d-and-virtual-rounds)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Verify inpatient & ICU bed availability for post-op patients** | Will surgical admissions have clean inpatient/ICU beds ready when cases exit PACU? | `GET /rtdc/bed-tracking`, `/rtdc/global-huddle`, `/rtdc/service-huddle` | Authenticated staff | `recorded` (`/service-huddle` has `recorded (demo fallback)` + optional `simulated` planning aids); flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Check downstream inpatient & ICU beds** *(Bed Tracking, Global Huddle, and Service Huddle — Workspaces > Capacity)* | Will surgical admissions have clean inpatient or ICU beds ready when cases exit PACU? | Your staff sign-in. Uses live hospital records (Service Huddle includes optional labeled simulated planning aids). | `screens pending redesign` |
 
 ### 3. Perioperative
-*Reference: [Capability Reference §3](../capability-reference.md#3-perioperative)*
+*Technical details: [Capability Reference §3](../capability-reference.md#3-perioperative)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Run the live OR Room Status board** | Which rooms are in surgery, turning over, delayed, or idle right now? | `GET /operations/room-status` | Authenticated staff | `recorded` + **`simulated`** (uses a simulated daytime operative clock & deterministic demo care-team roster; live OR clock is `planned`); flag: `none` | `screens pending redesign` |
-| **Manage the surgical Block Schedule** | Which surgical services hold today's and upcoming OR blocks, and where can unused block time be released? | `GET /operations/block-schedule` | Authenticated staff | `recorded` (`prod.block_templates`, `prod.or_cases`); flag: `none` | `screens pending redesign` |
-| **Manage surgical cases & add-ons** | How do I inspect, update, or coordinate scheduled and add-on OR cases? | `GET /operations/cases` | Authenticated staff; case write mutations require `can:writeOrCases` | `recorded` (`prod.or_cases`, `prod.or_logs`); flag: `none` | `screens pending redesign` |
-| **Forecast OR utilization, demand & resources** | What surgical volume, room utilization, and staffing demand are projected over the upcoming window? | `GET /predictions/forecast`, `/predictions/demand`, `/predictions/resources` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
-| **Analyze block, OR & prime-time utilization** | Which services consistently under- or over-utilize allocated block and prime-time hours? | `GET /analytics/block-utilization`, `/analytics/or-utilization`, `/analytics/primetime-utilization` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
-| **Analyze room-running & turnover times** | What are our median vs. mean wheels-out to wheels-in turnover times and late room-running patterns? | `GET /analytics/room-running`, `/analytics/turnover-times` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Run the live OR Room Status board** *(Room Status — Workspaces > Perioperative)* | Which operating rooms are in surgery, turning over, delayed, or idle right now? | Your staff sign-in. Uses live case data with a simulated daytime operative clock and demo care-team roster (a live OR clock is planned). | `screens pending redesign` |
+| **Manage the surgical Block Schedule** *(Block Schedule — Workspaces > Perioperative)* | Which surgical services hold today's and upcoming OR blocks, and where can unused block time be released? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Manage surgical cases & add-ons** *(Case Management — Workspaces > Perioperative)* | How do I review, update, or coordinate scheduled and add-on surgical cases? | Your staff sign-in; creating or editing cases needs the operating room case editing permission. Uses live hospital records. | `screens pending redesign` |
+| **Forecast OR utilization, demand & resources** *(Utilization Forecast, Demand Analysis, and Resource Planning — Workspaces > Perioperative)* | What surgical volume, room utilization, and staffing demand are projected over the coming window? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Review block, OR & prime-time utilization** *(Block Utilization, OR Utilization, and Primetime Utilization — Study > Analytics)* | Which surgical services consistently under- or over-utilize allocated block and prime-time hours? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Analyze room-running & turnover times** *(Room Running and Turnover Times — Study > Analytics)* | What are our median versus mean room turnover times and late room-running patterns? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 ### 5. Transport and Staffing
-*Reference: [Capability Reference §5](../capability-reference.md#5-transport-and-staffing)*
+*Technical details: [Capability Reference §5](../capability-reference.md#5-transport-and-staffing)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Request pre-op & post-op patient transport** | How do we call patients to pre-op holding or move PACU patients to inpatient units? | `GET /transport/requests`, `/transport/inpatient` | Authenticated staff; creation requires `can:requestTransportOperations` | `recorded`; flag: `none` | `screens pending redesign` |
-| **Review perioperative staffing coverage** | Are OR and PACU nursing/tech shift slots covered? | `GET /staffing` | Authenticated staff | `recorded` (synthetic assumptions under `DEMO_MODE`); flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Request pre-op & post-op patient transport** *(Requests and Inpatient — Workspaces > Transport)* | How do we bring patients to pre-op holding or move PACU patients to inpatient units? | Your staff sign-in; creating requests needs the transport request permission. Uses live hospital records. | `screens pending redesign` |
+| **Check perioperative staffing coverage** *(Staffing Office — Workspaces > Staffing)* | Are OR and PACU nursing and technologist shift slots covered? | Your staff sign-in. Uses live hospital records (rehearsal environments label synthetic workforce assumptions). | `screens pending redesign` |
 
 ### 6. Ancillary
-*Reference: [Capability Reference §6](../capability-reference.md#6-ancillary-radiology-laboratory-pharmacy-and-evs)*
+*Technical details: [Capability Reference §6](../capability-reference.md#6-ancillary-radiology-laboratory-pharmacy-and-evs)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Confirm Blood Bank & pre-op lab readiness** | Are type-and-screen / crossmatch units and pre-op lab specimens ready before incision? | `GET /lab/blood-bank`, `/lab/pending-decisions` | Authenticated staff (`viewAncillaryPatientDetail`) | `recorded` (+ optional `simulated` AM readiness model on pending decisions); flag: `none` | `screens pending redesign` |
-| **Review Interventional Radiology (IR) suite utilization** | How is IR suite demand interacting with procedural scheduling? | `GET /analytics/ir-utilization` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Confirm Blood Bank & pre-op lab readiness** *(Blood Bank Readiness and Decision-Pending Results — Workspaces > Laboratory)* | Are crossmatched blood products and pre-op lab results ready before incision? | Your staff sign-in; patient-level details need the ancillary patient detail permission. Uses live records (morning lab readiness includes an optional labeled planning model). | `screens pending redesign` |
+| **Review Interventional Radiology utilization** *(IR Suite Utilization — Study > Analytics)* | How is Interventional Radiology suite demand interacting with procedural scheduling? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 ### 8. Analysis and Improvement
-*Reference: [Capability Reference §8](../capability-reference.md#8-analysis-and-improvement)*
+*Technical details: [Capability Reference §8](../capability-reference.md#8-analysis-and-improvement)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Track surgical throughput PDSA cycles** | How do we measure a turnover-reduction or FCOTS improvement cycle? | `GET /improvement/pdsa`, `/improvement/bottlenecks`, `/improvement/root-cause` | Authenticated staff | `recorded` (`recorded (demo fallback)` on Bottlenecks & Root Cause); flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Track surgical throughput improvement cycles** *(PDSA Cycles, Bottlenecks, and Root Cause — Study > Improvement)* | How do we measure a turnover-reduction or on-time-start improvement cycle? | Your staff sign-in. Uses live hospital records (Bottlenecks and Root Cause label demo examples in rehearsal mode). | `screens pending redesign` |
 
 ---
 
-## Eddy 2.0 & Relevant Methods
+## Methods & Operational Notes
 
-- **Eddy 2.0 (`EDDY_ENABLED=false` by default):** Can summarize OR utilization, turnover bottlenecks, and downstream bed holds, and draft `flag_barrier` or `propose_transport_dispatch` proposals (`can:useEddyActions`) for human review in `/ops/agent-inbox`. See [Capability Reference §11](../capability-reference.md#11-eddy-20-draft-only-action-catalog-15-actions).
-- **Clinical & Operational Methods:** AACD Procedural Times Glossary definitions for block utilization, prime-time utilization, FCOTS, and room turnover (`PERCENTILE_CONT(0.5)` median vs. mean); `CASES_PER_OR_DAY = 5.0` capacity heuristic; AABB blood-readiness monitoring. Full citations in [Capability Reference §12](../capability-reference.md#12-clinical--operational-methods-and-citations).
+Perioperative utilization, prime-time, and turnover metrics follow AACD procedural time definitions (reporting both median and mean turnover times alongside an internal per-OR-day capacity heuristic) and AABB blood-readiness monitoring. Full clinical and operational citations are listed in [Capability Reference §12](../capability-reference.md#12-clinical--operational-methods-and-citations).

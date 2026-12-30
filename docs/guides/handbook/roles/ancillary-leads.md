@@ -1,90 +1,86 @@
 # Ancillary Leads Handbook
 
-**Covered Role Codes:** `radiologist`, `radiologic_technologist`, `ct_technologist`, `mri_technologist`, `sonographer`, `medical_laboratory_scientist`, `pharmacist`, `pharmacy_technician`, `pi_lead`, plus mobile-only `evs` cross-reference  
-**Scope:** Staff desktop web application and ancillary department wall displays (excludes Hummingbird mobile — including EVS room-turn workflows — and Nightingale patient apps).  
-**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step UI walkthroughs and screenshots are held until each domain's Phase 2 Aetheris screens merge).  
-**Related:** [Handbook Index](../README.md) · [Staff Capability Reference](../capability-reference.md)
+**Who this guide is for:** Radiology leads, radiologists, imaging technologists, sonographers, medical laboratory scientists, pharmacists, pharmacy technicians, and process improvement leads (plus a mobile-only cross-reference for Environmental Services).  
+**Scope:** Staff desktop web application and department wall displays. Environmental Services bed-cleaning workflows run in the separate Hummingbird mobile app, and patient-facing apps (Nightingale) are separate products.  
+**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step instructions and screenshots will be added as each section's updated screens arrive).  
+**Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
 
-## Role Overview & Operational Cadence
+## How You Use Zephyrus on Shift
 
-Diagnostic Imaging, Clinical Laboratory & Blood Bank, Inpatient Pharmacy, and Process Improvement (PI) leads use Zephyrus to prevent ancillary turnaround times from becoming hidden discharge and ED bottlenecks. Each department works from a dedicated operational flow board, specialized worklists, SLA breach tracking, and Study-altitude turnaround analytics.
+Diagnostic Imaging, Clinical Laboratory & Blood Bank, Inpatient Pharmacy, and Process Improvement leads use Zephyrus to keep ancillary turnaround times from becoming hidden discharge or Emergency Department delays. Each department has a live operational flow board, specialized worklists, turnaround alerts, and retrospective performance analytics.
 
-- **Key operational capabilities & gates:**
-  - `viewAncillaryPatientDetail` — patient-level identifiers and clinical context on Radiology, Lab, and Pharmacy boards.
-  - `manageAncillaryBarriers` — raising and resolving operational barriers on ancillary boards.
-  - `viewControlledSubstanceOperations` — strictly required for `/pharmacy/controlled` (`PharmacyControlledRequest`).
-  - `useEddyActions` — drafting operational barrier or PDSA recommendations when Eddy is enabled.
-- **Mobile-only boundary (EVS):** Environmental Services (`evs`) bed-cleaning requests run on the native **Hummingbird** mobile app (`/api/evs/*`); there is no standalone desktop EVS board in Zephyrus web.
+- **Key permissions:** Patient-level detail on Radiology, Laboratory, and Pharmacy boards requires the ancillary patient detail permission; flagging or resolving operational barriers requires the ancillary barriers permission; Controlled Substances requires the dedicated controlled substances permission.
+- **Environmental Services (EVS):** Bed-cleaning requests are handled by EVS staff in the Hummingbird mobile app — there is no standalone desktop EVS board.
+- **AI assistance (Eddy):** Off unless your hospital has turned it on. When on, Eddy can draft barrier flags or PDSA improvement proposals for human review in the Agent Inbox.
 
 ---
 
-## Tasks by Domain (Approved Build Order)
+## Tasks by Domain
 
 ### 1. Cockpit
-*Reference: [Capability Reference §1](../capability-reference.md#1-cockpit-and-shared-shell)*
+*Technical details: [Capability Reference §1](../capability-reference.md#1-cockpit-and-shared-shell)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Monitor house-wide operational posture** | Are ED surges, high census, or quality alerts driving elevated STAT ancillary demand? | `GET /dashboard`, `/ops/agent-inbox` | Authenticated staff | `recorded (demo fallback)` on Cockpit; `recorded` on Agent Inbox; flag: `none` | `screens pending redesign` |
-| **Consult Eddy 2.0 Co-Pilot** | Can Eddy summarize active ancillary bottlenecks or draft a barrier/PDSA recommendation? | Global shell dock (`/api/eddy/*`) | Authenticated staff; drafts require `can:useEddyActions` | `recorded` (Offline Ops Core fallback); **`EDDY_ENABLED` (`disabled by default`)** | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Monitor house-wide operational pressure** *(Cockpit; Agent Inbox — Study > Analytics)* | Are ED surges, high census, or quality alerts driving elevated STAT ancillary volume? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). | `screens pending redesign` |
+| **Ask Eddy for an ancillary bottleneck summary** *(Eddy dock in the top bar)* | Can Eddy summarize turnaround delays or draft a barrier or PDSA proposal? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity
-*Reference: [Capability Reference §2](../capability-reference.md#2-capacity-rtdc-flow-4d-and-virtual-rounds)*
+*Technical details: [Capability Reference §2](../capability-reference.md#2-capacity-rtdc-flow-4d-and-virtual-rounds)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Review discharge-blocking ancillary waits** | Which inpatient discharges are waiting on imaging, lab, or medication clearance? | `GET /rtdc/ancillary-services`, `/rtdc/global-huddle`, `/rtdc/predictions/discharge` | Authenticated staff | `recorded` (`/rtdc/ancillary-services` uses **`simulated`** per-unit wait times alongside live unit list); flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Review discharge-blocking ancillary waits** *(Ancillary Services, Global Huddle, and Discharge Priorities — Workspaces > Capacity)* | Which inpatient discharges are waiting on imaging, lab, or medication clearance? | Your staff sign-in. Uses live hospital records (Ancillary Services shows simulated per-unit wait-time estimates alongside live unit lists). | `screens pending redesign` |
 
 ### 6. Ancillary
-*Reference: [Capability Reference §6](../capability-reference.md#6-ancillary-radiology-laboratory-pharmacy-and-evs)*
+*Technical details: [Capability Reference §6](../capability-reference.md#6-ancillary-radiology-laboratory-pharmacy-and-evs)*
 
 #### Radiology & Diagnostic Imaging
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Run the Imaging Flow Board** | Which modalities or priority tiers are approaching or breaching turnaround SLAs? | `GET /radiology` | Authenticated staff (`viewAncillaryPatientDetail` / `manageAncillaryBarriers`) | `recorded`; flag: `none` | `screens pending redesign` |
-| **Work the Radiology Order Worklist** | Which exams need scheduling, transport, contrast/prep, or escalation to avoid SLA breach? | `GET /radiology/worklist` | Authenticated staff (`viewAncillaryPatientDetail` / `manageAncillaryBarriers`) | `recorded` + optional **`simulated`** breach-risk planning model (`config/radiology/breach_risk_model.json`, labeled); flag: `none` | `screens pending redesign` |
-| **Monitor Modality Utilization** | How loaded are CT, MRI, Ultrasound, and X-ray scanners across the shift? | `GET /radiology/modality` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
-| **Track Reads & Critical Results** | Which completed studies are awaiting radiologist interpretation or critical-finding communication? | `GET /radiology/reads` | Authenticated staff (`viewAncillaryPatientDetail`) | `recorded`; flag: `none` | `screens pending redesign` |
-| **Analyze Radiology TAT & IR Suite Utilization** *(Study altitude)* | Where are structural order-to-scan, scan-to-read, and Interventional Radiology utilization bottlenecks? | `GET /analytics/radiology-tat`, `/analytics/ir-utilization` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Run the Imaging Flow Board** *(Imaging Flow Board — Workspaces > Radiology)* | Which modalities or priority tiers are approaching or breaching turnaround targets? | Your staff sign-in; patient detail needs the ancillary patient detail permission and barrier updates need the ancillary barriers permission. Uses live hospital records. | `screens pending redesign` |
+| **Work the Radiology Order Worklist** *(Order Worklist — Workspaces > Radiology)* | Which exams need scheduling, transport, prep, or escalation to avoid turnaround breach? | Your staff sign-in (ancillary patient detail and barriers permissions for detail and barrier updates). Uses live records plus an optional labeled breach-risk planning model. | `screens pending redesign` |
+| **Monitor Modality Utilization** *(Modality Utilization — Workspaces > Radiology)* | How heavily loaded are CT, MRI, Ultrasound, and X-ray scanners across the shift? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Track Reads & Critical Results** *(Reads & Results — Workspaces > Radiology)* | Which completed studies are awaiting radiologist interpretation or critical-finding handoff? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records. | `screens pending redesign` |
+| **Analyze Radiology TAT & IR Suite Utilization** *(Radiology TAT and IR Suite Utilization — Study > Analytics)* | Where are structural order-to-scan, scan-to-read, and Interventional Radiology bottlenecks? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 #### Clinical Laboratory & Blood Bank
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Run the Laboratory Flow Board** | Which benches or STAT queues are experiencing collection, receipt, or verification backlogs? | `GET /lab` | Authenticated staff (`viewAncillaryPatientDetail` / `manageAncillaryBarriers`) | `recorded`; flag: `none` | `screens pending redesign` |
-| **Track Specimens in transit & processing** | Where are delayed, hemolyzed, or unreceived specimens stalling? | `GET /lab/specimens` | Authenticated staff (`viewAncillaryPatientDetail`) | `recorded`; flag: `none` | `screens pending redesign` |
-| **Prioritize Decision-Pending Lab Results** | Which pending lab results are gating clinical disposition or morning discharge readiness? | `GET /lab/pending-decisions` | Authenticated staff (`viewAncillaryPatientDetail`) | `recorded` + optional **`simulated`** AM readiness model (`config/lab/am_readiness_model.json`, labeled); flag: `none` | `screens pending redesign` |
-| **Monitor Blood Bank Readiness** | Are type-and-screen, crossmatch, and blood-product inventory targets ready for OR and ED demand? | `GET /lab/blood-bank` | Authenticated staff (`viewAncillaryPatientDetail`) | `recorded`; flag: `none` | `screens pending redesign` |
-| **Monitor Anatomic Pathology Aging** | Which pathology cases are aging past turnaround targets? | `GET /lab/anatomic-path` | Authenticated staff (`viewAncillaryPatientDetail`) | `recorded`; flag: `none` | `screens pending redesign` |
-| **Analyze Laboratory TAT** *(Study altitude)* | How are collect-to-receive and receive-to-result turnaround percentiles trending? | `GET /analytics/lab-tat` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Run the Laboratory Flow Board** *(Laboratory Flow Board — Workspaces > Laboratory)* | Which benches or STAT queues have collection, receipt, or verification backlogs? | Your staff sign-in (ancillary patient detail and barriers permissions for detail and barrier updates). Uses live hospital records. | `screens pending redesign` |
+| **Track Specimens** *(Specimen Tracker — Workspaces > Laboratory)* | Where are delayed, hemolyzed, or unreceived specimens stalling? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records. | `screens pending redesign` |
+| **Prioritize Decision-Pending Lab Results** *(Decision-Pending Results — Workspaces > Laboratory)* | Which pending results are holding up clinical disposition or morning discharge readiness? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live records plus an optional labeled morning-readiness planning model. | `screens pending redesign` |
+| **Monitor Blood Bank Readiness** *(Blood Bank Readiness — Workspaces > Laboratory)* | Are type-and-screen, crossmatch, and blood-product inventory ready for OR and ED demand? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records. | `screens pending redesign` |
+| **Monitor Anatomic Pathology Aging** *(AP Case Aging — Workspaces > Laboratory)* | Which pathology cases are aging past turnaround targets? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records. | `screens pending redesign` |
+| **Analyze Laboratory TAT** *(Laboratory TAT — Study > Analytics)* | How are collect-to-receive and receive-to-result turnaround percentiles trending? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 #### Inpatient Pharmacy
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Run the Medication Flow Board** | Where are order-verification, dispensing, or delivery queues backing up? | `GET /pharmacy` | Authenticated staff (`viewAncillaryPatientDetail` / `manageAncillaryBarriers`) | `recorded`; flag: `none` | `screens pending redesign` |
-| **Manage Discharge Med Readiness** | Which patients slated for discharge need medication reconciliation or meds-to-beds completion? | `GET /pharmacy/discharge-meds` | Authenticated staff (`viewAncillaryPatientDetail`) | `recorded`; flag: `none` | `screens pending redesign` |
-| **Monitor IV Room & Sterile Batches** | Are sterile compounding batches on schedule and within USP `<797>` Beyond-Use Date (BUD) windows? | `GET /pharmacy/iv-room` | Authenticated staff (`viewAncillaryPatientDetail`) | `recorded`; flag: `none` | `screens pending redesign` |
-| **Manage Dispense & Delivery** | Which unit deliveries or automated dispensing cabinet restocks face stockout risk? | `GET /pharmacy/dispense` | Authenticated staff (`viewAncillaryPatientDetail`) | `recorded` + optional **`simulated`** stockout forecast (`config/pharmacy/forecast_model.json`, labeled); flag: `none` | `screens pending redesign` |
-| **Audit Controlled Substances** | Are there open controlled-substance discrepancies or DEA-tracked audit exceptions? | `GET /pharmacy/controlled` | `viewControlledSubstanceOperations` (enforced via `PharmacyControlledRequest`) | `recorded`; flag: `none` | `screens pending redesign` |
-| **Analyze Pharmacy TAT** *(Study altitude)* | How are verify-to-dispense and discharge-med turnaround times trending? | `GET /analytics/pharmacy-tat` | Authenticated staff | `recorded`; flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Run the Medication Flow Board** *(Medication Flow Board — Workspaces > Pharmacy)* | Where are order-verification, dispensing, or delivery queues backing up? | Your staff sign-in (ancillary patient detail and barriers permissions for detail and barrier updates). Uses live hospital records. | `screens pending redesign` |
+| **Manage Discharge Med Readiness** *(Discharge Med Readiness — Workspaces > Pharmacy)* | Which patients slated for discharge need medication reconciliation or meds-to-beds completion? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records. | `screens pending redesign` |
+| **Monitor IV Room & Sterile Batches** *(IV Room & Batches — Workspaces > Pharmacy)* | Are sterile compounding batches on schedule and within sterile Beyond-Use Date limits? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records. | `screens pending redesign` |
+| **Manage Dispense & Delivery** *(Dispense & Delivery — Workspaces > Pharmacy)* | Which unit deliveries or cabinet restocks face stockout risk? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live records plus an optional labeled stockout forecast model. | `screens pending redesign` |
+| **Audit Controlled Substances** *(Controlled Substances — Workspaces > Pharmacy)* | Are there open controlled-substance discrepancies or DEA audit exceptions? | Needs the controlled substances operations permission. Uses live hospital records. | `screens pending redesign` |
+| **Analyze Pharmacy TAT** *(Pharmacy TAT — Study > Analytics)* | How are verify-to-dispense and discharge-medication turnaround times trending? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
-#### EVS Cross-Reference (Mobile-Only)
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **EVS bed cleaning turns** | How do EVS staff receive, start, and complete room turnovers? | *Mobile-only* (Hummingbird app + `/api/evs/*`) | `mobileRead` / `mobileAct` | `recorded` — out of desktop web scope | `out of web scope` |
+#### Environmental Services (Mobile-Only Reference)
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **EVS bed cleaning turns** *(Hummingbird mobile app)* | How do Environmental Services staff receive, start, and finish room cleanings? | Handled in the Hummingbird mobile app with mobile staff permissions; outside desktop web scope. | `mobile app only` |
 
 ### 8. Analysis and Improvement
-*Reference: [Capability Reference §8](../capability-reference.md#8-analysis-and-improvement)*
+*Technical details: [Capability Reference §8](../capability-reference.md#8-analysis-and-improvement)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Lead Process Improvement & PDSA Cycles** *(primary for `pi_lead` and ancillary leads)* | How do we identify systemic bottlenecks, run root-cause analyses, and manage active PDSA cycles? | `GET /improvement/bottlenecks`, `/improvement/process`, `/improvement/root-cause`, `/improvement/active`, `/improvement/opportunities`, `/improvement/library`, `/improvement/pdsa` | Authenticated staff | `recorded` (`recorded (demo fallback)` on Bottlenecks, Process, Root Cause; Process Statistics & Optimization tabs are `planned`); flag: `none` | `screens pending redesign` |
-| **Explore Operations Intelligence & Patient-Flow Arena** | Where do multi-department process traces reveal handoff delays or conformance deviations? | `GET /analytics`, `/analytics/process-intelligence`, `/analytics/opportunities`, `/analytics/data-quality`, `/analytics/arena` | Authenticated staff | `recorded`; **`ARENA_ENABLED` (`disabled by default`)** (`ARENA_AI_ENABLED=false`) | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Lead Process Improvement & PDSA Cycles** *(Bottlenecks, Process Analysis, Root Cause, Active Cycles, PDSA Cycles, and Library — Study > Improvement)* | How do we identify systemic bottlenecks, examine root causes, and run structured PDSA cycles? | Your staff sign-in. Uses live hospital records (Bottlenecks, Process Analysis, and Root Cause label demo examples in rehearsal mode; Process Analysis Statistics and Optimization tabs are planned). | `screens pending redesign` |
+| **Explore Operations Intelligence & Patient-Flow Arena** *(Intelligence Hub, Process Intelligence, Opportunity Portfolio, Data Quality, and Patient-Flow Arena — Study > Analytics)* | Where do multi-department handoffs reveal process delays or conformance deviations? | Your staff sign-in. Uses live hospital records (Patient-Flow Arena and its AI copilot are off unless your hospital has turned them on). | `screens pending redesign` |
 
 ---
 
-## Eddy 2.0 & Relevant Methods
+## Methods & Operational Notes
 
-- **Eddy 2.0 (`EDDY_ENABLED=false` by default):** Supports drafting `flag_barrier`, `propose_pdsa_cycle`, and `flag_pathway_deviation` proposals (`can:useEddyActions`), routed to `/ops/agent-inbox` for human approval. See [Capability Reference §11](../capability-reference.md#11-eddy-20-draft-only-action-catalog-15-actions).
-- **Clinical & Operational Methods:** CAP/CLIA lab turnaround standards, ACR critical-finding communication parameters, AABB Blood Bank standards, USP `<797>` sterile compounding BUD rules, DEA 21 CFR Part 1304 controlled-substance recordkeeping, IHI Model for Improvement (PDSA), and OCEL 2.0 object-centric process mining (`ai_fitness_floor = 0.80`). Full citations in [Capability Reference §12](../capability-reference.md#12-clinical--operational-methods-and-citations).
+Ancillary boards track operational turnaround and safety compliance aligned with CAP/CLIA laboratory standards, ACR critical-finding communication parameters, AABB Blood Bank standards, USP `<797>` sterile compounding Beyond-Use Date rules, DEA controlled-substance recordkeeping (21 CFR Part 1304), the IHI Model for Improvement (PDSA), and object-centric process mining. Full citations are listed in [Capability Reference §12](../capability-reference.md#12-clinical--operational-methods-and-citations).

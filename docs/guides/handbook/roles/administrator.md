@@ -1,71 +1,94 @@
 # Administrator Handbook
 
-**Covered Role Codes:** `super_admin`, `admin`, `superuser` (`super_user`), `identity_admin`, `privilege_admin`, `facility_admin`, `cockpit_policy_steward`, `ai_governance_steward`, `auditor`, `integration_admin`, `integration_operator`, `integration_approver`, `data_steward`, `care_pathway_author`, `care_pathway_evidence_reviewer`, `care_pathway_clinical_approver`, `care_pathway_release_manager`, `care_pathway_viewer`  
-**Scope:** Staff desktop web application administration, security governance, enterprise topology, AI governance, care-pathway governance, and interoperability control plane.  
-**Status:** Skeleton ready — **`screens pending redesign`** (step-by-step UI walkthroughs and screenshots are held until each domain's Phase 2 Aetheris screens merge).  
-**Related:** [Handbook Index](../README.md) · [Staff Capability Reference](../capability-reference.md)
+**Who this guide is for:** System administrators, identity administrators, privilege administrators, facility administrators, cockpit policy stewards, AI governance stewards, compliance auditors, integration administrators/operators/approvers, data stewards, and care-pathway governance reviewers.  
+**Scope:** Staff desktop web administration, access governance, hospital branding, enterprise topology, AI governance, care-pathway governance, and the integration control plane.  
+**Status:** **Hospital Branding** documented below (ready in draft PR #140); remaining administration screens are **`screens pending redesign`** (step-by-step instructions and screenshots will be added as each section merges).  
+**Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
 
-## Role Overview & Separation of Duties
+## Separation of Administrative Duties
 
-Zephyrus separates administrative authority into least-privilege governance roles defined in `config/authorization.php` (44 `Capability` enum cases across 8 domains — see [Capability Reference §10](../capability-reference.md#10-authorization-capability-catalog-44-capabilities--3-ancillary-gates)):
+Zephyrus divides administrative authority into focused least-privilege roles so no single account has to hold every sensitive control:
 
-- **Identity & Access (`identity_admin`, `privilege_admin`, `auditor`):** Separates user lifecycle/scoping (`manageIdentity`) from direct capability grants & purge approval (`managePrivileges`) and read-only compliance auditing (`viewAudit`, `viewAccessReviews`). High-risk mutations enforce step-up re-authentication and dual-control approval.
-- **Enterprise & Facility Setup (`facility_admin`):** Configures hospital topology, unit registries, and staffing alignment imports (`viewEnterpriseSetup`, `manageEnterpriseSetup`, `manageFacilityAdministration`).
-- **Operational & AI Policy Stewards (`cockpit_policy_steward`, `ai_governance_steward`):** Manage Cockpit alert thresholds (`manageCockpitPolicy`) and Eddy/AI provider & surface policies (`manageAiGovernance`) under dual-control + step-up protection.
-- **Interoperability (`integration_admin`, `integration_operator`, `integration_approver`, `data_steward`):** Separates connector configuration, day-to-day operations, change approval, credential rotation, destructive replay, and clinical payload stewardship.
-- **Care Pathway Governance (`care_pathway_*`):** Separates source adoption, content authoring, evidence review, clinical sign-off, and catalog activation (currently gated off; clinical serving is `planned`).
+- **Identity, Privileges & Audit:** Separates day-to-day user lifecycle management from direct privilege grants and account purges, and keeps compliance auditing read-only. High-risk privilege and policy changes require step-up verification and two-person approval.
+- **Enterprise & Facility Setup:** Manages organization/facility topology, staffing roster alignment, and **Hospital Branding**.
+- **Cockpit & AI Policy Stewards:** Govern Cockpit alert thresholds and AI provider/Eddy policies under two-person approval and step-up verification.
+- **Interoperability & Data Stewardship:** Separates connector configuration, live operations, change approval, credential rotation, queue replay, and clinical payload protection.
+- **Care Pathway Governance:** Separates source adoption, content authoring, evidence review, clinical approval, and catalog release.
 
 ---
 
-## Tasks by Domain (Approved Build Order)
+## Ready Now: Hospital Branding
+
+**Where to find it:** Open the user menu and select **Administration > Hospital Branding** *(introduced in draft PR #140)*.
+
+**What you need:**
+- **To view and preview branding:** Needs the **view enterprise setup** permission.
+- **To save changes or reset to default:** Needs the **manage enterprise setup** permission. Every save and reset is recorded in the user audit trail.
+
+**What you can configure:**
+- Set branding for an entire **organization**, or create an override for a **single facility**.
+- Configure the **hospital display name**, **light-mode logo**, **dark-mode logo**, **compact mark**, and **one brand accent colour**.
+- Preview how your chosen accent colour behaves before saving.
+
+**Strict visual boundaries (safety by design):**
+- Your hospital brand appears **only** in four places:
+  1. The **top-bar logo area**
+  2. The **sign-in card**
+  3. The **thin line under the top bar**
+  4. The **marker under the current navigation section**
+- Branding never changes clinical or operational status colours, alerts, charts, buttons, focus rings, text contrast, or page backgrounds.
+- **Status-colour safeguard:** If the accent colour you choose is too close to a status colour (such as alert red, warning amber, or safe green), Zephyrus keeps that colour **in the logo only** and does not apply it to the header line or section marker.
+- **Reset to default:** Using **Reset** returns the hospital or facility to the default Zephyrus appearance (the reset is audited and keeps prior files archived so a reset can be undone if needed).
+
+---
+
+## Tasks by Domain
 
 ### 1. Cockpit
-*Reference: [Capability Reference §1](../capability-reference.md#1-cockpit-and-shared-shell)*
+*Technical details: [Capability Reference §1](../capability-reference.md#1-cockpit-and-shared-shell)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Verify Command Cockpit & Agent Inbox behavior** | Are operational cockpit thresholds, wall-display mode, and approval workflows operating cleanly? | `GET /dashboard`, `/ops/executive-brief`, `/ops/agent-inbox` | Authenticated staff | `recorded (demo fallback)` on Cockpit; `recorded` on Brief/Inbox; flag: `none` | `screens pending redesign` |
-| **Configure Hospital Co-Branding** *(Planned Phase 2)* | How will we set per-Organization and per-Facility logo, mark, and contrast-checked accent? | *Planned Phase 2* | *Planned (Admin capability)* | **`planned`** — restricted strictly to top-bar logo area, sign-in, thin header accent, active nav marker, and export headers; never alters status, alerts, charts, focus rings, or surfaces | `planned` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Verify Cockpit & Agent Inbox operation** *(Cockpit; Executive Brief and Agent Inbox — Study > Analytics)* | Are cockpit alert thresholds, wall-display mode, and human approval queues working as expected? | Your staff sign-in. Uses live hospital records (rehearsal environments label demo trend or scorecard fields). | `screens pending redesign` |
 
 ### 5. Transport and Staffing
-*Reference: [Capability Reference §5](../capability-reference.md#5-transport-and-staffing)*
+*Technical details: [Capability Reference §5](../capability-reference.md#5-transport-and-staffing)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Run Staffing Alignment Administration** | How do we import canonical staff rosters and align staff roles to hospital units? | `GET /staffing/administration` | `can:manageDeploymentConfig` (`Capability::ManageEnterpriseSetup`) | `recorded` (`StaffImportOrchestratorService`); flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Run Staffing Alignment Administration** *(Staffing Alignment — Workspaces > Staffing)* | How do we import canonical staff rosters and align staff roles to hospital units? | Needs the manage enterprise setup permission. Uses live hospital records. | `screens pending redesign` |
 
 ### 8. Analysis and Improvement
-*Reference: [Capability Reference §8](../capability-reference.md#8-analysis-and-improvement)*
+*Technical details: [Capability Reference §8](../capability-reference.md#8-analysis-and-improvement)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Govern the MS-DRG Care Pathways Catalog** | How do pathway authors, evidence reviewers, clinical approvers, and release managers inspect and govern catalog versions? | `GET /care-pathways/catalog`, `/care-pathways/catalog/{versionUuid}` | `can:viewCarePathwayCatalog` (workflow actions gated by `adoptCarePathwaySource`, `authorCarePathwayContent`, `reviewCarePathwayEvidence`, `approveCarePathwayClinical`, `activateCarePathwayCatalog`) | `recorded` — **inactive governance/reference catalog** (250 CMS MS-DRG v43.1 records, `clinical_signoff: 0`; live clinical serving **`planned`**); **`CARE_PATHWAYS_GOVERNANCE_ENABLED` (`disabled by default`)** | `screens pending redesign` |
-| **Monitor operational data quality** | Are ingestion pipelines, clinical timestamps, or schema metrics reporting quality anomalies? | `GET /analytics/data-quality` | Authenticated staff | `recorded` (`DataQualityAgentService`); flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Govern the Care Pathways Catalog** *(Catalog Explorer — Workspaces > Care Pathways)* | How do authors, evidence reviewers, clinical approvers, and release managers inspect and govern care-pathway versions? | Needs the view care pathway catalog permission; authoring, evidence review, clinical sign-off, and activation each need their dedicated governance permission. Inactive reference catalog (clinical serving is planned). Off unless your hospital has turned it on. | `screens pending redesign` |
+| **Monitor operational data quality** *(Data Quality — Study > Analytics)* | Are data feeds, timestamps, or operational tables showing quality anomalies? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 ### 9. Administration
-*Reference: [Capability Reference §9](../capability-reference.md#9-administration-and-integrations)*
+*Technical details: [Capability Reference §9](../capability-reference.md#9-administration-and-integrations)*
 
-| Task | Operational Question | Route | Required Permission | Data Origin & Flags | Walkthrough Status |
-|---|---|---|---|---|---|
-| **Review Administration Overview** | What is the current administrative readiness posture across identity, policies, health, and integrations? | `GET /admin` | `can:viewAdministration` | `recorded` (`AdminReadinessService`); flag: `none` | `screens pending redesign` |
-| **Manage Users, Lifecycle & Direct Privileges** | How do I create users, edit scopes/roles, suspend/reactivate accounts, or issue dual-controlled privilege grants? | `GET /users`, `/users/create`, `/users/{user}/edit` | `can:viewAdministration` + `viewIdentity` (list) / `manageIdentity` (lifecycle & scopes) / `managePrivileges` (direct capability grants & purge approval) | `recorded` (`prod.users`, `auth.*`, `UserAuditRecorder`); flag: `none` | `screens pending redesign` |
-| **Inspect Roles & Capabilities Catalog** | Which of the 44 capabilities and 31 canonical roles map to each staff function? | `GET /admin/roles-capabilities` | `can:viewAdministration` + `can:viewAuthorization` | `recorded` (`config/authorization.php`); flag: `none` | `screens pending redesign` |
-| **Configure Authentication Providers (SSO/OIDC)** | How are enterprise OIDC/SSO providers registered, tested, and toggled? | `GET /admin/auth-providers` | `can:viewAdministration` + `can:viewIdentity` | `recorded` (`auth.providers`, `config/auth-drivers.php`); SSO sign-in gated by `OIDC_ENABLED` (`disabled by default`) | `screens pending redesign` |
-| **Inspect the User Audit Log** | Who created, modified, granted privileges to, or purged an account, and when? | `GET /admin/user-audit` | `can:viewAdministration` + `can:viewUserAudit` (`Capability::ViewAudit`) | `recorded` (`audit.*`); flag: `none` | `screens pending redesign` |
-| **Run & Export Access Reviews** | How do we conduct periodic access certification campaigns and export JSON/CSV audit evidence? | `GET /admin/access-reviews` | `can:viewAdministration` + `can:viewAccessReviews`; mutations require `can:manageAccessReviews` | `recorded`; flag: `none` | `screens pending redesign` |
-| **Monitor System Health & Diagnostics** | Are PostgreSQL, queues, sidecars (Eddy/Arena), and schedulers healthy, and how do we run diagnostics? | `GET /admin/system-health`, `/admin/system-health/{component}` | `can:viewAdministration` + `can:viewSystemHealth`; diagnostics & acks require `can:runDiagnostics` | `recorded` (`SystemHealthService`); flag: `none` | `screens pending redesign` |
-| **Govern Cockpit Alert Thresholds** | How do we preview, request, approve, and apply Cockpit alert and hysteresis threshold changes? | `GET /admin/cockpit/thresholds` | `can:viewCockpitPolicy`; mutations require `can:manageCockpitPolicy` (dual-control + step-up) | `recorded` (`ops.*` governed policy); flag: `none` | `screens pending redesign` |
-| **Govern AI Providers & Eddy Surface Policies** *(linked from `/admin`)* | How do we configure local/cloud AI providers, run dry-run simulations, inspect the usage ledger, and govern Eddy surfaces? | `GET /admin/ai-providers` | `can:viewAiGovernance` (read + dry-run); mutations require `can:manageAiGovernance` (dual-control + step-up) | `recorded` (`eddy.*` profiles, policies, usage ledger); runtime Eddy gated by `EDDY_ENABLED` / `EDDY_ALLOW_CLOUD` (`disabled by default`) | `screens pending redesign` |
-| **Manage Enterprise Setup & Topology** | How do we configure organizations, facilities, units, and governed registry imports? | `GET /admin/enterprise-setup` | `can:viewDeploymentConsole` (`Capability::ViewEnterpriseSetup`); imports require `can:manageDeploymentConfig` (`Capability::ManageEnterpriseSetup`) | `recorded`; flag: `none` | `screens pending redesign` |
-| **Inspect Data Protection & Clinical Payload Policy** *(linked from `/admin`)* | How are clinical payload redaction, retention, and protection rules configured? | `GET /admin/data-protection` | `can:viewAdministration` + `can:viewIntegrations` | `recorded` (`ClinicalPayloadProtectionService`, `config/clinical-payloads.php`); flag: `none` | `screens pending redesign` |
-| **Operate the Integration Control Plane** | How do we monitor EHR/HL7/FHIR connectors, approve configuration changes, rotate credentials, or replay queues? | `GET /integrations` | `can:viewIntegrations`; mutations gated by `manageIntegrationConfiguration`, `operateIntegrations`, `approveIntegrationChanges`, `rotateIntegrationCredentials`, `executeDestructiveReplay`, `manageOutboundPolicy`, `manageDataStewardship` | `recorded` (`integrations.*`); flag: `none` | `screens pending redesign` |
+| Task | Question It Answers | What You Need | Status |
+|---|---|---|---|
+| **Review Administration Overview** *(Administration > Administration Overview)* | What is our current readiness posture across identity, policies, system health, and integrations? | Needs the view administration permission. Uses live hospital records. | `screens pending redesign` |
+| **Manage Users, Lifecycle & Direct Privileges** *(Administration > User Management)* | How do I create accounts, update unit scopes and roles, suspend or reactivate users, or approve direct privilege grants? | Needs the view administration permission plus view identity (to list), manage identity (for lifecycle and scopes), or manage privileges (for direct capability grants and purge approval). Uses live hospital records. | `screens pending redesign` |
+| **Inspect Roles & Capabilities** *(Administration > Roles & Capabilities)* | Which capabilities belong to each staff and administrative role? | Needs the view administration and view authorization permissions. Uses live configuration records. | `screens pending redesign` |
+| **Configure Authentication Providers** *(Administration > Authentication Providers)* | How are enterprise single sign-on providers registered, tested, and enabled? | Needs the view administration and view identity permissions. Single sign-on is off unless your hospital has turned it on. | `screens pending redesign` |
+| **Inspect the User Audit Log** *(Administration > User Audit)* | Who created, modified, granted privileges to, or reset an account or hospital branding profile, and when? | Needs the view administration and view audit permissions. Uses live audit records. | `screens pending redesign` |
+| **Run & Export Access Reviews** *(Administration > Access Reviews)* | How do we run periodic access certifications and export audit evidence? | Needs the view administration and view access reviews permissions; managing campaigns needs the manage access reviews permission. Uses live audit records. | `screens pending redesign` |
+| **Monitor System Health & Run Diagnostics** *(Administration > System Health)* | Are the database, queues, sidecars, and schedulers healthy, and how do we run diagnostics? | Needs the view administration and view system health permissions; running diagnostics or acknowledging alerts needs the run diagnostics permission. Uses live operational telemetry. | `screens pending redesign` |
+| **Govern Cockpit Thresholds** *(Administration > Cockpit Thresholds)* | How do we preview, request, approve, and apply changes to Cockpit alert thresholds? | Needs the view cockpit policy permission; making changes needs the manage cockpit policy permission (two-person approval and step-up verification). Uses live policy records. | `screens pending redesign` |
+| **Govern AI Providers & Eddy Policies** *(AI Providers — opened from Administration Overview)* | How do we configure local or cloud AI providers, test routing, inspect usage, and govern Eddy surfaces? | Needs the view AI governance permission to read and dry-run; changes need the manage AI governance permission (two-person approval and step-up verification). Eddy itself is off unless your hospital has turned it on. | `screens pending redesign` |
+| **Manage Enterprise Setup & Topology** *(Administration > Enterprise Setup)* | How do we configure organizations, facilities, units, and governed registry imports? | Needs the view enterprise setup permission to view; imports and changes need the manage enterprise setup permission. Uses live hospital records. | `screens pending redesign` |
+| **Configure Hospital Branding** *(Administration > Hospital Branding)* | How do we set a hospital's name, light/dark logos, compact mark, and bounded accent colour — or reset to Zephyrus default? | Needs the view enterprise setup permission to view and preview; saving or resetting needs the manage enterprise setup permission. Uses live audited branding profiles. *(See detailed rules in Ready Now: Hospital Branding above.)* | `Ready in draft PR #140` *(screenshots pending merge)* |
+| **Inspect Data Protection Policy** *(Data Protection — opened from Administration Overview)* | How are clinical payload redaction, retention, and protection rules configured? | Needs the view administration and view integrations permissions. Uses live policy configuration. | `screens pending redesign` |
+| **Operate the Integration Control Plane** *(Integrations in the top bar)* | How do we monitor EHR/HL7/FHIR connectors, approve configuration changes, rotate credentials, or replay queues? | Needs the view integrations permission; configuration, live operations, change approval, credential rotation, destructive replay, outbound policy, and data stewardship each require their dedicated integration permission. Uses live integration records. | `screens pending redesign` |
 
 ---
 
 ## Governance & Method References
 
-- **Authorization Catalog:** All 44 `Capability` enum cases and 3 ancillary gates are enumerated in [Capability Reference §10](../capability-reference.md#10-authorization-capability-catalog-44-capabilities--3-ancillary-gates).
-- **Eddy 2.0 Governance:** Eddy runs disabled by default (`EDDY_ENABLED=false`, `EDDY_ALLOW_CLOUD=false`), routes all 15 draft actions through `ops:draft`, and never holds `ops:approve`. See [Capability Reference §11](../capability-reference.md#11-eddy-20-draft-only-action-catalog-15-actions).
-- **Operational Methods:** Cockpit alert hysteresis (`open_holds=2`, `clear_holds=3`, `min_reconcile_interval=30s`, `ttl_hours=72h`), CMS MS-DRG v43.1 inactive catalog posture, and FDA CDS human-in-the-loop guidance. Full citations in [Capability Reference §12](../capability-reference.md#12-clinical--operational-methods-and-citations).
+Technical capability names, route tables, Eddy's 15 draft-only action types, and clinical/operational method citations (including Cockpit alert flap-damping, FDA clinical decision support human-in-the-loop guidance, and the inactive MS-DRG care pathway catalog) are maintained in [Capability Reference §§10–12](../capability-reference.md#10-authorization-capability-catalog-44-capabilities--3-ancillary-gates).

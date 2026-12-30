@@ -34,7 +34,7 @@ Core sign-in, executive/operations command cockpit, wall-display mode, operation
 | **Executive Brief** | `GET /ops/executive-brief` (`ops.executive-brief`) | `Ops\OpsConsoleController@executiveBrief` | `Pages/Ops/ExecutiveBrief.tsx` | Authenticated staff | `recorded` (`ops.*` briefs, recommendations, attribution) | `none` |
 | **Agent Inbox** *(human approval queue for Eddy & operational drafts)* | `GET /ops/agent-inbox` (`ops.agent-inbox`) | `Ops\OpsConsoleController@agentInbox` | `Pages/Ops/AgentInbox.tsx` | Authenticated staff (approve mutations governed by human web session & tier rules) | `recorded` (`ops.recommendations`, `ops.actions`, `ops.approvals`) | `none` |
 | **Eddy 2.0 AI Co-Pilot** *(slide-over dock, Live Context Rail, `/huddle`, Shift Playbooks, voice)* | Mounted globally in shell (`POST /api/eddy/*`) | `Api\Eddy\{EddyChat,EddyAction,EddyTool,EddyVoice}Controller` | `Components/Eddy/*` (overlay, not a standalone page) | Authenticated staff; draft actions require `can:useEddyActions` | `recorded` (live context/sources); deterministic Offline Ops Core fallback when model service is unavailable | **`EDDY_ENABLED` (`false`)**; `EDDY_ALLOW_CLOUD` (`false`); `EDDY_PUSH_ENABLED` (`false`); `EDDY_EMBEDDINGS_ENABLED` (`false`); `EDDY_VOICE_ENABLED` (`true` when Eddy is on) |
-| **Hospital Co-Branding** *(per-Organization + Facility logo, mark, contrast-checked accent)* | *Planned Phase 2* | *Planned Phase 2* | *Planned Phase 2* | *Planned (Admin capability)* | **`planned`** | **`planned` (Phase 2)** — restricted strictly to top-bar logo area, sign-in, thin header accent, active nav marker, and report/export headers; never alters status, alerts, charts, focus rings, or surfaces |
+| **Hospital Branding** *(organization & per-facility name, light/dark logos, compact mark, and bounded accent colour)* | `GET /admin/branding` (`admin.branding`) | `Admin\BrandingController@index` *(see §9)* | `Pages/Admin/Branding.tsx` | `can:viewDeploymentConsole` to view/preview; `can:manageDeploymentConfig` to save/reset | `recorded` (`brand_profiles`, audited) | `none` *(draft PR #140)* — brand renders only in top-bar logo area, sign-in card, line under top bar, and active section marker; accent close to a status colour stays in logo only; reset returns Zephyrus default |
 
 *(Legacy bookmarks `/dashboard/{rtdc,perioperative,emergency,improvement,transport}` redirect into `/dashboard?drill={rtdc,periop,ed,quality,flow}` while `COCKPIT_OVERVIEW_REDIRECTS=true`.)*
 
@@ -209,6 +209,7 @@ Zephyrus-native identity, role/capability governance, audit trails, access revie
 | **Cockpit Threshold Policy** | `GET /admin/cockpit/thresholds` (`admin.cockpit.thresholds`) | `Admin\CockpitPolicyController@index` | `Pages/Admin/CockpitThresholds.tsx` | `can:viewCockpitPolicy`; preview/request/decide/apply require `can:manageCockpitPolicy` (dual-control + step-up) | `recorded` (`ops.*` governed threshold policy) | `none` |
 | **AI Providers & Eddy Governance** *(sub-surface linked from `/admin`)* | `GET /admin/ai-providers` (`admin.ai-providers.index`) | `Admin\AiProviderPolicyController@index` | `Pages/Admin/AiProviders.tsx` | `can:viewAiGovernance` (read + dry-run simulator); mutations require `can:manageAiGovernance` (dual-control + step-up) | `recorded` (`eddy.*` provider profiles, surface policies, usage ledger) | `none` |
 | **Enterprise Setup** | `GET /admin/enterprise-setup` (`admin.enterprise-setup`) | `Deployment\DeploymentConsoleController@index` | `Pages/Deployment/DeploymentConsole.tsx` | `can:viewDeploymentConsole` (`Capability::ViewEnterpriseSetup`); registry import mutations require `can:manageDeploymentConfig` (`Capability::ManageEnterpriseSetup`) | `recorded` (facility/organization/unit topology & governed imports) | `none` |
+| **Hospital Branding** *(organization & single-facility branding; draft PR #140)* | `GET /admin/branding` (`admin.branding`); preview `POST /admin/branding/preview`; save `POST /admin/branding`; reset `DELETE /admin/branding/{profile}`; public logo asset `GET /branding/{profile}/{slot}` | `Admin\BrandingController@{index,preview,update,destroy,asset}` | `Pages/Admin/Branding.tsx` | `can:viewDeploymentConsole` (`Capability::ViewEnterpriseSetup`) to view & preview; `can:manageDeploymentConfig` (`Capability::ManageEnterpriseSetup`) + `throttle:branding-write` to save & reset; public logo asset route runs cookie-free with `throttle:branding-asset` & SVG sanitization | `recorded` (`brand_profiles`, soft-delete reversible reset, audited via `UserAuditRecorder`) | `none` *(draft PR #140)* — sets hospital name, light/dark logos, compact mark, and one accent colour; brand appears only in top-bar logo area, sign-in card, line under top bar, and active section marker; accent close to a status colour stays in logo only; reset returns Zephyrus default |
 | **Data Protection & Clinical Payload Policy** *(sub-surface linked from `/admin`)* | `GET /admin/data-protection` (`admin.data-protection.index`) | `Admin\DataProtectionController@__invoke` | `Pages/Admin/DataProtection.tsx` | `can:viewAdministration` + `can:viewIntegrations` | `recorded` (`ClinicalPayloadProtectionService`, `config/clinical-payloads.php`) | `none` |
 | **Integration Control Plane** *(domain header landing)* | `GET /integrations` (`integrations`) | `Integrations\IntegrationConsoleController@index` | `Pages/Integrations/Index.tsx` | `can:viewIntegrations`; granular mutations gated by `manageIntegrationConfiguration`, `operateIntegrations`, `approveIntegrationChanges`, `rotateIntegrationCredentials`, `executeDestructiveReplay`, `manageOutboundPolicy`, `manageDataStewardship` | `recorded` (`integrations.*` connectors, replay queues, governed changes) | `none` |
 
@@ -216,7 +217,22 @@ Zephyrus-native identity, role/capability governance, audit trails, access revie
 
 ## 10. Authorization Capability Catalog (44 Capabilities + 3 Ancillary Gates)
 
-Traced directly from `app/Authorization/Capability.php`, `config/authorization.php`, and `app/Providers/AuthServiceProvider.php`:
+Traced directly from `app/Authorization/Capability.php`, `config/authorization.php`, and `app/Providers/AuthServiceProvider.php`.
+
+### Canonical Role Codes Mapped to Staff Handbooks
+
+| Role Handbook | Covered `config/authorization.php` Role Codes & Workforce Codes |
+|---|---|
+| [Charge Nurse](./roles/charge-nurse.md) | `charge_nurse`, `bedside_nurse`, `hospitalist`, `intensivist`, `case_manager`, `discharge_coordinator` |
+| [Bed Manager](./roles/bed-manager.md) | `bed_manager`, `house_supervisor`, `capacity_lead`, `ops_leader` |
+| [Perioperative Manager](./roles/perioperative-manager.md) | `periop_manager`, `or_nurse` (`perioperative_nurse`) |
+| [Emergency Lead](./roles/emergency-lead.md) | `ed_nurse` (`emergency_nurse`), `emergency_physician` |
+| [Transport and Staffing Coordinator](./roles/transport-and-staffing.md) | `transport_dispatcher`, `transfer_center`, `transport`, `staffing_coordinator` |
+| [Ancillary Leads](./roles/ancillary-leads.md) | `radiologist`, `radiologic_technologist`, `ct_technologist`, `mri_technologist`, `sonographer`, `medical_laboratory_scientist`, `pharmacist`, `pharmacy_technician`, `pi_lead`, plus mobile-only `evs` |
+| [Executive](./roles/executive.md) | `executive`, `user` |
+| [Administrator](./roles/administrator.md) | `super_admin`, `admin`, `superuser` (`super_user`), `identity_admin`, `privilege_admin`, `facility_admin`, `cockpit_policy_steward`, `ai_governance_steward`, `auditor`, `integration_admin`, `integration_operator`, `integration_approver`, `data_steward`, `care_pathway_author`, `care_pathway_evidence_reviewer`, `care_pathway_clinical_approver`, `care_pathway_release_manager`, `care_pathway_viewer` |
+
+### Capabilities by Domain
 
 | Authorization Domain | Capabilities (`Capability` Enum) | Notes |
 |---|---|---|

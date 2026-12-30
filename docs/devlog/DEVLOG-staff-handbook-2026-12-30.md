@@ -30,6 +30,10 @@ Delivered the screen-independent documentation foundation per lead assignment (s
 - Verified public documentation hygiene: all entries reflect shipped code, documented authorization gates, and honest data-origin labels only; all internal relative links and heading anchors verified (`0` broken links).
 - Interactive browser walkthroughs & screenshots: **`unverified` / held (`screens pending redesign`)** pending Phase 2 domain merges.
 
+### Lead Review Pass (2026-12-30 — Plain-Language Role Pages + Hospital Branding)
+- Rewrote all 8 role handbooks (`docs/guides/handbook/roles/*.md`) and the role index in plain staff language, moving all route strings, capability code names, environment flag names, service class names, config paths, and role codes exclusively into `docs/guides/handbook/capability-reference.md`.
+- Documented the new **Administration > Hospital Branding** screen (`/admin/branding`, draft PR #140) in both `capability-reference.md` (§1 & §9) and `roles/administrator.md`, including organization/facility scoping, bounded display locations, status-colour safeguard, reset-to-default behavior, and enterprise setup view/manage permissions.
+
 ---
 
 ## Per-Domain Phase 2 Walkthrough Tracker
