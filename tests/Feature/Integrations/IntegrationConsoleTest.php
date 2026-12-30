@@ -24,11 +24,13 @@ class IntegrationConsoleTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_only_explicit_superuser_roles_can_open_integrations(): void
+    public function test_only_administrative_roles_can_open_integrations(): void
     {
         $this->get('/integrations')->assertRedirect('/login');
 
-        foreach (['user', 'admin', 'ops-leader', 'executive'] as $role) {
+        $this->actingAs($this->user('admin'))->get('/integrations')->assertOk();
+
+        foreach (['user', 'ops-leader', 'executive'] as $role) {
             $user = $this->user($role);
             $this->actingAs($user)->get('/integrations')->assertForbidden();
         }
@@ -48,7 +50,7 @@ class IntegrationConsoleTest extends TestCase
 
     public function test_integration_apis_use_the_same_strict_authorization_boundary(): void
     {
-        foreach (['user', 'admin', 'ops-leader'] as $role) {
+        foreach (['user', 'ops-leader'] as $role) {
             $user = $this->user($role);
 
             $this->actingAs($user)->getJson('/api/admin/integrations/control-plane')->assertForbidden();
@@ -67,8 +69,8 @@ class IntegrationConsoleTest extends TestCase
 
     public function test_transport_legacy_url_redirects_only_after_integration_authorization(): void
     {
-        $admin = $this->user('admin');
-        $this->actingAs($admin)->get('/transport/settings/integrations')->assertForbidden();
+        $opsLeader = $this->user('ops-leader');
+        $this->actingAs($opsLeader)->get('/transport/settings/integrations')->assertForbidden();
 
         $superuser = $this->user('superuser');
         $this->actingAs($superuser)
