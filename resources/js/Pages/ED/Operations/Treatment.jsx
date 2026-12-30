@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import { Icon } from '@iconify/react';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
@@ -94,6 +94,17 @@ const NotRecorded = () => (
 const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = [] }) => {
     const rows = Array.isArray(board) ? board : [];
     const hasPatients = rows.length > 0;
+
+    // The board opens on the patients with a disposition (boarding, admit,
+    // transfer, discharge); those still being worked up are one click away.
+    const decided = rows.filter((r) => r.status !== 'In Treatment');
+    const [view, setView] = useState(() => (decided.length > 0 ? 'decided' : 'all'));
+    const views = [
+        { key: 'decided', label: 'Disposition set', rows: decided },
+        { key: 'treatment', label: 'In treatment', rows: rows.filter((r) => r.status === 'In Treatment') },
+        { key: 'all', label: 'All', rows },
+    ];
+    const visible = views.find((v) => v.key === view)?.rows ?? rows;
 
     // Disposition mix straight off the board rows — the overview line answers
     // "where is everyone in the pipeline" without scanning the table.
@@ -194,9 +205,30 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = []
                     <Section title="Active Treatment Board" icon="heroicons:clipboard-document-list"
                              summary={hasPatients
                                  ? `${rows.length} patient${rows.length === 1 ? '' : 's'} with a provider, not yet departed`
-                                 : 'Live patients with a provider, not yet departed'}>
+                                 : 'Live patients with a provider, not yet departed'}
+                             actions={hasPatients ? (
+                                 <div className="flex gap-2">
+                                     {views.map((v) => (
+                                         <button
+                                             key={v.key}
+                                             type="button"
+                                             aria-pressed={view === v.key}
+                                             onClick={() => setView(v.key)}
+                                             className={`rounded-full border px-3 py-1 text-sm tabular-nums ${
+                                                 view === v.key
+                                                     ? 'border-healthcare-primary bg-healthcare-well text-healthcare-text-primary dark:border-healthcare-primary-dark dark:bg-healthcare-well-dark dark:text-healthcare-text-primary-dark'
+                                                     : 'border-healthcare-border text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark'
+                                             }`}
+                                         >
+                                             {v.label} ({v.rows.length})
+                                         </button>
+                                     ))}
+                                 </div>
+                             ) : undefined}>
                         <Panel className="p-0">
-                            {hasPatients ? (
+                            {hasPatients && visible.length === 0 ? (
+                                <EmptyState message="No patients in this view." icon="heroicons:check-badge" />
+                            ) : hasPatients ? (
                                 <div className="overflow-x-auto">
                                     <table className="min-w-full divide-y divide-healthcare-border dark:divide-healthcare-border-dark">
                                         <thead>
@@ -222,7 +254,7 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = []
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-healthcare-border dark:divide-healthcare-border-dark">
-                                            {rows.map((patient) => (
+                                            {visible.map((patient) => (
                                                 <tr
                                                     key={patient.id}
                                                     className="transition-colors duration-200 hover:bg-healthcare-background dark:hover:bg-healthcare-background-dark"
