@@ -28,14 +28,12 @@ class IntegrationConsoleTest extends TestCase
     {
         $this->get('/integrations')->assertRedirect('/login');
 
-        $this->actingAs($this->user('admin'))->get('/integrations')->assertOk();
-
         foreach (['user', 'ops-leader', 'executive'] as $role) {
             $user = $this->user($role);
             $this->actingAs($user)->get('/integrations')->assertForbidden();
         }
 
-        foreach (['superuser', 'super-admin', 'super_admin'] as $role) {
+        foreach (['admin', 'superuser', 'super-admin', 'super_admin'] as $role) {
             $user = $this->user($role);
 
             $this->actingAs($user)
