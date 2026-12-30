@@ -25,14 +25,11 @@ use Illuminate\Support\Facades\DB;
  *
  * Design notes:
  *  - Deterministic and safe on empty tables (returns empty board, never throws).
- *  - The seeded demo dataset is historical (every case is status COMP with
- *    journey_progress = 0), so a literal "what is happening right now" board
- *    would be empty. We therefore treat the most recent surgery_date as the
- *    active operating day and derive each case's live board attributes
- *    (phase / status / journey / resourceStatus) deterministically from stable
- *    row inputs (case_id, scheduled order). Those four are SIMULATED, which is
- *    why `source.synthetic` is always true here. Procedure type, service,
- *    surgeon, room, location, start time and duration come off the joined rows.
+ *  - The seeded dataset is historical, so the most recent surgery_date is
+ *    treated as the active operating day and replayed against the time of day
+ *    by PerioperativeClock. Phase, status, delay and progress come from each
+ *    case's recorded room times at that clock, by the same rule Room Status
+ *    uses. The clock is simulated, which is why `source.synthetic` is true.
  *  - All queries respect soft deletes (is_deleted = false).
  *  - The CaseTracker badge / service-line colors key on a small fixed palette
  *    (blue/green/pink/red/yellow) and on literal specialty strings; we reuse
@@ -59,16 +56,17 @@ class CaseManagementService
     ];
 
     /** Board phase buckets the UI filters on. */
-    private const PHASE_PREOP = 'Pre-Op';
+    private const PHASE_PREOP = PerioperativeClock::PHASE_PREOP;
 
-    private const PHASE_PROCEDURE = 'Procedure';
+    private const PHASE_PROCEDURE = PerioperativeClock::PHASE_PROCEDURE;
 
-    private const PHASE_RECOVERY = 'Recovery';
+    private const PHASE_RECOVERY = PerioperativeClock::PHASE_RECOVERY;
 
     public function __construct(
         private readonly BloodBankReadinessService $bloodBank,
         private readonly AnatomicPathologyService $pathology,
         private readonly PerioperativeBoardSource $source,
+        private readonly PerioperativeClock $clock,
     ) {}
 
     /** @return array<string,mixed> */
@@ -126,7 +124,7 @@ class CaseManagementService
 
     /**
      * The active OR board: every case on the anchor day, joined to its lookups,
-     * with deterministic live-board attributes layered on top of real columns.
+     * with its state at the shared perioperative clock.
      *
      * @return list<array<string,mixed>>
      */
@@ -145,6 +143,8 @@ class CaseManagementService
                     l.name   AS location,
                     ct.name  AS case_type,
                     log.primary_procedure   AS primary_procedure,
+                    log.or_in_time           AS or_in_time,
+                    log.or_out_time          AS or_out_time,
                     log.procedure_start_time AS procedure_start_time,
                     log.procedure_end_time   AS procedure_end_time
              FROM prod.or_cases oc
@@ -160,9 +160,11 @@ class CaseManagementService
             [$anchor]
         );
 
+        // The same clock and case-state rule as Room Status, so the two boards
+        // agree on which rooms are in use and which cases are running late.
+        $clock = $this->clock->forDay(Carbon::now(), Carbon::parse($anchor)->startOfDay(), collect($rows));
+
         $procedures = [];
-        $index = 0;
-        $total = count($rows);
 
         foreach ($rows as $r) {
             $caseId = (int) $r->case_id;
@@ -172,19 +174,12 @@ class CaseManagementService
                 ? Carbon::parse($r->scheduled_start_time)->format('H:i')
                 : '07:30';
 
-            // Deterministic live-board state. Spread the day's cases across the
-            // three board phases so the board reads as a working OR: the earliest
-            // slice is already Recovery, the middle slice is in Procedure, the
-            // tail is still Pre-Op. Stable for a given ordering.
-            $phase = $this->phaseForIndex($index, $total);
-
-            // A small, stable subset is flagged Delayed (every 7th case), but
-            // never a case already in Recovery (a finished case is not "delayed").
-            $isDelayed = ($phase !== self::PHASE_RECOVERY) && ($caseId % 7 === 0);
-
+            $state = $this->clock->stateOf($r, $clock);
+            $phase = $state['phase'];
+            $isDelayed = $state['delayed'];
             $status = $this->statusForPhase($phase, $isDelayed);
             $resourceStatus = $isDelayed ? 'Delayed' : 'On Time';
-            $journey = $this->journeyFor($phase, $caseId);
+            $journey = $state['progress'];
 
             $type = (string) ($r->primary_procedure !== null && $r->primary_procedure !== ''
                 ? $r->primary_procedure
@@ -211,34 +206,9 @@ class CaseManagementService
                 'staff' => [['name' => $surgeon, 'role' => 'Surgeon']],
                 'resources' => [['name' => $room, 'status' => $isDelayed ? 'delayed' : 'onTime']],
             ];
-
-            $index++;
         }
 
         return $procedures;
-    }
-
-    /**
-     * Bucket the case at $index (0-based, day-ordered) into a board phase.
-     * First ~30% Recovery, next ~45% Procedure, remainder Pre-Op.
-     */
-    private function phaseForIndex(int $index, int $total): string
-    {
-        if ($total <= 0) {
-            return self::PHASE_PREOP;
-        }
-
-        $position = $index / $total;
-
-        if ($position < 0.30) {
-            return self::PHASE_RECOVERY;
-        }
-
-        if ($position < 0.75) {
-            return self::PHASE_PROCEDURE;
-        }
-
-        return self::PHASE_PREOP;
     }
 
     /**
@@ -255,21 +225,6 @@ class CaseManagementService
             self::PHASE_RECOVERY => 'Completed',
             self::PHASE_PROCEDURE => 'In Progress',
             default => 'Pre-Op',
-        };
-    }
-
-    /**
-     * Deterministic 0-100 journey value, banded by phase so progress bars sit in
-     * a plausible range for the phase, but vary case-to-case (stable per case).
-     */
-    private function journeyFor(string $phase, int $caseId): int
-    {
-        $jitter = $caseId % 20; // 0..19, stable
-
-        return match ($phase) {
-            self::PHASE_RECOVERY => 90 + ($caseId % 11),   // 90..100
-            self::PHASE_PROCEDURE => 45 + $jitter,          // 45..64
-            default => 5 + ($caseId % 26),                  // 5..30
         };
     }
 

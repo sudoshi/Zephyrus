@@ -66,12 +66,21 @@ describe('Case management', () => {
     expect(within(dialog).queryByRole('button', { name: /Cancel Procedure|Safety Note|Barrier|Additional/ })).toBeNull();
   });
 
-  it('exposes the phase filter state to assistive technology', () => {
+  it('opens on the cases in a room, counts each phase and exposes the filter state', () => {
     render(<CaseManagement {...board} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Pre-Op' }));
-    expect(screen.getByRole('button', { name: 'Pre-Op' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'In room (2)' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: /Case 43/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Not yet in room (2)' }));
+    expect(screen.getByRole('button', { name: 'Not yet in room (2)' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('button', { name: /Case 41/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Recovery' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Out of room (0)' }));
     expect(screen.getByText('No cases in this phase.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'All (4)' }));
+    expect(screen.getByRole('button', { name: /Case 43/ })).toBeVisible();
+  });
+
+  it('opens on the whole day when no case is in a room', () => {
+    render(<CaseManagement {...board} procedures={[row(43, 'Pre-Op', 'On Time')]} />);
+    expect(screen.getByRole('button', { name: 'All (1)' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
