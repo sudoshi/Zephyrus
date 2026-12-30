@@ -94,7 +94,7 @@ fi
 #     class silently. The baseline is the backlog left for the domain passes
 #     (Operations CaseTracker, RTDC SystemCapacityOverview, Arena focus rings);
 #     it may only go down.
-UNDEFINED_TOKEN_BASELINE=47
+UNDEFINED_TOKEN_BASELINE=38
 if [ -d node_modules/tailwindcss ]; then
   undefined_tokens=$(node scripts/check-healthcare-tokens.cjs)
   undefined_count=$(echo "$undefined_tokens" | awk 'NF { n += $2 } END { print n + 0 }')
@@ -114,7 +114,7 @@ fi
 #    was rebuilt onto healthcare-* tokens, lowering the verified inventory from
 #    180 to 76; the count may only go DOWN from that checked-in baseline. Lower
 #    the baseline as violations are fixed; a rising count fails the gate.
-RAW_PALETTE_BASELINE=65
+RAW_PALETTE_BASELINE=60
 raw_count=$(grep -rnE '\b(bg|text|border)-(gray|red|blue|green|amber|indigo|slate)-[0-9]' resources/js --include=*.jsx --include=*.tsx 2>/dev/null \
   | grep -v "/Design/" \
   | grep -v "/Auth/" \
