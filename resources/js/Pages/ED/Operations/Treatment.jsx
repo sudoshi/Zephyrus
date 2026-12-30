@@ -68,6 +68,10 @@ const StatusBadge = ({ status, tone }) => {
     );
 };
 
+// A stale readiness axis is unknown, not blocked, exactly as the chip shows it.
+const axisBlocked = (axis) => Boolean(axis) && axis.freshness?.status === 'fresh' && axis.state === 'blocked';
+const isBlocked = (row) => axisBlocked(row.imaging) || axisBlocked(row.lab) || axisBlocked(row.medication);
+
 const ReadinessChip = ({ axis, countLabel }) => {
     if (!axis) return <span className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">Unavailable</span>;
 
@@ -95,13 +99,14 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = []
     const rows = Array.isArray(board) ? board : [];
     const hasPatients = rows.length > 0;
 
-    // The board opens on the patients with a disposition (boarding, admit,
-    // transfer, discharge); those still being worked up are one click away.
-    const decided = rows.filter((r) => r.status !== 'In Treatment');
-    const [view, setView] = useState(() => (decided.length > 0 ? 'decided' : 'all'));
+    // The board opens on the patients someone has to act on: a disposition is
+    // set (boarding, admit, transfer, discharge) or imaging, lab or medication
+    // is blocking the next step. Everyone else is one click away.
+    const needsAction = rows.filter((r) => r.status !== 'In Treatment' || isBlocked(r));
+    const [view, setView] = useState(() => (needsAction.length > 0 ? 'action' : 'all'));
     const views = [
-        { key: 'decided', label: 'Disposition set', rows: decided },
-        { key: 'treatment', label: 'In treatment', rows: rows.filter((r) => r.status === 'In Treatment') },
+        { key: 'action', label: 'Needs action', rows: needsAction },
+        { key: 'other', label: 'No blocker', rows: rows.filter((r) => !needsAction.includes(r)) },
         { key: 'all', label: 'All', rows },
     ];
     const visible = views.find((v) => v.key === view)?.rows ?? rows;

@@ -114,13 +114,20 @@ describe('ED boards show only recorded evidence', () => {
     expect(screen.queryByText(/add 2 nurses/i)).not.toBeInTheDocument();
   });
 
-  it('treatment opens on patients with a disposition and counts each view', () => {
+  it('treatment opens on patients with a disposition or a fresh blocker, and counts each view', () => {
+    const axis = (state: string, status = 'fresh') => ({ label: 'Lab', state, pendingCount: 1, oldestAgeMinutes: 5, drillHref: null, freshness: { status } });
     const boarding = { ...treatmentRow, id: 'V0050', edVisitId: 50, status: 'Boarding', statusTone: 'critical' };
-    render(<Treatment board={[treatmentRow, boarding]} simulatedFields={[]} />);
-    expect(screen.getByRole('button', { name: 'Disposition set (1)' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getAllByRole('row')).toHaveLength(2);
-    expect(within(screen.getAllByRole('row')[1]).getByText('V0050')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'All (2)' }));
+    const blocked = { ...treatmentRow, id: 'V0051', edVisitId: 51, lab: axis('blocked') };
+    const staleBlock = { ...treatmentRow, id: 'V0052', edVisitId: 52, lab: axis('blocked', 'stale') };
+    render(<Treatment board={[treatmentRow, boarding, blocked, staleBlock]} simulatedFields={[]} />);
+    expect(screen.getByRole('button', { name: 'Needs action (2)' })).toHaveAttribute('aria-pressed', 'true');
+    const shown = screen.getAllByRole('row').slice(1).map((row) => row.textContent ?? '');
+    expect(shown).toHaveLength(2);
+    expect(shown[0]).toContain('V0050');
+    expect(shown[1]).toContain('V0051');
+    fireEvent.click(screen.getByRole('button', { name: 'No blocker (2)' }));
     expect(screen.getAllByRole('row')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'All (4)' }));
+    expect(screen.getAllByRole('row')).toHaveLength(5);
   });
 });
