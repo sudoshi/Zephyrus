@@ -1689,132 +1689,31 @@ class CommandCenterDemoSeeder extends Seeder
             ], 'location_id');
         }
 
-        // Specialties + services — sourced from the manifest's surgical service
-        // lines so OR reference data matches the Summit roster. We take the
-        // perioperative-relevant lines (those that staff the OR platform) and
-        // fall back across the full service-line list to guarantee enough rows.
-        $surgicalLineCodes = ['trauma_surgery', 'cardiovascular', 'neurosciences', 'oncology', 'womens_health'];
-        $serviceLineByCode = [];
-        foreach ($this->manifest->serviceLines() as $line) {
-            $serviceLineByCode[$line['code']] = $line['name'];
-        }
-        // Ordered surgical lines that exist in the manifest, then any remaining
-        // lines, so we always have at least the 5 specialties / 4 services below.
-        $surgicalLines = [];
-        foreach ($surgicalLineCodes as $code) {
-            if (isset($serviceLineByCode[$code])) {
-                $surgicalLines[] = ['code' => $code, 'name' => $serviceLineByCode[$code]];
-            }
-        }
-        foreach ($this->manifest->serviceLines() as $line) {
-            if (! in_array($line['code'], $surgicalLineCodes, true)) {
-                $surgicalLines[] = ['code' => $line['code'], 'name' => $line['name']];
-            }
-        }
-
-        // Specialties (first 5 surgical lines).
-        $specialtyNames = array_map(fn ($l) => $l['name'], array_slice($surgicalLines, 0, 5));
-        $specialtyIds = [];
-        foreach ($specialtyNames as $idx => $name) {
-            $code = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $name), 0, 6));
-            $existing = DB::table('prod.specialties')->where('code', $code)->first();
-            if ($existing) {
-                $specialtyIds[] = $existing->specialty_id;
-            } else {
-                $specialtyIds[] = DB::table('prod.specialties')->insertGetId([
-                    'name' => $name,
-                    'code' => $code,
-                    'active_status' => true,
-                    'created_by' => 'seeder',
-                    'modified_by' => 'seeder',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                    'is_deleted' => false,
-                ], 'specialty_id');
-            }
-        }
-
-        // Services (4) — first 4 surgical service lines from the manifest.
-        $serviceData = [];
-        foreach (array_slice($surgicalLines, 0, 4) as $line) {
-            $serviceData[] = [
-                'name' => $line['name'],
-                'code' => strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $line['name']), 0, 6)),
-            ];
-        }
+        // Refreshes and isolated scenarios can run without DatabaseSeeder.
+        // Reuse the registry's manifest identifiers instead of inventing a
+        // second set of services and assigning one surgeon to concurrent rooms.
+        $this->call(ProviderRegistrySeeder::class);
+        $services = DB::table('prod.services')->where('is_deleted', false)->pluck('service_id', 'code');
+        $providers = DB::table('prod.providers')->where('is_deleted', false)->pluck('provider_id', 'npi');
+        $surgeons = collect($this->manifest->providers())->where('role', 'surgeon')->groupBy('specialty');
+        $roomNames = array_keys(SummitOperatingDay::BLOCKS);
         $serviceIds = [];
-        foreach ($serviceData as $s) {
-            $existing = DB::table('prod.services')->where('code', $s['code'])->first();
-            if ($existing) {
-                $serviceIds[] = $existing->service_id;
-            } else {
-                $serviceIds[] = DB::table('prod.services')->insertGetId([
-                    'name' => $s['name'],
-                    'code' => $s['code'],
-                    'active_status' => true,
-                    'created_by' => 'seeder',
-                    'modified_by' => 'seeder',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                    'is_deleted' => false,
-                ], 'service_id');
-            }
-        }
-
-        // Providers (4 surgeons) — sourced from the manifest. Prefer providers
-        // whose role is surgeon; fall back to the full provider pool so we
-        // always have 4. Each is mapped onto one of the OR specialties above.
-        $manifestProviders = $this->manifest->providers();
-        $surgeonProviders = array_values(array_filter(
-            $manifestProviders,
-            fn ($p) => ($p['role'] ?? null) === 'surgeon'
-        ));
-        $providerPool = count($surgeonProviders) >= 4 ? $surgeonProviders : $manifestProviders;
-
-        $providerData = [];
-        foreach (array_slice($providerPool, 0, 4) as $idx => $p) {
-            $providerData[] = [
-                'name' => $p['name'],
-                'npi' => $p['npi'],
-                'spec' => $specialtyIds[$idx % count($specialtyIds)],
-            ];
-        }
         $providerIds = [];
-        foreach ($providerData as $p) {
-            $existing = DB::table('prod.providers')->where('npi', $p['npi'])->first();
-            if ($existing) {
-                $providerIds[] = $existing->provider_id;
-            } else {
-                $providerIds[] = DB::table('prod.providers')->insertGetId([
-                    'name' => $p['name'],
-                    'npi' => $p['npi'],
-                    'specialty_id' => $p['spec'],
-                    'type' => 'surgeon',
-                    'active_status' => true,
-                    'created_by' => 'seeder',
-                    'modified_by' => 'seeder',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                    'is_deleted' => false,
-                ], 'provider_id');
+        foreach (SummitOperatingDay::BLOCKS as [$line]) {
+            $serviceIds[] = $services['SVC_'.strtoupper($line)];
+            $surgeon = $surgeons->get($line)?->shift();
+            if ($surgeon === null) {
+                throw new \LogicException("Missing Summit surgeon for {$line} block");
             }
+            $providerIds[] = $providers[$surgeon['npi']];
         }
 
-        // Rooms — a Level I academic OR suite (FEEDBACK Wave 2: 4 ORs read as a community
-        // hospital, not the 44-space procedural platform in the manifest). 20 named ORs across
-        // the service lines; a block-schedule "active" pattern below keeps a realistic subset
-        // running each day so the board is full without every room being lit.
-        $roomNames = [
-            'GEN-OR-1', 'GEN-OR-2', 'GEN-OR-3', 'GEN-OR-4', 'GEN-OR-5', 'GEN-OR-6',
-            'CV-OR-1', 'CV-OR-2', 'NEURO-OR-1', 'NEURO-OR-2',
-            'ORTHO-OR-1', 'ORTHO-OR-2', 'ORTHO-OR-3', 'TRAUMA-OR-1', 'TRAUMA-OR-2',
-            'HYBRID-OR-1', 'HYBRID-OR-2', 'ROBOTIC-OR-1', 'ROBOTIC-OR-2', 'OB-OR-1',
-        ];
         $roomIds = [];
         foreach ($roomNames as $rn) {
             $existing = DB::table('prod.rooms')
                 ->where('name', $rn)
                 ->where('location_id', $locationId)
+                ->where('type', 'OR')->where('active_status', true)->where('is_deleted', false)
                 ->first();
             if ($existing) {
                 $roomIds[] = $existing->room_id;
@@ -1833,12 +1732,18 @@ class CommandCenterDemoSeeder extends Seeder
             }
         }
 
-        // Retire seeder-owned ORs no longer in the roster (e.g. the old OR-1..OR-4) so they
-        // don't linger as orphaned idle rooms after the suite was expanded.
-        DB::table('prod.rooms')
-            ->where('created_by', 'seeder')->where('type', 'OR')
-            ->whereNotIn('name', $roomNames)
-            ->update(['is_deleted' => true, 'updated_at' => now()]);
+        // The former TestDataSeeder left repeated four-room sets at MOR.
+        // Preserve other sites, user-maintained rooms and referenced history.
+        $legacyNames = ['OR-1', 'OR-2', 'OR-3', 'OR-4'];
+        $legacy = DB::table('prod.rooms')
+            ->where('location_id', $locationId)->where('type', 'OR')
+            ->whereIn('name', $legacyNames)->where('is_deleted', false)
+            ->whereColumn('created_by', 'modified_by')->whereIn('created_by', ['system', 'seeder']);
+        if ((clone $legacy)->distinct()->count('name') === count($legacyNames)) {
+            $legacy->whereNotIn('room_id', DB::table('prod.or_cases')->whereNotNull('room_id')->select('room_id'))
+                ->whereNotIn('room_id', DB::table('prod.block_templates')->whereNotNull('room_id')->select('room_id'))
+                ->update(['active_status' => false, 'is_deleted' => true, 'updated_at' => now()]);
+        }
 
         // Case statuses (idempotent via CaseManagementSeeder pattern).
         $this->ensureCaseStatuses();
@@ -1890,7 +1795,7 @@ class CommandCenterDemoSeeder extends Seeder
         $statusCancelled = DB::table('prod.case_statuses')->where('code', 'CANC')->value('status_id');
 
         // ----------------------------------------------------------------
-        // OR Cases: last 5 weekdays × 4 rooms × ~5 cases.
+        // OR cases for the rolling workweek and historical analytics.
         // Delete seeder's own OR data first (idempotent).
         // ----------------------------------------------------------------
         $seederCaseIds = DB::table('prod.or_cases')
@@ -1903,340 +1808,137 @@ class CommandCenterDemoSeeder extends Seeder
             DB::table('prod.or_cases')->whereIn('case_id', $seederCaseIds)->delete();
         }
 
-        $procedures = [
-            'Laparoscopic Cholecystectomy',
-            'Total Knee Replacement',
-            'Coronary Artery Bypass Graft',
-            'Lumbar Discectomy',
-            'Hip Arthroplasty',
-            'Appendectomy',
-            'Inguinal Hernia Repair',
-            'Carpal Tunnel Release',
-            'Thyroidectomy',
-            'Colectomy',
-            'Shoulder Arthroplasty',
-            'Craniotomy',
-            'Mastectomy',
-            'Prostatectomy',
-            'Knee Arthroscopy',
-        ];
-
-        // Generate the last 5 weekdays.
+        // OR log timestamps are wall times on the synthetic operating date.
+        $now = now($this->manifest->facility()['timezone'] ?? config('app.timezone'));
         $weekdays = [];
-        $candidate = now()->startOfDay();
+        $candidate = $now->copy()->startOfDay();
         while (count($weekdays) < 5) {
             if ($candidate->isWeekday()) {
                 $weekdays[] = $candidate->copy();
             }
             $candidate->subDay();
         }
-        $weekdays = array_reverse($weekdays); // Oldest first.
+        $weekdays = array_reverse($weekdays);
 
-        $today = now()->toDateString();
-        $isToday = fn (Carbon $d) => $d->toDateString() === $today;
+        // The same room/procedure lists drive the five-day board and a smaller
+        // six-month history for analytics. Never advance a slot independently
+        // of the previous case's actual exit.
+        $history = [];
+        for ($daysAgo = 8; $daysAgo <= 183; $daysAgo += 3) {
+            $day = $now->copy()->startOfDay()->subDays($daysAgo);
+            if ($day->isWeekday()) {
+                $history[] = $day;
+            }
+        }
 
-        // Current hour — used to decide which today-cases are already completed.
-        $currentHour = (int) now()->format('G');
-
-        $allCaseIds = [];
-        // P7: exactly 4 patients currently held in PACU (pacu_out NULL, dwell
-        // >75m) so periop.pacu_holds lands in the warn band and the PACU bay
-        // drill is non-empty. Keyed to the MOST RECENT OR day (the RoomStatus
-        // anchor = MAX(surgery_date)) so the holds exist even when the real
-        // "today" is a weekend with no scheduled cases; pacu_in is stamped
-        // relative to now() so they read as current recovery-bay boarders.
-        $pacuHoldsSeeded = 0;
-        $anchorDayIdx = count($weekdays) - 1;
-
-        foreach ($weekdays as $dayIdx => $day) {
+        $stamps = ['created_by' => 'seeder', 'modified_by' => 'seeder', 'created_at' => $now, 'updated_at' => $now, 'is_deleted' => false];
+        $blocks = [];
+        foreach ([...$weekdays, ...$history] as $dayIdx => $day) {
+            $historical = $dayIdx >= count($weekdays);
+            $date = $day->toDateString();
+            // Rotate the smaller historical sample across specialties, with
+            // a little more capacity midweek for the six-month trend.
+            $sampleSize = match ($day->dayOfWeekIso) {
+                3 => 10,
+                2, 4 => 9,
+                default => 8,
+            };
             foreach ($roomIds as $roomIdx => $roomId) {
-                // Block schedule: ~70% of ORs are staffed on a given weekday; the rest are dark
-                // (they read 'available' in Room Status). The most-recent day forces the first 12
-                // rooms active so the live board is full even when the real anchor is a weekend.
-                $active = $this->seededRand($dayIdx * 100 + $roomIdx + 7, 0, 99) < 70;
-                if ($dayIdx === $anchorDayIdx && $roomIdx < 12) {
-                    $active = true;
-                }
-                if (! $active) {
+                if ($historical && ($roomIdx + $day->dayOfYear) % count($roomIds) >= $sampleSize) {
                     continue;
                 }
-                // 2–4 cases per active room (was a flat 5 across only 4 rooms).
-                $numCases = $this->seededRand($dayIdx * 7 + $roomIdx + 3, 2, 4);
-                $slotStart = $day->copy()->setTime(7, 30);
-
-                for ($cIdx = 0; $cIdx < $numCases; $cIdx++) {
-                    $seed = 20260622 + $dayIdx * 1000 + $roomIdx * 100 + $cIdx;
-                    $duration = $this->seededRand($seed, 60, 240);
-                    $surgeonId = $providerIds[$this->seededRand($seed + 1, 0, count($providerIds) - 1)];
-                    $serviceId = $serviceIds[$this->seededRand($seed + 2, 0, count($serviceIds) - 1)];
-                    $procedureId = $this->seededRand($seed + 3, 0, count($procedures) - 1);
-                    $procedure = $procedures[$procedureId];
-
-                    $scheduledStart = $slotStart->copy();
-
-                    // Determine status.
-                    //
-                    // Today's OR day strategy (drives FCOTS + Turnover):
-                    //   - Cases whose scheduled end (start + duration) is in the past
-                    //     → Completed (so case_metrics rows exist for turnover avg).
-                    //   - The next case whose slot is in the future → In Progress.
-                    //   - Last case → Cancelled (same-day cancellation demo).
-                    //   - Past days → all Completed.
-                    if ($isToday($day)) {
-                        $scheduledEndHour = (int) $scheduledStart->copy()->addMinutes($duration)->format('G');
-                        if ($cIdx === $numCases - 1) {
-                            $statusId = $statusCancelled;
-                        } elseif ($scheduledEndHour <= $currentHour) {
-                            // Case should be done by now.
-                            $statusId = $statusCompleted;
-                        } elseif ((int) $scheduledStart->format('G') <= $currentHour) {
-                            // Started but not finished yet.
-                            $statusId = $statusInProgress;
-                        } else {
-                            $statusId = $statusScheduled;
-                        }
-                    } else {
-                        $statusId = $statusCompleted;
-                    }
-
-                    $caseId = DB::table('prod.or_cases')->insertGetId([
-                        'patient_id' => sprintf('SIM%04d', $seed % 10000),
-                        'surgery_date' => $day->toDateString(),
+                $room = $roomNames[$roomIdx];
+                $cases = SummitOperatingDay::cases($day, $room, $roomIdx);
+                $busyMinutes = $primeMinutes = $performed = 0;
+                foreach ($cases as $cIdx => $case) {
+                    $cancelled = ! $historical && $cIdx === array_key_last($cases)
+                        && in_array($room, ['GEN-OR-3', 'ORTHO-OR-3'], true);
+                    $statusId = match (true) {
+                        $cancelled => $statusCancelled,
+                        $now->lt($case['entry']) => $statusScheduled,
+                        $now->lte($case['exit']) => $statusInProgress,
+                        default => $statusCompleted,
+                    };
+                    $caseId = DB::table('prod.or_cases')->insertGetId($stamps + [
+                        'patient_id' => sprintf('SIM-OR-%s-%02d-%d', $day->format('Ymd'), $roomIdx, $cIdx),
+                        'surgery_date' => $date,
                         'room_id' => $roomId,
                         'location_id' => $locationId,
-                        'primary_surgeon_id' => $surgeonId,
-                        'case_service_id' => $serviceId,
-                        'scheduled_start_time' => $scheduledStart,
-                        'scheduled_duration' => $duration,
+                        'primary_surgeon_id' => $providerIds[$roomIdx],
+                        'case_service_id' => $serviceIds[$roomIdx],
+                        'scheduled_start_time' => $case['scheduled'],
+                        'scheduled_duration' => $case['duration'],
                         'record_create_date' => $day->copy()->subDays(3),
                         'status_id' => $statusId,
-                        'cancellation_reason_id' => ($statusId === $statusCancelled ? $cancelReasonId : null),
+                        'cancellation_reason_id' => $cancelled ? $cancelReasonId : null,
                         'asa_rating_id' => $asaRatingId,
                         'case_type_id' => $caseTypeId,
                         'case_class_id' => $caseClassId,
                         'patient_class_id' => $patientClassId,
                         'safety_status' => 'Normal',
-                        'journey_progress' => 0,
-                        'created_by' => 'seeder',
-                        'modified_by' => 'seeder',
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                        'is_deleted' => false,
+                        'journey_progress' => $statusId === $statusCompleted ? 100 : 0,
                     ], 'case_id');
 
-                    $allCaseIds[] = $caseId;
-
-                    // OR Log for completed and in-progress cases.
-                    if (in_array($statusId, [$statusCompleted, $statusInProgress])) {
-                        // FCOTS target: ~82% of first cases have procedure_start_time
-                        // ≤ scheduled_start_time + 15 minutes (service grace window).
-                        //
-                        // For first cases (cIdx === 0) we control procedure_start_time
-                        // directly relative to scheduledStart, then back-calculate or_in_time.
-                        // Non-first cases are not measured by FCOTS; use normal jitter.
-                        $procEnd = null;
-                        $orOutTime = null;
-                        $procStartOffset = null; // reset each iteration to avoid cross-case leakage
-
-                        if ($cIdx === 0) {
-                            // FCOTS ≈ 80% first-case on-time, generalised across N rooms (was
-                            // hardcoded (dayIdx,roomIdx) slots that only covered 4 rooms). A
-                            // deterministic 1-in-5 modulo keeps the late rate controlled and stable
-                            // (a random draw over few rooms can land on a fake-looking 100%).
-                            $isLate = (($dayIdx + $roomIdx) % 5 === 0);
-                            $procStartOffset = $isLate
-                                ? $this->seededRand($seed + 5, 16, 40)   // late: +16–40m
-                                : $this->seededRand($seed + 5, -2, 13);  // on-time: -2–+13m
-                            $procStart = $scheduledStart->copy()->addMinutes($procStartOffset);
-                            // OR-in 10–20m before procedure start.
-                            $orInTime = $procStart->copy()->subMinutes($this->seededRand($seed + 6, 10, 20));
-                        } else {
-                            // Non-first cases: standard OR-in jitter, then fixed prep.
-                            $lateStartMin = $this->seededRand($seed + 4, -5, 20);
-                            $orInTime = $scheduledStart->copy()->addMinutes($lateStartMin);
-                            $procStart = $orInTime->copy()->addMinutes($this->seededRand($seed + 5, 15, 30));
-                        }
-
-                        if ($statusId === $statusCompleted) {
-                            $procEnd = $procStart->copy()->addMinutes($duration);
-                            $orOutTime = $procEnd->copy()->addMinutes($this->seededRand($seed + 6, 10, 25));
-                        }
-
-                        // P7 PACU chain. Completed cases recover in PACU after
-                        // OR-out; most are discharged (pacu_out in the past),
-                        // but the first 4 of today's completed cases stay held
-                        // (pacu_out NULL, pacu_in 90–150m ago) to demo the
-                        // recovery-bay boarding backlog.
-                        $pacuIn = null;
-                        $pacuOut = null;
-                        if ($statusId === $statusCompleted && $orOutTime !== null) {
-                            if ($dayIdx === $anchorDayIdx && $pacuHoldsSeeded < 4) {
-                                $pacuIn = now()->copy()->subMinutes(90 + $pacuHoldsSeeded * 20);
-                                $pacuOut = null; // still boarding in PACU
-                                $pacuHoldsSeeded++;
-                            } else {
-                                $pacuIn = $orOutTime->copy()->addMinutes($this->seededRand($seed + 8, 5, 15));
-                                $pacuOut = $pacuIn->copy()->addMinutes($this->seededRand($seed + 9, 55, 95));
-                            }
-                        }
-
-                        DB::table('prod.or_logs')->insertGetId([
-                            'case_id' => $caseId,
-                            'tracking_date' => $day->toDateString(),
-                            'or_in_time' => $orInTime,
-                            'procedure_start_time' => $procStart,
-                            'procedure_end_time' => $procEnd,
-                            'or_out_time' => $orOutTime,
-                            'pacu_in_time' => $pacuIn,
-                            'pacu_out_time' => $pacuOut,
-                            'primary_procedure' => $procedure,
-                            'created_by' => 'seeder',
-                            'modified_by' => 'seeder',
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                            'is_deleted' => false,
-                        ], 'log_id');
-
-                        // Case Metrics for completed cases only.
-                        // Turnover target: 24–34m average.
-                        if ($statusId === $statusCompleted) {
-                            $turnover = $this->seededRand($seed + 7, 24, 34);
-                            // late_start_minutes: for first cases use procStartOffset,
-                            // for non-first cases use lateStartMin (set in the else branch).
-                            $lateStart = max(0, isset($procStartOffset) ? $procStartOffset : $lateStartMin);
-                            $utilPct = round(min(100, ($duration / 480.0) * 100 + $this->seededRandFloat($seed + 8, -10, 10)), 2);
-                            $primeMin = (int) ($duration * 0.85);
-                            $nonPrimeMin = $duration - $primeMin;
-
-                            DB::table('prod.case_metrics')->insert([
-                                'case_id' => $caseId,
-                                'turnover_time' => $turnover,
-                                'utilization_percentage' => $utilPct,
-                                'in_block_time' => $duration,
-                                'out_of_block_time' => 0,
-                                'prime_time_minutes' => $primeMin,
-                                'non_prime_time_minutes' => $nonPrimeMin,
-                                'late_start_minutes' => $lateStart,
-                                'early_finish_minutes' => 0,
-                                'created_by' => 'seeder',
-                                'modified_by' => 'seeder',
-                                'created_at' => now(),
-                                'updated_at' => now(),
-                                'is_deleted' => false,
-                            ]);
-                        }
+                    if ($cancelled) {
+                        continue;
                     }
+                    // This is a replay, so later cases need their full room
+                    // intervals too. Only completed cases accrue actuals.
+                    $completed = $statusId === $statusCompleted;
+                    $pacuIn = $completed && ! $historical ? $case['exit']->copy()->addMinutes(5) : null;
+                    DB::table('prod.or_logs')->insert($stamps + [
+                        'case_id' => $caseId,
+                        'tracking_date' => $date,
+                        'or_in_time' => $case['entry'],
+                        'procedure_start_time' => $case['start'],
+                        'procedure_end_time' => $case['end'],
+                        'or_out_time' => $case['exit'],
+                        'pacu_in_time' => $pacuIn,
+                        'pacu_out_time' => $pacuIn?->copy()->addMinutes(55 + $roomIdx % 20),
+                        'primary_procedure' => $case['procedure'],
+                    ]);
 
-                    // Advance slot start for next case.
-                    $turnoverGap = $this->seededRand($seed + 9, 24, 34);
-                    $slotStart = $slotStart->addMinutes($duration + $turnoverGap);
+                    if (! $completed) {
+                        continue;
+                    }
+                    $performed++;
+                    $minutes = (int) $case['entry']->diffInMinutes($case['exit']);
+                    $primeStart = $case['entry']->max($day->copy()->setTime(7, 30));
+                    $primeEnd = $case['exit']->min($day->copy()->setTime(15, 30));
+                    $prime = max(0, (int) $primeStart->diffInMinutes($primeEnd, false));
+                    $busyMinutes += $minutes;
+                    $primeMinutes += $prime;
+                    DB::table('prod.case_metrics')->insert($stamps + [
+                        'case_id' => $caseId,
+                        'turnover_time' => $case['turnover'],
+                        'utilization_percentage' => round($minutes / 480 * 100, 2),
+                        'in_block_time' => $prime,
+                        'out_of_block_time' => $minutes - $prime,
+                        'prime_time_minutes' => $prime,
+                        'non_prime_time_minutes' => $minutes - $prime,
+                        'late_start_minutes' => max(0, (int) $case['scheduled']->diffInMinutes($case['start'], false)),
+                        'early_finish_minutes' => max(0, $case['duration'] - (int) $case['start']->diffInMinutes($case['end'])),
+                    ]);
+                }
+                if (! $historical && $performed > 0) {
+                    $blocks[$date][$roomIdx] = [
+                        'cases_scheduled' => count($cases), 'cases_performed' => $performed,
+                        'actual_minutes' => $busyMinutes, 'scheduled_minutes' => 480,
+                        // BlockUtilizationService weights this total by the prime-time share.
+                        'utilization_percentage' => round(100 * $busyMinutes / 480, 2),
+                        'prime_time_percentage' => $busyMinutes ? round(100 * $primeMinutes / $busyMinutes, 2) : 0,
+                        'non_prime_time_percentage' => $busyMinutes ? round(100 * ($busyMinutes - $primeMinutes) / $busyMinutes, 2) : 0,
+                    ];
                 }
             }
         }
 
-        // ----------------------------------------------------------------
-        // Historical backfill: ~6 months of COMPLETED OR cases before the
-        // 5-weekday operational window, so the surgical-analytics trend charts,
-        // retrospective review, and historical-trends views have real
-        // multi-month variation. All past-dated + Completed, so they never
-        // affect the "today" FCOTS/turnover logic above. Marked created_by
-        // 'seeder' so the idempotent delete at the top of this method clears
-        // them on every re-seed. Sampled every 3rd day to keep volume modest.
-        // ----------------------------------------------------------------
-        for ($daysAgo = 8; $daysAgo <= 183; $daysAgo += 3) {
-            $day = now()->startOfDay()->subDays($daysAgo);
-            if (! $day->isWeekday()) {
-                continue;
-            }
-            // Mild seasonality: slightly higher volume mid-week.
-            $monthSeed = (int) $day->format('Ymd');
-
-            // History is carried by the sustained-volume general/CV ORs (specialty rooms run
-            // sparser elective schedules); keeps the ~6-month trend volume modest across 20 rooms.
-            foreach (array_slice($roomIds, 0, 6, true) as $roomIdx => $roomId) {
-                $numCases = $this->seededRand($monthSeed + $roomIdx, 3, 5);
-                $slotStart = $day->copy()->setTime(7, 30);
-
-                for ($cIdx = 0; $cIdx < $numCases; $cIdx++) {
-                    $seed = $monthSeed * 100 + $roomIdx * 10 + $cIdx;
-                    $duration = $this->seededRand($seed, 60, 240);
-                    $surgeonId = $providerIds[$this->seededRand($seed + 1, 0, count($providerIds) - 1)];
-                    $serviceId = $serviceIds[$this->seededRand($seed + 2, 0, count($serviceIds) - 1)];
-                    $procedure = $procedures[$this->seededRand($seed + 3, 0, count($procedures) - 1)];
-                    $scheduledStart = $slotStart->copy();
-
-                    $caseId = DB::table('prod.or_cases')->insertGetId([
-                        'patient_id' => sprintf('HSIM%05d', $seed % 100000),
-                        'surgery_date' => $day->toDateString(),
-                        'room_id' => $roomId,
-                        'location_id' => $locationId,
-                        'primary_surgeon_id' => $surgeonId,
-                        'case_service_id' => $serviceId,
-                        'scheduled_start_time' => $scheduledStart,
-                        'scheduled_duration' => $duration,
-                        'record_create_date' => $day->copy()->subDays(3),
-                        'status_id' => $statusCompleted,
-                        'cancellation_reason_id' => null,
-                        'asa_rating_id' => $asaRatingId,
-                        'case_type_id' => $caseTypeId,
-                        'case_class_id' => $caseClassId,
-                        'patient_class_id' => $patientClassId,
-                        'safety_status' => 'Normal',
-                        'journey_progress' => 100,
-                        'created_by' => 'seeder',
-                        'modified_by' => 'seeder',
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                        'is_deleted' => false,
-                    ], 'case_id');
-
-                    // First case of the day measured for FCOTS: ~80% on time.
-                    $isFirst = $cIdx === 0;
-                    $procStartOffset = $isFirst
-                        ? ($this->seededRand($seed + 4, 0, 9) === 0 ? $this->seededRand($seed + 5, 16, 40) : $this->seededRand($seed + 5, -2, 13))
-                        : $this->seededRand($seed + 4, -5, 20);
-                    $procStart = $scheduledStart->copy()->addMinutes(max(0, $procStartOffset));
-                    $orInTime = $procStart->copy()->subMinutes($this->seededRand($seed + 6, 10, 20));
-                    $procEnd = $procStart->copy()->addMinutes($duration);
-                    $orOutTime = $procEnd->copy()->addMinutes($this->seededRand($seed + 7, 10, 25));
-
-                    DB::table('prod.or_logs')->insert([
-                        'case_id' => $caseId,
-                        'tracking_date' => $day->toDateString(),
-                        'or_in_time' => $orInTime,
-                        'procedure_start_time' => $procStart,
-                        'procedure_end_time' => $procEnd,
-                        'or_out_time' => $orOutTime,
-                        'primary_procedure' => $procedure,
-                        'created_by' => 'seeder',
-                        'modified_by' => 'seeder',
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                        'is_deleted' => false,
-                    ]);
-
-                    $primeMin = (int) ($duration * 0.85);
-                    DB::table('prod.case_metrics')->insert([
-                        'case_id' => $caseId,
-                        'turnover_time' => $this->seededRand($seed + 8, 24, 36),
-                        'utilization_percentage' => round(min(100, ($duration / 480.0) * 100 + $this->seededRandFloat($seed + 9, -10, 10)), 2),
-                        'in_block_time' => $duration,
-                        'out_of_block_time' => 0,
-                        'prime_time_minutes' => $primeMin,
-                        'non_prime_time_minutes' => $duration - $primeMin,
-                        'late_start_minutes' => max(0, $procStartOffset),
-                        'early_finish_minutes' => 0,
-                        'created_by' => 'seeder',
-                        'modified_by' => 'seeder',
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                        'is_deleted' => false,
-                    ]);
-
-                    $slotStart = $slotStart->addMinutes($duration + $this->seededRand($seed + 10, 24, 34));
-                }
-            }
-        }
+        // Up to four recent long recoveries. Never put a patient in PACU
+        // before their recorded room exit or hold them across a weekend.
+        $holds = DB::table('prod.or_logs')->where('created_by', 'seeder')
+            ->whereBetween('pacu_in_time', [$now->copy()->subMinutes(150), $now->copy()->subMinutes(76)])
+            ->orderByDesc('pacu_in_time')->orderBy('log_id')->limit(4)->pluck('log_id');
+        DB::table('prod.or_logs')->whereIn('log_id', $holds)->update(['pacu_out_time' => null]);
 
         // ----------------------------------------------------------------
         // Block Templates + Block Utilization (per room × per weekday).
@@ -2251,93 +1953,37 @@ class CommandCenterDemoSeeder extends Seeder
             DB::table('prod.block_templates')->whereIn('block_id', $seederBlockIds)->delete();
         }
 
-        foreach ($weekdays as $dayIdx => $day) {
-            foreach ($roomIds as $roomIdx => $roomId) {
-                $serviceId = $serviceIds[$roomIdx % count($serviceIds)];
-                $surgeonId = $providerIds[$roomIdx % count($providerIds)];
+        // Seed the next five weekdays for the calendar only. Future cases
+        // would move the operating-day cursor past the populated replay.
+        $blockDays = $weekdays;
+        $candidate = $now->copy()->startOfDay();
+        for ($i = 0; $i < 5; $i++) {
+            $blockDays[] = $candidate->addWeekday()->copy();
+        }
 
-                $blockId = DB::table('prod.block_templates')->insertGetId([
+        foreach ($blockDays as $day) {
+            $date = $day->toDateString();
+            foreach ($roomIds as $roomIdx => $roomId) {
+                $blockId = DB::table('prod.block_templates')->insertGetId($stamps + [
                     'room_id' => $roomId,
-                    'service_id' => $serviceId,
-                    'surgeon_id' => $surgeonId,
-                    'group_id' => null,
-                    'block_date' => $day->toDateString(),
+                    'service_id' => $serviceIds[$roomIdx],
+                    'surgeon_id' => $providerIds[$roomIdx],
+                    'block_date' => $date,
                     'start_time' => '07:30:00',
                     'end_time' => '15:30:00',
                     'is_public' => true,
-                    'title' => "Block {$day->format('M d')} OR-".($roomIdx + 1),
+                    'title' => "Block {$day->format('M d')} {$roomNames[$roomIdx]}",
                     'abbreviation' => 'BLK',
-                    'created_by' => 'seeder',
-                    'modified_by' => 'seeder',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                    'is_deleted' => false,
                 ], 'block_id');
 
-                $seed = 20260622 + $dayIdx * 500 + $roomIdx;
-                $schedMin = 480; // 8h block
-                $actualMin = $this->seededRand($seed, 300, 480);
-                $utilPct = round(($actualMin / $schedMin) * 100, 2);
-                $casesPerf = 5;
-                $primePct = round($this->seededRandFloat($seed + 1, 70.0, 95.0), 2);
-                $nonPrimePct = round(100.0 - $primePct, 2);
-
-                DB::table('prod.block_utilization')->insert([
-                    'block_id' => $blockId,
-                    'date' => $day->toDateString(),
-                    'service_id' => $serviceId,
-                    'location_id' => $locationId,
-                    'scheduled_minutes' => $schedMin,
-                    'actual_minutes' => $actualMin,
-                    'utilization_percentage' => $utilPct,
-                    'cases_scheduled' => $casesPerf,
-                    'cases_performed' => $isToday($day) ? $this->seededRand($seed + 2, 2, 4) : $casesPerf,
-                    'prime_time_percentage' => $primePct,
-                    'non_prime_time_percentage' => $nonPrimePct,
-                    'created_by' => 'seeder',
-                    'modified_by' => 'seeder',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                    'is_deleted' => false,
-                ]);
-            }
-        }
-
-        // A block SCHEDULE is a forward-looking surface — also seed templates
-        // for the next 5 weekdays so weekend/evening viewers see the coming
-        // week, not only an elapsed one. NO utilization rows: future blocks
-        // honestly have no actuals yet (the page hides the utilization line
-        // when null). Deliberately kept OUT of $weekdays — that list drives
-        // OR-case/PACU seeding, whose RoomStatus anchor is MAX(surgery_date)
-        // and must never move into the future.
-        $futureWeekdays = [];
-        $candidate = now()->startOfDay()->addDay();
-        while (count($futureWeekdays) < 5) {
-            if ($candidate->isWeekday()) {
-                $futureWeekdays[] = $candidate->copy();
-            }
-            $candidate->addDay();
-        }
-
-        foreach ($futureWeekdays as $day) {
-            foreach ($roomIds as $roomIdx => $roomId) {
-                DB::table('prod.block_templates')->insert([
-                    'room_id' => $roomId,
-                    'service_id' => $serviceIds[$roomIdx % count($serviceIds)],
-                    'surgeon_id' => $providerIds[$roomIdx % count($providerIds)],
-                    'group_id' => null,
-                    'block_date' => $day->toDateString(),
-                    'start_time' => '07:30:00',
-                    'end_time' => '15:30:00',
-                    'is_public' => true,
-                    'title' => "Block {$day->format('M d')} OR-".($roomIdx + 1),
-                    'abbreviation' => 'BLK',
-                    'created_by' => 'seeder',
-                    'modified_by' => 'seeder',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                    'is_deleted' => false,
-                ]);
+                if (isset($blocks[$date][$roomIdx])) {
+                    DB::table('prod.block_utilization')->insert($stamps + $blocks[$date][$roomIdx] + [
+                        'block_id' => $blockId,
+                        'date' => $date,
+                        'service_id' => $serviceIds[$roomIdx],
+                        'location_id' => $locationId,
+                    ]);
+                }
             }
         }
     }

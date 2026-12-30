@@ -16,7 +16,6 @@ use Illuminate\Support\Facades\DB;
  *   3. ~85% inpatient occupancy (mark beds occupied + create matching active encounters).
  *   4. Near-now transport / EVS / staffing SLAs (so nothing reads days-overdue).
  *   5. Today's staffing plans with realistic gaps (MICU critical, SICU/6E/7E gap).
- *   6. Varied OR surgeons across the anchor day (so the live board isn't one surgeon).
  *
  * Idempotent and safe to re-run: occupancy/reconcile are no-ops once at target, and the
  * generated encounters are tagged `created_by='demo-tuning'`. Runs last in DatabaseSeeder.
@@ -46,7 +45,6 @@ class DemoTuningSeeder extends Seeder
         $this->populateOccupancy();
         $this->refreshSlas();
         $this->staffingToday();
-        $this->varyOrSurgeons();
     }
 
     /**
@@ -248,35 +246,6 @@ class DemoTuningSeeder extends Seeder
             SET needed_by = (now() AT TIME ZONE 'UTC') + ((floor(random()*180) - 30)||' minutes')::interval
             WHERE requested_by = ? AND status IN ('requested', 'open', 'sourcing', 'escalated')
         ", [OperationalDemoDataService::OWNER]);
-    }
-
-    /** 6. Round-robin the four flagship attendings across the anchor day so the board varies. */
-    private function varyOrSurgeons(): void
-    {
-        $anchor = DB::scalar('SELECT max(surgery_date) FROM prod.or_cases WHERE is_deleted = false');
-        if ($anchor === null) {
-            return;
-        }
-
-        $surgeons = DB::select("
-            SELECT provider_id FROM prod.providers
-            WHERE name IN ('Dr. Sofia Marchetti', 'Dr. James Okonkwo', 'Dr. Hannah Wexler', 'Dr. Rahul Desai')
-            ORDER BY provider_id
-        ");
-        if (count($surgeons) < 2) {
-            return;
-        }
-
-        $cases = DB::select('
-            SELECT case_id FROM prod.or_cases
-            WHERE surgery_date = ? AND is_deleted = false
-            ORDER BY room_id, scheduled_start_time
-        ', [$anchor]);
-
-        foreach ($cases as $i => $c) {
-            $sid = $surgeons[$i % count($surgeons)]->provider_id;
-            DB::update('UPDATE prod.or_cases SET primary_surgeon_id = ? WHERE case_id = ?', [$sid, $c->case_id]);
-        }
     }
 
     /** Weighted random acuity tier. $weights = [tier => weight]. */
