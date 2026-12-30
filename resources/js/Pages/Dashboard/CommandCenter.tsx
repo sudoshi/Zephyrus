@@ -15,7 +15,7 @@
 // surface into its static, chromeless presentation: interaction deep links are
 // stripped and no drill, patient, inbox, or assistant surface is mounted.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { priorityTasks } from '@/config/navigationConfig';
 import { useNavigationAccess } from '@/hooks/useNavigationAccess';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
@@ -73,6 +73,20 @@ function drillFromUrl(): CockpitDrillDomain | null {
 function patientFromUrl(): string | null {
   const param = urlParam('patient');
   return isPatientContextRef(param) ? param : null;
+}
+
+/**
+ * Add a history entry for a drill or patient lens.
+ *
+ * Inertia keeps its own record of the page URL and rewrites the address bar
+ * from it whenever the window scrolls, so a plain pushState was undone by the
+ * next scroll: the drill stayed open but its link and Back were lost. The
+ * entry is still created natively, synchronously, so the previous entry is
+ * never touched; Inertia's record is then moved onto the new entry.
+ */
+function pushInteractionUrl(url: URL): void {
+  window.history.pushState(window.history.state, '', url);
+  router.replace({ url: `${url.pathname}${url.search}${url.hash}`, preserveScroll: true, preserveState: true });
 }
 
 /** Remove desk-only interaction state without disturbing the mounted scope. */
@@ -147,7 +161,7 @@ export default function CommandCenter({
     const url = new URL(window.location.href);
     if (domain) url.searchParams.set('drill', domain);
     else url.searchParams.delete('drill');
-    window.history.pushState(window.history.state, '', url);
+    pushInteractionUrl(url);
   }, [wall]);
 
   // Patient lens ↔ URL: same pushState/popstate discipline as the drill, so the
@@ -159,7 +173,7 @@ export default function CommandCenter({
     const url = new URL(window.location.href);
     if (contextRef) url.searchParams.set('patient', contextRef);
     else url.searchParams.delete('patient');
-    window.history.pushState(window.history.state, '', url);
+    pushInteractionUrl(url);
   }, [wall]);
 
   useEffect(() => {
