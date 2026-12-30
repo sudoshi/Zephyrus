@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Authorization\Capability;
 use App\Services\Authorization\AdminScopeService;
 use App\Services\Authorization\RoleCapabilityService;
+use App\Services\Branding\BrandingResolver;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -82,6 +83,9 @@ class HandleInertiaRequests extends Middleware
                     'view_controlled_substances' => $user?->can('viewControlledSubstanceOperations') ?? false,
                 ],
             ],
+            // Hospital branding (logo area, header accent, active navigation
+            // marker). Lazy, so it is only resolved for page responses.
+            'branding' => fn (): array => app(BrandingResolver::class)->clientContract(),
             'adminScope' => $usesAdminScope
                 ? app(AdminScopeService::class)->clientContract($request)
                 : null,

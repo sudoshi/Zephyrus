@@ -120,7 +120,7 @@
      logo area, sign-in, the header accent line, the active navigation
      marker and report headers. Never feeds status, charts, buttons, focus,
      text or surfaces. Defaults to the Zephyrus identity. */
-  --brand-accent:    var(--primary);
+  --brand-accent:    var(--brand-accent-dark, var(--primary));
 
   /* Legacy surface names, kept as aliases for existing components */
   --surface-darkest:   var(--bg-well-deep);
