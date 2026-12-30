@@ -469,7 +469,7 @@ const ANALYTICS: NavDomain = {
         { label: 'Intelligence Hub', href: '/analytics', icon: BarChart3 },
         { label: 'Live Signals', href: '/analytics/live', icon: Activity },
         { label: 'Executive Brief', priorityFor: ['executive'], href: '/ops/executive-brief', icon: FileText },
-        { label: 'Agent Inbox', href: '/ops/agent-inbox', icon: Bot },
+        { label: 'Decision Queue', href: '/ops/agent-inbox', icon: Bot },
         { label: 'Data Quality', href: '/analytics/data-quality', icon: Shield },
       ],
     },

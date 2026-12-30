@@ -4,9 +4,10 @@ import { OperationalDataError } from '@/Components/Operations/OperationalDataSta
 import { MetricTile, normalizeTone, Panel, ToneBadge } from './components';
 import { useAgentRun, useRunAgent } from '@/features/ops/hooks';
 import type { AgentRun } from '@/features/ops/types';
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
+import { RiskLabel } from '@/Components/decisions/DecisionQueue';
 import { useEffect, useState } from 'react';
-import { BadgeCheck, FileText, GitBranch, Layers, RefreshCcw, ShieldCheck, TrendingUp } from 'lucide-react';
+import { ArrowRight, BadgeCheck, FileText, GitBranch, Layers, RefreshCcw, ShieldCheck, TrendingUp } from 'lucide-react';
 
 const HEADLINE_TONE: Record<string, string> = {
   critical: 'border-healthcare-critical/20 bg-healthcare-critical/10 dark:border-healthcare-critical-dark/40 dark:bg-healthcare-critical-dark/20',
@@ -112,9 +113,9 @@ export default function ExecutiveBrief() {
             )}
 
             {output.recommendedPlan && (
-              <Panel title="Recommended plan — governed" icon={<GitBranch className="size-5 text-healthcare-primary" />}>
+              <Panel title="Recommended plan" icon={<GitBranch className="size-5 text-healthcare-primary" />}>
                 <div className="grid grid-cols-3 gap-3">
-                  <MetricTile label="Pending approvals" value={output.recommendedPlan.pendingApprovals} tone={output.recommendedPlan.pendingApprovals > 0 ? 'warning' : 'neutral'} />
+                  <MetricTile label="Waiting for a decision" value={output.recommendedPlan.pendingApprovals} tone={output.recommendedPlan.pendingApprovals > 0 ? 'warning' : 'neutral'} />
                   <MetricTile label="Draft actions" value={output.recommendedPlan.draftActions} />
                   <MetricTile label="Open recommendations" value={output.recommendedPlan.openRecommendations} />
                 </div>
@@ -123,10 +124,19 @@ export default function ExecutiveBrief() {
                     {output.recommendedPlan.topRecommendations.map((rec) => (
                       <li key={`${rec.type}-${rec.title}`} className="flex items-center justify-between gap-2 rounded-md border border-healthcare-border p-2.5 dark:border-healthcare-border-dark">
                         <span className="text-sm text-healthcare-text-primary dark:text-healthcare-text-primary-dark">{rec.title}</span>
-                        <ToneBadge tone={normalizeTone(rec.riskLevel)}>{rec.riskLevel}</ToneBadge>
+                        <RiskLabel risk={rec.riskLevel} />
                       </li>
                     ))}
                   </ul>
+                )}
+                {output.recommendedPlan.pendingApprovals > 0 && (
+                  <Link
+                    href="/ops/agent-inbox"
+                    className="inline-flex h-9 items-center gap-2 rounded-md bg-healthcare-primary px-4 text-sm font-semibold text-healthcare-on-fill shadow-raised-sm hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark dark:text-healthcare-on-fill-dark dark:hover:bg-healthcare-primary-hover-dark"
+                  >
+                    Decide the {output.recommendedPlan.pendingApprovals} waiting, with evidence
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
                 )}
               </Panel>
             )}
