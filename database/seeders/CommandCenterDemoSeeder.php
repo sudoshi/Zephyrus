@@ -16,6 +16,7 @@ use App\Models\RtdcPrediction;
 use App\Models\RtdcReconciliation;
 use App\Models\Unit;
 use App\Services\Demo\DistributionSampler;
+use App\Services\Demo\FacilityTime;
 use App\Support\Hospital\HospitalManifest;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -182,22 +183,9 @@ class CommandCenterDemoSeeder extends Seeder
         $this->seedHistoricalEncounters($nonEdUnits);
 
         // ----------------------------------------------------------------
-        // 10. Busy-state tuning — sets a compelling, realistic high-demand
-        //     snapshot for the Command Center dashboard.
-        //
-        //     Target: occupancy ≈ 87%, net beds ≈ 0–4, ED boarding = 5,
-        //             dc_ready = 12, strain level 2 (warning).
-        //
-        //     Idempotent: uses updateOrInsert / deterministic ID selection.
-        //     Never touches the users table or drops core RTDC data.
-        //
-        //     Duplicates are now soft-deleted (step 0a), so the service
-        //     excludes them via WHERE u.is_deleted = false. We only need to
-        //     tune the 6 canonical units.
-        // ----------------------------------------------------------------
-        $this->tuneCommandCenterBusyState($units, $edUnit);
+        // Tune requests and boarding. Bed states drive the final census.
+        $this->tuneCommandCenterBusyState();
 
-        // ----------------------------------------------------------------
         // 11. Zephyrus 2.0 cockpit KPI catalog — every Appendix-A key with
         //     literature-aligned band edges (standalone seeder so prod can
         //     refresh the catalog without the demo data).
@@ -219,124 +207,10 @@ class CommandCenterDemoSeeder extends Seeder
     // Busy-state tuning
     // ====================================================================
 
-    /**
-     * Tune the Command Center demo to a busy, high-demand state.
-     *
-     * Called AFTER all other seeders so it always wins the "latest snapshot"
-     * race regardless of what earlier steps inserted.
-     *
-     * Idempotent: census snapshots reuse the same daily row when its governed
-     * target values match, advancing captured_at to the current minute.
-     * Bed-request and encounter updates are idempotent by design (WHERE +
-     * UPDATE, not INSERT).
-     *
-     * Duplicates are soft-deleted in step 0a, so $canonicalUnits contains
-     * one row per abbreviation (the 25-unit Summit roster). No workaround needed.
-     */
-    private function tuneCommandCenterBusyState($canonicalUnits, ?Unit $edUnit): void
+    private function tuneCommandCenterBusyState(): void
     {
-        // ------------------------------------------------------------------
-        // 10a. Census snapshots — one deterministic "latest" row per unit.
-        //
-        // captured_at is the current minute. Reusing the matching daily
-        // governed row keeps repeated refreshes idempotent while ensuring an
-        // evening demo refresh does not publish a decision-critically stale
-        // noon snapshot.
-        // The service uses DISTINCT ON (unit_id) ORDER BY captured_at DESC,
-        // so this row always wins over earlier snapshots from the core seeder.
-        //
-        // Duplicates are soft-deleted; the service filters WHERE u.is_deleted=false,
-        // so only the canonical Summit units contribute to house totals.
-        //
-        // Targets are derived from HospitalManifest::censusDemoTargets() — the
-        // single source of truth for the 25-unit Summit roster (23 inpatient
-        // units summing to exactly 500 staffed beds, + ED + the PERIOP/OR
-        // platform). For each unit:
-        //   occupied  = target_occupied
-        //   blocked   = small heuristic (1 on a handful of high-occupancy units,
-        //               else 0; ~5 house-wide)
-        //   available = staffed_bed_count − occupied − blocked
-        //   aac       = occupied + small ICU/telemetry acuity adjustment
-        //
-        // House totals (23 inpatient units): staffed=500, occupied=432,
-        //   blocked≈5 → ~86% inpatient occupancy (tight house ✓). ED is tracked
-        //   separately (target_occupied=0; its boarding load is set in 10d).
-        // ------------------------------------------------------------------
-        $sentinelAt = now()->startOfMinute();
+        app(DemoTuningSeeder::class)->captureCensus();
 
-        // A small, deterministic set of high-occupancy units carry one blocked
-        // bed so the house-wide blocked count is realistic (~5) without forcing
-        // an alarm-fatigue dashboard. ICU/step-down units also get a modest
-        // acuity-adjusted-capacity (aac) bump above raw occupancy.
-        $blockedUnits = ['MICU', 'ONC', 'BMT', '6E', '7E'];
-
-        // Keyed by unit abbreviation → [occupied, available, blocked, aac],
-        // built from the manifest so every one of the 25 units gets a snapshot.
-        $censusTargets = [];
-        foreach ($this->manifest->censusDemoTargets() as $target) {
-            $abbr = $target['abbr'];
-            $staffed = (int) $target['staffed_beds'];
-            $occupied = (int) $target['target_occupied'];
-            $blocked = in_array($abbr, $blockedUnits, true) ? 1 : 0;
-            $available = max(0, $staffed - $occupied - $blocked);
-
-            // Acuity-adjusted capacity: ICU/step-down units run "heavier" than
-            // their raw occupancy; med/surg tracks occupancy 1:1.
-            $unitMeta = $this->manifest->unit($abbr);
-            $type = $unitMeta['type'] ?? 'med_surg';
-            $aacAdj = match ($type) {
-                'icu' => 2,
-                'step_down' => 1,
-                default => 0,
-            };
-            $aac = min($staffed, $occupied + $aacAdj);
-
-            $censusTargets[$abbr] = [$occupied, $available, $blocked, $aac];
-        }
-
-        foreach ($canonicalUnits as $unit) {
-            $abbr = $unit->abbreviation;
-            if (! isset($censusTargets[$abbr])) {
-                continue; // unknown abbreviation — skip
-            }
-
-            [$occ, $avail, $blocked, $aac] = $censusTargets[$abbr];
-
-            $existingSnapshotId = DB::table('prod.census_snapshots')
-                ->where('unit_id', $unit->unit_id)
-                ->whereDate('captured_at', $sentinelAt->toDateString())
-                ->where('staffed_beds', $unit->staffed_bed_count)
-                ->where('occupied', $occ)
-                ->where('available', $avail)
-                ->where('blocked', $blocked)
-                ->where('acuity_adjusted_capacity', $aac)
-                ->orderByDesc('captured_at')
-                ->value('census_snapshot_id');
-
-            $values = [
-                'unit_id' => $unit->unit_id,
-                'captured_at' => $sentinelAt,
-                'staffed_beds' => $unit->staffed_bed_count,
-                'occupied' => $occ,
-                'available' => $avail,
-                'blocked' => $blocked,
-                'acuity_adjusted_capacity' => $aac,
-                'updated_at' => now(),
-            ];
-
-            if ($existingSnapshotId !== null) {
-                DB::table('prod.census_snapshots')
-                    ->where('census_snapshot_id', $existingSnapshotId)
-                    ->update($values);
-            } else {
-                DB::table('prod.census_snapshots')->insert([
-                    ...$values,
-                    'created_at' => now(),
-                ]);
-            }
-        }
-
-        // ------------------------------------------------------------------
         // 10b. Bed requests — ensure exactly 12 rows with status='pending'.
         //
         // The core seeder (step 3) already created 18 seeder-tagged rows:
@@ -365,44 +239,7 @@ class CommandCenterDemoSeeder extends Seeder
         // Nothing needed — if placedIds was empty, all 12 are already pending.
 
         // ------------------------------------------------------------------
-        // 10c. Encounters — set 12 active encounters' expected_discharge_date
-        //      to today, making dc_ready = 12.
-        //
-        // We pick the 12 lowest encounter_ids with status='active' (stable
-        // across re-runs). We then ensure any previously-set dc_ready rows
-        // that are NOT in our target set are cleared, so the count is exactly
-        // 12 on every run.
-        // ------------------------------------------------------------------
-        $dcTargetIds = DB::table('prod.encounters')
-            ->where('status', 'active')
-            ->where('is_deleted', false)
-            ->orderBy('encounter_id')
-            ->limit(12)
-            ->pluck('encounter_id');
-
-        if ($dcTargetIds->isNotEmpty()) {
-            // Set today on our 12 targets.
-            DB::table('prod.encounters')
-                ->whereIn('encounter_id', $dcTargetIds)
-                ->update([
-                    'expected_discharge_date' => now()->toDateString(),
-                    'updated_at' => now(),
-                ]);
-
-            // Clear expected_discharge_date = today on any OTHER active rows
-            // (in case a previous run used different IDs or there are organic rows).
-            DB::table('prod.encounters')
-                ->where('status', 'active')
-                ->where('is_deleted', false)
-                ->whereNotIn('encounter_id', $dcTargetIds)
-                ->whereDate('expected_discharge_date', now()->toDateString())
-                ->update([
-                    'expected_discharge_date' => null,
-                    'updated_at' => now(),
-                ]);
-        }
-
-        // ------------------------------------------------------------------
+        // The tuning pass derives expected departures from the final synthetic cohort.
         // 10d. ED visits — ensure exactly 5 boarding patients.
         //      (disposition='admitted' AND bed_assigned_at IS NULL)
         //
@@ -436,7 +273,7 @@ class CommandCenterDemoSeeder extends Seeder
             if ($toBoard->isNotEmpty()) {
                 DB::table('prod.ed_visits')
                     ->whereIn('ed_visit_id', $toBoard)
-                    ->update(['bed_assigned_at' => null, 'updated_at' => now()]);
+                    ->update(['bed_assigned_at' => null, 'departed_at' => null, 'updated_at' => now()]);
             }
         } elseif ($currentBoarding > 5) {
             // Too many boarding — assign a bed to the extras (deterministic).
@@ -524,7 +361,8 @@ class CommandCenterDemoSeeder extends Seeder
         // Today AND tomorrow — the Flow Window's +24h half crosses midnight
         // (FLOW-WINDOW-PLAN §6.5 W5), so the prediction vocabulary must exist
         // for both service dates or the forward stream goes dark at 00:00.
-        $serviceDates = [now()->toDateString(), now()->addDay()->toDateString()];
+        $today = now(FacilityTime::zone());
+        $serviceDates = [$today->toDateString(), $today->addDay()->toDateString()];
 
         foreach ($nonEdUnits as $unit) {
             // Pull latest available count from census_snapshots.
@@ -632,14 +470,15 @@ class CommandCenterDemoSeeder extends Seeder
         $unitTypes = ['med_surg', 'icu', 'step_down', 'any'];
 
         // Fetch beds for decisions.
-        $availableBeds = Bed::whereHas('unit', fn ($q) => $q->where('type', '!=', 'ed'))
+        $availableBeds = Bed::whereHas('unit', fn ($q) => $q->whereIn('type', config('hospital.inpatient_unit_types'))->where('is_deleted', false))
+            ->where('bed_type', '<>', 'reserve')
             ->where('is_deleted', false)
             ->limit(50)
             ->pluck('bed_id')
             ->toArray();
 
         if (empty($availableBeds)) {
-            $availableBeds = Bed::where('is_deleted', false)->limit(50)->pluck('bed_id')->toArray();
+            $availableBeds = Bed::where('is_deleted', false)->where('bed_type', '<>', 'reserve')->limit(50)->pluck('bed_id')->toArray();
         }
 
         $actions = ['accepted', 'edited', 'rejected'];
@@ -1923,7 +1762,7 @@ class CommandCenterDemoSeeder extends Seeder
 
         // Generate the last 5 weekdays.
         $weekdays = [];
-        $candidate = now()->startOfDay();
+        $candidate = Carbon::parse(FacilityTime::today());
         while (count($weekdays) < 5) {
             if ($candidate->isWeekday()) {
                 $weekdays[] = $candidate->copy();
@@ -1932,11 +1771,11 @@ class CommandCenterDemoSeeder extends Seeder
         }
         $weekdays = array_reverse($weekdays); // Oldest first.
 
-        $today = now()->toDateString();
+        $today = FacilityTime::today();
         $isToday = fn (Carbon $d) => $d->toDateString() === $today;
 
         // Current hour — used to decide which today-cases are already completed.
-        $currentHour = (int) now()->format('G');
+        $currentHour = (int) now(FacilityTime::zone())->format('G');
 
         $allCaseIds = [];
         // P7: exactly 4 patients currently held in PACU (pacu_out NULL, dwell

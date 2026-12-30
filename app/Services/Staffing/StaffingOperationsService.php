@@ -5,6 +5,7 @@ namespace App\Services\Staffing;
 use App\Models\Staffing\StaffingEvent;
 use App\Models\Staffing\StaffingPlan;
 use App\Models\Staffing\StaffingRequest;
+use App\Services\Demo\FacilityTime;
 use App\Support\Api\JsonMap;
 use App\Support\Operations\DurationFormatter;
 use App\Support\Operations\SourceFreshness;
@@ -243,7 +244,7 @@ class StaffingOperationsService
     {
         return StaffingPlan::query()
             ->where('is_deleted', false)
-            ->whereDate('shift_date', Carbon::today())
+            ->whereDate('shift_date', FacilityTime::today())
             ->orderBy('unit_label')
             ->orderBy('role')
             ->get();

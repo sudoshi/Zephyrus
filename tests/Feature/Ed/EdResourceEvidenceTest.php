@@ -82,8 +82,9 @@ final class EdResourceEvidenceTest extends TestCase
 
         $byHour = array_column(app(ResourceOptimizationService::class)->build()['forecast'], 'predictedArrivals', 'hour');
 
-        $this->assertSame(3, $byHour['14:00']);
-        $this->assertSame(0, $byHour['16:00']);
+        // Arrival timestamps are UTC. The forecast labels use Summit local time.
+        $this->assertSame(3, $byHour['09:00']);
+        $this->assertSame(0, $byHour['11:00']);
     }
 
     public function test_the_forecast_does_not_invent_a_roster(): void
@@ -100,6 +101,7 @@ final class EdResourceEvidenceTest extends TestCase
 
     public function test_the_forecast_compares_each_hour_with_the_shift_that_covers_it(): void
     {
+        $this->travelTo('2026-12-23T18:00:00Z');
         $this->arrivals();
         foreach (['day' => 9, 'evening' => 5] as $shift => $nurses) {
             $this->plan('rn', $shift, required: $nurses, scheduled: $nurses, actual: 0);
@@ -110,7 +112,11 @@ final class EdResourceEvidenceTest extends TestCase
 
         $this->assertSame(9, $byHour['14:00']);
         $this->assertSame(5, $byHour['15:00']);
-        $this->assertNull($byHour['19:00'], 'No night plan is recorded.');
+        $this->assertSame(5, $byHour['19:00']);
+        $this->travelTo('2026-12-24T02:00:00Z');
+        $later = array_column(app(ResourceOptimizationService::class)->build()['forecast'], 'availableNurses', 'hour');
+        $this->assertSame(5, $later['22:00']);
+        $this->assertNull($later['23:00'], 'No night plan is recorded.');
     }
 
     /** Three arrivals at 14:xx yesterday, one with an ESI. */

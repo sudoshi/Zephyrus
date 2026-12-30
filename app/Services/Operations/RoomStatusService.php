@@ -34,11 +34,6 @@ use Illuminate\Support\Facades\DB;
  */
 class RoomStatusService
 {
-    /** Off-hours fallback clock (mid-operative snapshot) on the anchor day. */
-    private const CLAMP_HOUR = 10;
-
-    private const CLAMP_MINUTE = 30;
-
     /** Max gap (minutes) before the next case that still counts as "turnover". */
     private const TURNOVER_WINDOW_MIN = 45;
 
@@ -57,10 +52,7 @@ class RoomStatusService
     {
         $now = Carbon::now();
 
-        $anchorDate = DB::table('prod.or_cases')
-            ->where('is_deleted', false)
-            ->max('surgery_date');
-
+        $anchorDate = $this->source->operatingDay();
         if ($anchorDate === null) {
             return $this->payload([], $now, null);
         }
@@ -103,7 +95,7 @@ class RoomStatusService
                 'l.primary_procedure',
             ]);
 
-        $clock = $this->simulatedClock($now, $day, $cases);
+        $clock = $this->source->replayClock($anchorDate);
         $byRoom = $cases->groupBy('room_id');
 
         $out = [];
@@ -131,43 +123,6 @@ class RoomStatusService
     }
 
     /**
-     * Project the real time-of-day onto the anchor day, clamped into the
-     * operative span so the board never reads dead off-hours.
-     *
-     * @param  Collection<int,object>  $cases
-     */
-    private function simulatedClock(Carbon $now, Carbon $day, Collection $cases): Carbon
-    {
-        $clock = $day->copy()->setTime(
-            (int) $now->format('G'),
-            (int) $now->format('i'),
-            (int) $now->format('s')
-        );
-
-        $ins = $cases->pluck('or_in_time')->filter()->map(fn ($t) => Carbon::parse($t));
-        $outs = $cases->pluck('or_out_time')->filter()->map(fn ($t) => Carbon::parse($t));
-
-        $spanStart = $ins->min();
-        $spanEnd = $outs->max();
-
-        if ($spanStart === null || $spanEnd === null) {
-            return $clock;
-        }
-
-        // Keep at least one live case before the day fully winds down.
-        $busyEnd = $spanEnd->copy()->subMinutes(30);
-        if ($busyEnd->lessThanOrEqualTo($spanStart)) {
-            $busyEnd = $spanEnd->copy();
-        }
-
-        if ($clock->lessThan($spanStart) || $clock->greaterThan($busyEnd)) {
-            return $day->copy()->setTime(self::CLAMP_HOUR, self::CLAMP_MINUTE);
-        }
-
-        return $clock;
-    }
-
-    /**
      * @param  Collection<int,object>  $roomCases
      * @return array<string,mixed>
      */
@@ -191,8 +146,7 @@ class RoomStatusService
 
         $current = null;
         foreach ($roomCases as $c) {
-            if ($c->or_in_time !== null && $c->or_out_time !== null
-                && $clock->betweenIncluded(Carbon::parse($c->or_in_time), Carbon::parse($c->or_out_time))) {
+            if ($this->source->inRoom($c, $clock)) {
                 $current = $c;
                 break;
             }

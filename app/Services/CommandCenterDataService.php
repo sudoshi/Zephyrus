@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Services\Analytics\MetricLineageService;
 use App\Services\Cockpit\StatusEngine;
+use App\Services\Demo\FacilityTime;
 use App\Services\Rtdc\HouseCensusService;
 use App\Support\Operations\DurationFormatter;
 use App\Support\SurgeHeuristic;
@@ -74,6 +75,7 @@ class CommandCenterDataService
         $edBoarding = (int) DB::table('prod.ed_visits')
             ->where('disposition', 'admitted')
             ->whereNull('bed_assigned_at')
+            ->whereNull('departed_at')
             ->where('is_deleted', false)
             ->count();
 
@@ -462,7 +464,7 @@ class CommandCenterDataService
     {
         // P5: the query (and its bed-board fallback) moved to HouseCensusService —
         // the ONE house-census read shared with OperationsAnalyticsService.
-        return app(HouseCensusService::class)->latestPerUnit();
+        return app(HouseCensusService::class)->inpatientRows();
     }
 
     // -----------------------------------------------------------------------
@@ -474,7 +476,7 @@ class CommandCenterDataService
     {
         // Pull today's bed_need per unit from rtdc_predictions (by_2pm horizon).
         $bedNeeds = DB::table('prod.rtdc_predictions')
-            ->whereDate('service_date', Carbon::today())
+            ->whereDate('service_date', FacilityTime::today())
             ->where('horizon', 'by_2pm')
             ->where('is_deleted', false)
             ->pluck('bed_need', 'unit_id')
@@ -557,7 +559,7 @@ class CommandCenterDataService
                 'net_beds', 'Net Bed Position', $netBeds, 'beds', (string) $netBeds,
                 0, '≥0', $netBeds < 0 ? 'critical' : ($netBeds === 0 ? 'warning' : 'success'),
                 $trends['net_beds'], 'down', false, '/rtdc/predictions/demand',
-                'Projected available minus projected demand over the next 4–8h.'
+                'Available staffed inpatient beds minus pending bed requests.'
             ),
             $this->metric(
                 'ed_boarding', 'ED Boarding', $boarding, 'pts', (string) $boarding,
@@ -789,7 +791,7 @@ class CommandCenterDataService
             if ($cancelStatusId !== null) {
                 $cancellations = (int) DB::table('prod.or_cases')
                     ->where('status_id', $cancelStatusId)
-                    ->whereDate('surgery_date', Carbon::today())
+                    ->whereDate('surgery_date', FacilityTime::today())
                     ->where('is_deleted', false)
                     ->count();
             }

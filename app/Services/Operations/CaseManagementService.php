@@ -121,7 +121,7 @@ class CaseManagementService
      */
     private function activeDate(): ?string
     {
-        return $this->bloodBank->activeOperatingDate();
+        return $this->source->operatingDay();
     }
 
     /**
@@ -134,7 +134,7 @@ class CaseManagementService
     {
         $rows = DB::select(
             'SELECT oc.case_id,
-                    oc.patient_id,
+                    oc.patient_id, log.or_in_time, log.or_out_time,
                     oc.scheduled_start_time,
                     oc.scheduled_duration,
                     oc.journey_progress,
@@ -154,16 +154,14 @@ class CaseManagementService
              JOIN prod.locations l      ON l.location_id  = oc.location_id
              JOIN prod.case_types ct    ON ct.case_type_id = oc.case_type_id
              LEFT JOIN prod.or_logs log ON log.case_id = oc.case_id AND log.is_deleted = false
-             WHERE oc.is_deleted = false
+             WHERE oc.is_deleted = false AND r.is_deleted = false AND r.active_status = true AND r.type = \'OR\' AND l.is_deleted = false
                AND oc.surgery_date = ?
              ORDER BY oc.scheduled_start_time ASC, oc.case_id ASC',
             [$anchor]
         );
 
         $procedures = [];
-        $index = 0;
-        $total = count($rows);
-
+        $clock = $this->source->replayClock($anchor);
         foreach ($rows as $r) {
             $caseId = (int) $r->case_id;
             $service = (string) $r->service;
@@ -172,11 +170,11 @@ class CaseManagementService
                 ? Carbon::parse($r->scheduled_start_time)->format('H:i')
                 : '07:30';
 
-            // Deterministic live-board state. Spread the day's cases across the
-            // three board phases so the board reads as a working OR: the earliest
-            // slice is already Recovery, the middle slice is in Procedure, the
-            // tail is still Pre-Op. Stable for a given ordering.
-            $phase = $this->phaseForIndex($index, $total);
+            $phase = match (true) {
+                $this->source->inRoom($r, $clock) => self::PHASE_PROCEDURE,
+                $r->or_out_time !== null && $clock->gte($r->or_out_time) => self::PHASE_RECOVERY,
+                default => self::PHASE_PREOP,
+            };
 
             // A small, stable subset is flagged Delayed (every 7th case), but
             // never a case already in Recovery (a finished case is not "delayed").
@@ -212,33 +210,9 @@ class CaseManagementService
                 'resources' => [['name' => $room, 'status' => $isDelayed ? 'delayed' : 'onTime']],
             ];
 
-            $index++;
         }
 
         return $procedures;
-    }
-
-    /**
-     * Bucket the case at $index (0-based, day-ordered) into a board phase.
-     * First ~30% Recovery, next ~45% Procedure, remainder Pre-Op.
-     */
-    private function phaseForIndex(int $index, int $total): string
-    {
-        if ($total <= 0) {
-            return self::PHASE_PREOP;
-        }
-
-        $position = $index / $total;
-
-        if ($position < 0.30) {
-            return self::PHASE_RECOVERY;
-        }
-
-        if ($position < 0.75) {
-            return self::PHASE_PROCEDURE;
-        }
-
-        return self::PHASE_PREOP;
     }
 
     /**
@@ -319,7 +293,7 @@ class CaseManagementService
             'SELECT l.name AS location, COUNT(DISTINCT r.room_id) AS total
              FROM prod.rooms r
              JOIN prod.locations l ON l.location_id = r.location_id
-             WHERE r.is_deleted = false
+             WHERE r.is_deleted = false AND r.active_status = true AND r.type = \'OR\'
                AND l.is_deleted = false
              GROUP BY l.name
              ORDER BY l.name'
@@ -327,27 +301,27 @@ class CaseManagementService
 
         // In-use = rooms currently hosting an active (Procedure-phase) case.
         $caseLocations = DB::select(
-            'SELECT l.name AS location, oc.room_id, r.name AS room
+            'SELECT l.name AS location, oc.room_id, oc.case_id
              FROM prod.or_cases oc
              JOIN prod.rooms r     ON r.room_id = oc.room_id
              JOIN prod.locations l ON l.location_id = oc.location_id
-             WHERE oc.is_deleted = false
+             WHERE oc.is_deleted = false AND r.is_deleted = false AND r.active_status = true AND r.type = \'OR\' AND l.is_deleted = false
                AND oc.surgery_date = ?',
             [$anchor]
         );
 
         // Map active rooms (Procedure phase) by their case id for accurate inUse.
-        $activeRoomNames = [];
+        $activeCaseIds = [];
         foreach ($procedures as $proc) {
             if (($proc['phase'] ?? null) === self::PHASE_PROCEDURE) {
-                $activeRoomNames[(string) $proc['location']] = true;
+                $activeCaseIds[$proc['id']] = true;
             }
         }
 
         $inUseByLocation = [];
         foreach ($caseLocations as $cl) {
             $loc = (string) $cl->location;
-            if (isset($activeRoomNames[(string) $cl->room])) {
+            if (isset($activeCaseIds[$cl->case_id])) {
                 $inUseByLocation[$loc][(int) $cl->room_id] = true;
             }
         }
