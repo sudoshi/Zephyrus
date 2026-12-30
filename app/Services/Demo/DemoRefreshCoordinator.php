@@ -107,6 +107,7 @@ final class DemoRefreshCoordinator
             // let the post-refresh snapshots re-derive fresh, honestly-aged alerts
             // (HFE audit TIME-01: no 300-hour-old "active" clocks on a 6h demo).
             $domains[] = $this->step('alerts', fn () => $this->resetAlertLifecycle());
+            $domains[] = $this->step('approvals', fn () => app(PendingApprovalRefresh::class)->refresh($clock));
 
             $failedDomains = array_values(array_filter($domains, fn (array $domain): bool => ! $domain['ok']));
             if ($failedDomains !== []) {
