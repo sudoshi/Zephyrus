@@ -59,7 +59,66 @@ describe('BedPlacement', () => {
     mocked.post.mockRejectedValue(new Error('offline'));
     renderPage();
     fireEvent.click(await screen.findByText('PT-4'));
-    fireEvent.click(await screen.findByRole('button', { name: /accept/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Assign bed 5E-01' }));
     expect(await screen.findByText(/The bed was not assigned/)).toBeInTheDocument();
+  });
+
+  const SECOND = { ...RANKED.recommendations[0], bed_id: 12, bed_label: '5E-02' };
+  const serve = (ranked: unknown, requests: unknown[] = [REQUEST]) =>
+    mocked.get.mockImplementation((url: string) =>
+      Promise.resolve({ data: { data: url.includes('/recommendations') ? ranked : requests } }));
+
+  it('shows how long each patient has waited and what they need', async () => {
+    serve(RANKED, [{ ...REQUEST, created_at: new Date(Date.now() - 3 * 3600_000).toISOString(), isolation_required: 'contact' }]);
+    renderPage();
+    expect(await screen.findByText('Emergency department')).toBeInTheDocument();
+    expect(screen.getByText(/Waiting 3 hr/)).toBeInTheDocument();
+    expect(screen.getByText(/contact isolation/)).toBeInTheDocument();
+  });
+
+  it('says the request time is not recorded instead of inventing a wait', async () => {
+    serve(RANKED);
+    renderPage();
+    expect(await screen.findByText('Request time not recorded')).toBeInTheDocument();
+  });
+
+  it('records the best fit as accepted and another bed as an override', async () => {
+    serve({ ...RANKED, recommendations: [RANKED.recommendations[0], SECOND] });
+    mocked.post.mockResolvedValue({ data: { data: {} } });
+    renderPage();
+    fireEvent.click(await screen.findByText('PT-4'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Assign bed 5E-02' }));
+    await screen.findByText('Bed assigned.');
+    expect(mocked.post).toHaveBeenCalledWith('/api/rtdc/bed-requests/4/decision', { action: 'edited', chosen_bed_id: 12 });
+  });
+
+  it('shows only the first few of many safe beds', async () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...SECOND, bed_id: 100 + i, bed_label: `B-${i}` }));
+    serve({ ...RANKED, recommendations: many });
+    renderPage();
+    fireEvent.click(await screen.findByText('PT-4'));
+    await screen.findByText('B-0');
+    expect(screen.getAllByRole('button', { name: /^Assign bed/ })).toHaveLength(4);
+    expect(screen.getByRole('button', { name: /Show more of the 26 other safe beds/ })).toBeInTheDocument();
+  });
+
+  it('records that none of the beds fit, with the reason', async () => {
+    serve(RANKED);
+    mocked.post.mockResolvedValue({ data: { data: {} } });
+    renderPage();
+    fireEvent.click(await screen.findByText('PT-4'));
+    fireEvent.click(await screen.findByRole('button', { name: 'None of these fit' }));
+    fireEvent.change(screen.getByLabelText(/Why do none of these fit/), { target: { value: 'Family asked for 6 West' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record' }));
+    expect(await screen.findByText(/still waiting/)).toBeInTheDocument();
+    expect(mocked.post).toHaveBeenCalledWith('/api/rtdc/bed-requests/4/decision', { action: 'rejected', reason: 'Family asked for 6 West' });
+  });
+
+  it('groups the beds ruled out for safety by reason', async () => {
+    serve({ ...RANKED, excluded: [{ bed_id: 1, reason: 'safety: isolation mismatch' }, { bed_id: 2, reason: 'safety: isolation mismatch' }] });
+    renderPage();
+    fireEvent.click(await screen.findByText('PT-4'));
+    expect(await screen.findByText('2 open beds ruled out for safety')).toBeInTheDocument();
+    expect(screen.getByText(/isolation mismatch/)).toBeInTheDocument();
   });
 });

@@ -86,6 +86,8 @@ export const bedRequestSchema = z.object({
   isolation_required: z.enum(['none', 'contact', 'droplet', 'airborne']),
   required_unit_type: z.enum(['any', 'med_surg', 'icu', 'step_down']),
   status: z.enum(['pending', 'placed', 'cancelled']),
+  // Already in the response; needed to show how long each patient has waited.
+  created_at: z.string().nullable().optional(),
 });
 export type BedRequest = z.infer<typeof bedRequestSchema>;
 
