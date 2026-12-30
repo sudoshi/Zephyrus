@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { SignInIdentity } from '@/Components/Branding/SignInIdentity';
 import { AUTH_BACKGROUND_FALLBACK, AUTH_BACKGROUND_SLIDES } from '@/Components/Auth/authBackgrounds';
 
 interface AuthLayoutProps {
@@ -144,6 +145,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
               <span className="za-wordmark">Zephyrus</span>
               <span className="za-m-tag">ED, RTDC, perioperative, and improvement intelligence for hospital operations.</span>
             </div>
+            <SignInIdentity />
             {children}
           </div>
         </section>

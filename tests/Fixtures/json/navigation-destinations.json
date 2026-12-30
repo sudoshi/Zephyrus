@@ -632,6 +632,14 @@
     ]
   },
   {
+    "href": "/admin/branding",
+    "domain": "admin",
+    "features": [],
+    "capabilities": [
+      "view_enterprise_setup"
+    ]
+  },
+  {
     "href": "/admin/auth-providers",
     "domain": "admin",
     "features": [],

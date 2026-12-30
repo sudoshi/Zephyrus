@@ -36,8 +36,8 @@ final class UserAuditTrailTest extends TestCase
                 ->has('readiness.readinessMetrics', 7)
                 ->has('readiness.scopeIndicators', 4)
                 ->has('readiness.actionQueue')
-                ->has('sections', 14)
-                ->where('sections.10.href', '/integrations?tab=sources'));
+                ->has('sections', 15)
+                ->where('sections.11.href', '/integrations?tab=sources'));
 
         $this->actingAs($admin)->get('/admin/user-audit')
             ->assertOk()

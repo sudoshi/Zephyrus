@@ -32,7 +32,10 @@ class SecurityHeaders
                 ? 'Content-Security-Policy-Report-Only'
                 : 'Content-Security-Policy';
 
-            $response->headers->set($header, $this->contentSecurityPolicy($nonce));
+            // Added, not replaced: a response that set its own policy (stored
+            // logo files) keeps it. Browsers enforce every policy sent, so a
+            // second header can only tighten the result.
+            $response->headers->set($header, $this->contentSecurityPolicy($nonce), false);
         }
 
         if (app()->environment('production')) {
