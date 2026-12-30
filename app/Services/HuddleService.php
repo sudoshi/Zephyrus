@@ -40,6 +40,7 @@ class HuddleService
     public function hospitalRollup(CarbonInterface|string $serviceDate, string $horizon): array
     {
         $preds = RtdcPrediction::with('unit')
+            ->physicalBeds()
             ->whereDate('service_date', $serviceDate)
             ->where('horizon', $horizon)
             ->get();

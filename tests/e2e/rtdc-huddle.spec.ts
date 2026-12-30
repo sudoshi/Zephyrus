@@ -48,8 +48,8 @@ test.describe('RTDC Unit Huddle (live)', () => {
     const plan = await (await planResponse).json();
     const prediction = plan.data;
 
-    await expect(page.getByText(/Bed Need/i)).toBeVisible();
-    await expect(page.getByText(`Demand ${prediction.demand_expected} · Effective capacity ${prediction.capacity_now}`)).toBeVisible();
+    await expect(page.getByText('Bed Need', { exact: true })).toBeVisible();
+    await expect(page.getByText(`Expected admissions ${prediction.demand_expected} · Open beds now ${prediction.capacity_now}`)).toBeVisible();
     await expect(page.getByText(prediction.bed_need > 0 ? `+${prediction.bed_need}` : `${prediction.bed_need}`)).toBeVisible();
   });
 });
