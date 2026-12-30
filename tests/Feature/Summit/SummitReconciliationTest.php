@@ -9,9 +9,11 @@ use App\Security\ClinicalPayloads\ClinicalPayloadStore;
 use App\Services\Dashboard\EdDashboardService;
 use App\Services\Dashboard\RtdcDashboardService;
 use App\Services\Demo\DemoClock;
+use App\Services\Demo\DemoInvariantService;
 use App\Services\Demo\DemoRefreshCoordinator;
 use App\Services\Demo\FacilityTime;
 use App\Services\Ed\EdStaffingPlan;
+use App\Services\Ed\ResourceManagementService;
 use App\Services\Ed\WaitTimeService;
 use App\Services\Operations\CaseManagementService;
 use App\Services\Operations\RoomStatusService;
@@ -105,6 +107,50 @@ class SummitReconciliationTest extends TestCase
         $this->assertSame(16, Bed::where('bed_type', 'reserve')->where('is_deleted', false)->where('status', 'blocked')->count());
         $this->assertSame(500, app(BedTrackingService::class)->build()['bedMetrics']['total-beds']);
         $this->assertSame(500, app(HouseCensusService::class)->houseTotals()['available']);
+    }
+
+    public function test_ed_resource_snapshot_reconciles_legacy_throughput_and_current_bay_states(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-30T17:15:48Z'));
+        $this->seed(RtdcSeeder::class);
+        $unit = Unit::where('type', 'ed')->firstOrFail();
+        $unit->update(['staffed_bed_count' => 148]);
+        for ($i = 51; $i <= 148; $i++) {
+            Bed::create(['unit_id' => $unit->unit_id, 'label' => "ED-$i", 'status' => 'available']);
+        }
+        $live = Bed::where('unit_id', $unit->unit_id)->where('is_deleted', false);
+        $ids = (clone $live)->orderByDesc('bed_id')->limit(30)->pluck('bed_id');
+        Bed::whereIn('bed_id', $ids->take(27))->update(['status' => 'occupied']);
+        Bed::whereIn('bed_id', $ids->slice(27, 2))->update(['status' => 'blocked']);
+        Bed::where('bed_id', $ids->last())->update(['status' => 'dirty']);
+        CensusSnapshot::create([
+            'unit_id' => $unit->unit_id, 'captured_at' => now()->subSeconds(7), 'staffed_beds' => 148,
+            'occupied' => 27, 'available' => 148, 'blocked' => 2,
+        ]);
+
+        app(RtdcSeeder::class)->syncInventory();
+        app(DemoTuningSeeder::class)->captureCensus();
+        $this->assertSame(50, $live->count());
+        $this->assertSame(50, (int) $unit->refresh()->staffed_bed_count);
+        $snapshot = CensusSnapshot::where('unit_id', $unit->unit_id)->latest('captured_at')->firstOrFail();
+        $this->assertTrue($snapshot->captured_at->equalTo(now()));
+        $this->assertSame([50, 27, 20, 2], array_values($snapshot->only(['staffed_beds', 'occupied', 'available', 'blocked'])));
+        $summary = app(ResourceManagementService::class)->build()['summary'];
+        $free = $summary['availableBeds'];
+        $this->assertSame(27, $summary['occupancy']['occupied']);
+        $this->assertSame(50, $summary['occupancy']['total']);
+        $this->assertSame([20, 2, 1], [$free['value'], $free['blocked'], $free['cleaning']]);
+
+        $check = fn () => collect(app(DemoInvariantService::class)->run(new DemoClock))
+            ->firstWhere('key', 'capacity.ed_snapshot_reconciles');
+        $this->assertTrue($check()['passed']);
+        $snapshot->update(['available' => 148]);
+        $broken = $check();
+        $this->assertFalse($broken['passed']);
+        $this->assertSame('critical', $broken['severity']);
+        // An apparently balanced total can still misstate the live bed mix.
+        $snapshot->update(['available' => 21, 'occupied' => 26]);
+        $this->assertFalse($check()['passed']);
     }
 
     public function test_preopening_replay_has_a_logged_procedure_for_the_frozen_section(): void

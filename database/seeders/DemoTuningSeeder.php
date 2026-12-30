@@ -210,7 +210,9 @@ class DemoTuningSeeder extends Seeder
 
     public function captureCensus(): void
     {
-        $cutoff = now()->startOfMinute();
+        // Keep the refresh second. Rounding down can let an older snapshot
+        // from this minute outrank the finalized bay assignments.
+        $cutoff = now()->startOfSecond();
         $rows = DB::select("SELECT u.unit_id,u.type,u.staffed_bed_count,
             count(*) FILTER (WHERE b.status='occupied') AS occupied,
             count(*) FILTER (WHERE b.status='available') AS available,

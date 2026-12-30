@@ -49,6 +49,16 @@ class RtdcSeeder extends Seeder
             $reserve = (int) ($manifest->facility()['reserve_beds'][$u['abbr']] ?? 0);
             $beds = Bed::where('unit_id', $unit->unit_id);
             $missing = $staffed + $reserve - (clone $beds)->where('is_deleted', false)->count();
+            // Some legacy seeds materialized daily ED throughput as live bays.
+            // Retire surplus free bays only, preserving treatment and turnover.
+            if ($u['type'] === 'ed' && $missing < 0) {
+                $surplus = (clone $beds)->where('is_deleted', false)->where('bed_type', 'standard')
+                    ->where('status', 'available')->orderByDesc('bed_id')->limit(-$missing)->pluck('bed_id');
+                if ($surplus->count() !== -$missing) {
+                    throw new \RuntimeException('Insufficient available bays to reconcile the ED roster.');
+                }
+                Bed::whereIn('bed_id', $surplus)->update(['is_deleted' => true]);
+            }
             for ($i = 1; $missing > 0; $i++) {
                 $label = sprintf('%s-%02d', $unit->abbreviation, $i);
                 $bed = (clone $beds)->where('label', $label)->first();

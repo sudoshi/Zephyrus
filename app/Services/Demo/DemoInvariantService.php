@@ -177,6 +177,30 @@ final class DemoInvariantService
             $reconcileOk, $reconcileOk ? 'all units reconcile' : 'a unit does not reconcile',
             'occupied + available + blocked = inventory', 'per-unit bed-state sum must equal inventory');
 
+        // ED Resources reads the latest census and counts cleaning from live
+        // dirty bays. Compare each state too, since offsetting errors can sum to capacity.
+        $edMismatches = $this->scalar(
+            "SELECT count(*) FROM prod.units u
+             LEFT JOIN prod.census_snapshots s ON s.unit_id = u.unit_id AND s.captured_at = (
+                 SELECT max(captured_at) FROM prod.census_snapshots WHERE unit_id = u.unit_id
+             )
+             CROSS JOIN LATERAL (
+                 SELECT count(*) FILTER (WHERE status = 'occupied') AS occupied,
+                        count(*) FILTER (WHERE status = 'available') AS available,
+                        count(*) FILTER (WHERE status = 'blocked') AS blocked,
+                        count(*) FILTER (WHERE status = 'dirty') AS cleaning
+                 FROM prod.beds WHERE unit_id = u.unit_id AND NOT is_deleted AND bed_type <> 'reserve'
+             ) live
+             WHERE u.type = 'ed' AND NOT u.is_deleted AND (
+                 s.census_snapshot_id IS NULL OR s.staffed_beds <> u.staffed_bed_count
+                 OR s.occupied + s.available + s.blocked + live.cleaning <> s.staffed_beds
+                 OR s.occupied <> live.occupied OR s.available <> live.available OR s.blocked <> live.blocked
+             )", []
+        );
+        $out[] = $this->finding('capacity.ed_snapshot_reconciles', 'capacity', 'critical',
+            $edMismatches === 0, "{$edMismatches} ED census mismatches", '0',
+            'The latest ED census must match live bays and occupied + available + blocked + cleaning must equal staffed.');
+
         // Compare independent readers, including each unit so offsetting errors cannot cancel.
         $tracking = app(BedTrackingService::class)->build();
         $actual = array_column($tracking['unitCensus'], null, 'unitId');
