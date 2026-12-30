@@ -42,8 +42,12 @@ final class RoleCapabilityServiceTest extends TestCase
             $this->assertTrue($this->authorization->allows($spatieAdmin, $capability));
         }
 
-        $this->assertFalse($this->authorization->allows($scalarAdmin, Capability::ViewIntegrations));
-        $this->assertFalse($this->authorization->allows($spatieAdmin, Capability::ViewIntegrations));
+        // Administrators hold the integration and enterprise-setup duties.
+        foreach ([Capability::ViewIntegrations, Capability::ManageIntegrationConfiguration, Capability::ManageEnterpriseSetup, Capability::ManageDataStewardship] as $capability) {
+            $this->assertTrue($this->authorization->allows($scalarAdmin, $capability));
+            $this->assertTrue($this->authorization->allows($spatieAdmin, $capability));
+        }
+        $this->assertFalse($this->authorization->allows($scalarAdmin, Capability::ManageFacilityAdministration));
 
         $scalarSuperuser = User::factory()->create(['role' => 'super-user']);
         $spatieSuperuser = User::factory()->create(['role' => 'user']);

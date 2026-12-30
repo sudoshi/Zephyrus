@@ -241,6 +241,111 @@ final class AccountLifecycleTest extends TestCase
         $this->assertSame('admin', $target->fresh()->role);
     }
 
+    public function test_an_operational_role_can_be_assigned_and_the_change_is_audited(): void
+    {
+        $admin = $this->user('admin');
+        $target = $this->user('user');
+
+        $this->actingAs($admin)->withSession($this->steppedUp())
+            ->put('/users/'.$target->id, $this->payload($target, [
+                'role' => 'charge_nurse',
+                'change_reason' => 'role_change_approved',
+            ]))
+            ->assertRedirect(route('users.index'));
+
+        $this->assertSame('charge_nurse', $target->fresh()->role);
+        $this->assertDatabaseHas('audit.user_events', [
+            'actor_user_id' => $admin->id,
+            'action' => 'administration.user.updated',
+            'target_id' => (string) $target->id,
+        ]);
+    }
+
+    public function test_a_role_that_is_not_configured_is_rejected(): void
+    {
+        $admin = $this->user('admin');
+        $target = $this->user('user');
+
+        $this->actingAs($admin)->withSession($this->steppedUp())
+            ->put('/users/'.$target->id, $this->payload($target, [
+                'role' => 'made_up_role',
+                'change_reason' => 'role_change_approved',
+            ]))
+            ->assertSessionHasErrors('role');
+
+        $this->assertSame('user', $target->fresh()->role);
+    }
+
+    public function test_only_a_super_admin_can_assign_the_super_admin_role(): void
+    {
+        $admin = $this->user('admin');
+        $target = $this->user('user');
+        $payload = $this->payload($target, ['role' => 'super_admin', 'change_reason' => 'role_change_approved']);
+
+        $this->actingAs($admin)->withSession($this->steppedUp())
+            ->put('/users/'.$target->id, $payload)
+            ->assertSessionHasErrors('role');
+        $this->assertSame('user', $target->fresh()->role);
+
+        $this->actingAs($this->user('super_admin'))->withSession($this->steppedUp())
+            ->put('/users/'.$target->id, $payload)
+            ->assertRedirect(route('users.index'));
+        $this->assertSame('super_admin', $target->fresh()->role);
+    }
+
+    public function test_someone_who_cannot_manage_privileges_cannot_change_a_role(): void
+    {
+        $identityAdmin = $this->user('identity_admin');
+        $target = $this->user('user');
+
+        $this->actingAs($identityAdmin)->withSession($this->steppedUp())
+            ->put('/users/'.$target->id, $this->payload($target, [
+                'role' => 'charge_nurse',
+                'change_reason' => 'role_change_approved',
+            ]))
+            ->assertForbidden();
+
+        $this->assertSame('user', $target->fresh()->role);
+    }
+
+    public function test_a_profile_edit_keeps_working_for_an_account_with_an_operational_role(): void
+    {
+        $admin = $this->user('admin');
+        $target = $this->user('bed_manager');
+
+        $this->actingAs($admin)->put('/users/'.$target->id, $this->payload($target, ['name' => 'Renamed Manager']))
+            ->assertRedirect(route('users.index'));
+
+        $target->refresh();
+        $this->assertSame('Renamed Manager', $target->name);
+        $this->assertSame('bed_manager', $target->role);
+    }
+
+    public function test_the_edit_page_offers_every_configured_role_but_not_super_admin(): void
+    {
+        $admin = $this->user('admin');
+        $target = $this->user('bed_manager');
+
+        $this->actingAs($admin)->get('/users/'.$target->id.'/edit')
+            ->assertOk()
+            ->assertInertia(function ($page): void {
+                $roles = collect($page->toArray()['props']['assignable_roles']);
+                $this->assertSame(['user', 'admin', 'superuser'], $roles->take(3)->pluck('value')->all());
+                $this->assertContains('charge_nurse', $roles->pluck('value')->all());
+                $this->assertNotContains('super_admin', $roles->pluck('value')->all());
+                $this->assertSame('ED Nurse', $roles->firstWhere('value', 'ed_nurse')['label']);
+            });
+    }
+
+    /** @return array<string, mixed> */
+    private function steppedUp(): array
+    {
+        return [
+            StepUpAuthenticationService::VERIFIED_AT => time(),
+            StepUpAuthenticationService::METHOD => 'password',
+        ];
+    }
+
     /** @param array<string, mixed> $overrides */
     private function user(string $role, array $overrides = []): User
     {
