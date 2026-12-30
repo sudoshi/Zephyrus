@@ -1,0 +1,47 @@
+# Execution Log — Zephyrus Staff Handbook & Capability Reference (Phase 2)
+
+**Date:** 2026-12-30  
+**Plan:** `docs/plans/staff-handbook-plan-2026-12-30.md`  
+**Branch:** `docs/staff-handbook-foundation` (branched from `origin/main` `460351c4`)  
+**Concord Task:** `REDESIGN-P2-STAFF-HANDBOOK-FOUNDATION` (parent: `REDESIGN-P1-LEAD`)
+
+---
+
+## Foundation Pass (2026-12-30 — Pre-Screen-Redesign Baseline)
+
+Delivered the screen-independent documentation foundation per lead assignment (strictly docs-only; zero application code, deployment, or feature-flag changes):
+
+- **[docs/guides/handbook/README.md](../guides/handbook/README.md):** Handbook index, full mapping of all 31 `config/authorization.php` account roles + `navigationConfig.ts` workforce role codes to the 8 role handbooks, honest data-origin legend, and 9-domain Phase 2 rollout tracker.
+- **[docs/guides/handbook/capability-reference.md](../guides/handbook/capability-reference.md):** Code-traced staff capability reference covering all 9 operational/governance domains in approved build order (Cockpit, Capacity, Perioperative, Emergency, Transport & Staffing, Ancillary, Home & Patient Messages, Analysis & Improvement, Administration & Integrations), every route → controller/method → Inertia page file → permission gate → data origin (`recorded` / `simulated` / `planned`) → feature flag, plus all 44 `App\Authorization\Capability` cases, 3 ancillary operational gates, 15 `EddyActionService::CATALOG` draft-only actions, and clinical/operational method citations.
+- **8 Role Handbook Skeletons** under `docs/guides/handbook/roles/`:
+  - `charge-nurse.md`
+  - `bed-manager.md`
+  - `perioperative-manager.md`
+  - `emergency-lead.md`
+  - `transport-and-staffing.md`
+  - `ancillary-leads.md`
+  - `executive.md`
+  - `administrator.md`
+  All tasks are listed in the approved domain order and marked **`screens pending redesign`**. Step-by-step screen instructions and screenshots are held until the Concord lead confirms each domain's Phase 2 Aetheris screens have merged.
+- **[docs/README.md](../README.md):** Added cross-link to the Staff Handbook & Capability Reference in the `guides/` row of the documentation map.
+
+### Verification (2026-12-30)
+- Static code verification against `460351c4`: verified all 114 staff web routes in `routes/web.php` + `routes/auth.php` against controller actions and `resources/js/Pages/**` files (`0` missing page targets).
+- Verified public documentation hygiene: all entries reflect shipped code, documented authorization gates, and honest data-origin labels only; all internal relative links and heading anchors verified (`0` broken links).
+- Interactive browser walkthroughs & screenshots: **`unverified` / held (`screens pending redesign`)** pending Phase 2 domain merges.
+
+---
+
+## Per-Domain Phase 2 Walkthrough Tracker
+
+| # | Domain | Phase 2 UI Merged? | Role Handbooks Updated | Screenshots & Browser Verification |
+|---:|---|---|---|---|
+| 1 | Cockpit | Pending | — | `screens pending redesign` |
+| 2 | Capacity | Pending | — | `screens pending redesign` |
+| 3 | Perioperative | Pending | — | `screens pending redesign` |
+| 4 | Emergency | Pending | — | `screens pending redesign` |
+| 5 | Transport and Staffing | Pending | — | `screens pending redesign` |
+| 6 | Ancillary | Pending | — | `screens pending redesign` |
+| 7 | Home and Patient Messages | Pending | — | `screens pending redesign` |
+| 8 | Analysis and Improvement | Pending | — | `screens pending redesign` |
+| 9 | Administration | Pending | — | `screens pending redesign` |
