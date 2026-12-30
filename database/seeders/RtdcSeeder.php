@@ -10,6 +10,35 @@ use Illuminate\Database\Seeder;
 
 class RtdcSeeder extends Seeder
 {
+    /** Restore the staffed roster on both a seed and an in-place demo refresh. */
+    public function reconcileLiveBeds(): void
+    {
+        Bed::where('is_deleted', false)->whereIn('unit_id', Unit::where('is_deleted', true)->select('unit_id'))
+            ->update(['is_deleted' => true]);
+
+        $manifest = app(HospitalManifest::class);
+        foreach (Unit::all() as $unit) {
+            $beds = $unit->beds()->where('bed_type', '<>', 'reserve');
+            $count = $beds->count();
+            if (! $unit->is_deleted && $unit->type === 'ed' && ($ed = $manifest->unit((string) $unit->abbreviation))) {
+                // The legacy ED pruned every available bay, retaining only occupied/dirty rows.
+                $target = (int) $ed['staffed_bed_count'];
+                $ids = Bed::where('unit_id', $unit->unit_id)->where('status', 'available')
+                    ->where('bed_type', 'standard')->where('is_deleted', $count < $target)
+                    ->orderBy('bed_id', $count < $target ? 'asc' : 'desc')
+                    ->limit(abs($count - $target))->pluck('bed_id');
+                Bed::whereIn('bed_id', $ids)->update(['is_deleted' => $count > $target]);
+                $count = $beds->count();
+                if ($count !== $target) {
+                    throw new \RuntimeException('ED roster cannot be restored from the available bays.');
+                }
+            }
+            if ($unit->staffed_bed_count !== $count) {
+                $unit->update(['staffed_bed_count' => $count]);
+            }
+        }
+    }
+
     /**
      * Seed the full Summit Regional unit roster (all 25 manifest units — 23
      * inpatient + ED + PERIOP) and their beds from the HospitalManifest single
@@ -77,6 +106,7 @@ class RtdcSeeder extends Seeder
             ->where('type', '!=', 'virtual_home')
             ->where('is_deleted', false)
             ->update(['is_deleted' => true]);
+        $this->reconcileLiveBeds();
 
         // Seed default capability tags onto the freshly-created beds from each unit's
         // acuity/service line. Non-destructive: beds already carrying tags are untouched.

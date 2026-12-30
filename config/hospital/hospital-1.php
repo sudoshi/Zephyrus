@@ -436,11 +436,8 @@ return [
             'service_line' => 'emergency',
             'acuity' => 'emergency',
             'type' => 'ed',
-            'staffed_bed_count' => 148,
-            // P7: physical ED treatment bays — the NEDOCS crowding denominator.
-            // Distinct from staffed_bed_count (which counts total daily-throughput
-            // capacity, not simultaneous physical spaces); NEDOCS is patients ÷
-            // beds-that-exist-right-now, so it needs the smaller physical number.
+            'staffed_bed_count' => 50,
+            'daily_throughput' => 148,
             'nedocs_bed_capacity' => 50,
             'nurse_ratio' => 4.0,
             'atlantic_careunit' => 'EMERGENCY',
@@ -1042,7 +1039,7 @@ return [
         ],
         [
             'abbr' => 'ED',
-            'staffed_beds' => 148,
+            'staffed_beds' => 50,
             'target_occupancy' => 0.0,
             'target_occupied' => 0,
         ],

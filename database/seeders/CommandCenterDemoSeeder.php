@@ -31,8 +31,7 @@ class CommandCenterDemoSeeder extends Seeder
      * Run the database seeds.
      *
      * This seeder is idempotent (safe to re-run) and deterministic.
-     * It never touches the `users` table or the RTDC core data
-     * (units, beds, encounters, census_snapshots, operational_events).
+     * It reconciles the physical roster before generating operational rows.
      */
     public function run(): void
     {
@@ -51,7 +50,7 @@ class CommandCenterDemoSeeder extends Seeder
         //     this is a complete no-op.
         //
         //     Reversible: only sets the is_deleted flag; no rows are removed.
-        //     Never touches beds/encounters/census of the soft-deleted units.
+        //     Retire their beds too before seeding placement decisions.
         // ----------------------------------------------------------------
         $allUnits = Unit::orderBy('unit_id')->where('is_deleted', false)->get();
         $seenAbbreviations = [];
@@ -65,6 +64,8 @@ class CommandCenterDemoSeeder extends Seeder
                     ->update(['is_deleted' => true, 'updated_at' => now()]);
             }
         }
+
+        app(RtdcSeeder::class)->reconcileLiveBeds();
 
         // ----------------------------------------------------------------
         // 0b. Resolve canonical units (non-deleted, lowest unit_id per abbr).
@@ -626,20 +627,18 @@ class CommandCenterDemoSeeder extends Seeder
         BedRequest::where('created_by', 'seeder')->delete();
 
         $sources = ['ed', 'transfer', 'direct', 'or'];
-        // Clinical service labels sourced from the manifest's service lines so
-        // bed-request services match the Summit roster (no hardcoded literals).
-        $services = array_map(fn ($l) => $l['name'], $this->manifest->serviceLines());
-        $unitTypes = ['med_surg', 'icu', 'step_down', 'any'];
-
-        // Fetch beds for decisions.
-        $availableBeds = Bed::whereHas('unit', fn ($q) => $q->where('type', '!=', 'ed'))
-            ->where('is_deleted', false)
-            ->limit(50)
-            ->pluck('bed_id')
-            ->toArray();
-
-        if (empty($availableBeds)) {
-            $availableBeds = Bed::where('is_deleted', false)->limit(50)->pluck('bed_id')->toArray();
+        // This queue models adult admissions. Derive the service and required
+        // unit type from the same inpatient destination as the example decision.
+        $services = array_column($this->manifest->serviceLines(), 'name', 'code');
+        $destinations = collect($this->manifest->inpatientUnits())
+            ->whereIn('service_line', ['adult_med_surg', 'medicine', 'critical_care', 'cardiology'])
+            ->keyBy('abbr');
+        $beds = DB::table('prod.beds as b')->join('prod.units as u', 'b.unit_id', 'u.unit_id')
+            ->whereIn('u.abbreviation', $destinations->keys())->where('u.is_deleted', false)
+            ->where('b.is_deleted', false)->where('b.bed_type', '<>', 'reserve')
+            ->orderBy('u.abbreviation')->orderBy('b.bed_id')->get(['b.bed_id', 'u.abbreviation']);
+        if ($beds->isEmpty()) {
+            return;
         }
 
         $actions = ['accepted', 'edited', 'rejected'];
@@ -656,20 +655,22 @@ class CommandCenterDemoSeeder extends Seeder
             $source = $sources[$this->seededRand($seed, 0, 3)];
             $status = $i <= 12 ? 'placed' : 'pending';
 
-            // Spread requests across the last 5 days (all within the 7-day
-            // service window) so the median is stable across re-runs.
-            $daysAgo = $this->seededRand($seed + 5, 0, 4);
-            $hoursAgo = $this->seededRand($seed + 6, 1, 20);
-            $requestAt = now()->subDays($daysAgo)->subHours($hoursAgo);
+            // The busy-state pass reopens the first six. Keep all twelve
+            // pending requests in the current shift and older placements in history.
+            $pending = $i <= 6 || $i > 12;
+            $requestAt = $pending ? now()->subMinutes($this->seededRand($seed + 5, 70, 360))
+                : now()->subDays($this->seededRand($seed + 5, 1, 4))->subHours($this->seededRand($seed + 6, 1, 20));
+            $bed = $beds[$this->seededRand($seed + 2, 0, $beds->count() - 1)];
+            $destination = $destinations[$bed->abbreviation];
 
             $bedRequestId = DB::table('prod.bed_requests')->insertGetId([
                 'patient_ref' => sprintf('sim-br-%04d', $i),
                 'source' => $source,
                 'sex' => ['M', 'F'][$this->seededRand($seed + 1, 0, 1)],
-                'service' => $services[$this->seededRand($seed + 2, 0, count($services) - 1)],
+                'service' => $services[$destination['service_line']],
                 'acuity_tier' => $this->seededRand($seed + 3, 1, 4),
                 'isolation_required' => 'none',
-                'required_unit_type' => $unitTypes[$this->seededRand($seed + 4, 0, 3)],
+                'required_unit_type' => $destination['type'],
                 'status' => $status,
                 'created_by' => 'seeder',
                 'modified_by' => 'seeder',
@@ -681,8 +682,7 @@ class CommandCenterDemoSeeder extends Seeder
             // Only placed requests get a BedPlacementDecision.
             if ($i <= 12) {
                 $seed2 = 20260622 + $i * 13;
-                $bedIdx = $this->seededRand($seed2, 0, count($availableBeds) - 1);
-                $bedId = $availableBeds[$bedIdx];
+                $bedId = $bed->bed_id;
                 $action = $actions[$this->seededRand($seed2 + 1, 0, 2)];
 
                 // Latency target: 45–65 minutes (drives Admit→Bed metric).

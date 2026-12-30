@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Services\Demo\DistributionSampler;
 use App\Services\Demo\OperationalDemoDataService;
+use App\Support\Hospital\HospitalManifest;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * Demo tuning — nudges the seeded `prod` schema into the compelling, plausible *live* state the
  * Summit Healthcare mobile demo needs, on top of whatever the base seeders produced:
  *
- *   1. ED bed inventory == staffed_bed_count (prune phantom "available" ED beds).
+ *   1. ED inventory is reconciled before tuning by RtdcSeeder.
  *   2. Reconcile stray active encounters (occupied beds == active encounters, per unit).
  *   3. ~85% inpatient occupancy (mark beds occupied + create matching active encounters).
  *   4. Near-now transport / EVS / staffing SLAs (so nothing reads days-overdue).
@@ -40,7 +41,6 @@ class DemoTuningSeeder extends Seeder
     public function run(): void
     {
         $this->clampTemporalLeaks();
-        $this->fixEdBedInventory();
         $this->dischargeOrphanedEncounters();
         $this->reconcileStrayEncounters();
         $this->populateOccupancy();
@@ -124,16 +124,6 @@ class DemoTuningSeeder extends Seeder
         ");
     }
 
-    /** 1. Prune phantom "available" ED beds so the ED bed rows match its staffed count. */
-    private function fixEdBedInventory(): void
-    {
-        DB::update("
-            UPDATE prod.beds SET is_deleted = true
-            WHERE unit_id IN (SELECT unit_id FROM prod.units WHERE type = 'ed')
-              AND status = 'available' AND is_deleted = false
-        ");
-    }
-
     /** 2. Mark one available bed occupied per unit that has more active encounters than beds. */
     private function reconcileStrayEncounters(): void
     {
@@ -201,6 +191,16 @@ class DemoTuningSeeder extends Seeder
                 ", [sprintf('sim-occ-%04d', $seq), $u->unit_id, $b->bed_id, $this->weightedTier(self::ACUITY[$u->type])]);
             }
         }
+
+        // Lower-acuity general medicine cohort. Keep the high-acuity units
+        // under pressure without changing workload weights or placement rules.
+        $wards = collect(app(HospitalManifest::class)->inpatientUnits())
+            ->where('service_line', 'adult_med_surg')->pluck('abbr');
+        DB::table('prod.encounters')
+            ->whereIn('unit_id', DB::table('prod.units')->whereIn('abbreviation', $wards)
+                ->where('is_deleted', false)->select('unit_id'))
+            ->where('created_by', 'demo-tuning')->where('status', 'active')->where('is_deleted', false)
+            ->update(['acuity_tier' => DB::raw('CASE WHEN encounter_id % 4 = 0 THEN 2 ELSE 1 END')]);
     }
 
     /** 4. Refresh active EVS + transport SLAs to a near-now spread (UTC-aligned wall clock). */
