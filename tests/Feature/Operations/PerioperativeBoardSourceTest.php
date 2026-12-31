@@ -120,6 +120,25 @@ final class PerioperativeBoardSourceTest extends TestCase
         $this->assertEquals(['Procedure' => 1, 'Pre-Op' => 1, 'Recovery' => 1], $phases->countBy()->all());
     }
 
+    public function test_a_cancelled_case_is_never_in_a_room_on_either_board(): void
+    {
+        $day = '2026-12-31';
+        $this->travelTo('2026-12-31T00:30:00Z');
+        $at = '2026-12-31 00:10:00';
+        DB::table('prod.case_statuses')->updateOrInsert(['status_id' => 5], ['name' => 'Cancelled', 'code' => 'CANC', 'is_deleted' => false]);
+        // Scheduled across the off-hours clock (10:30), with no recorded room times.
+        $cancelled = $this->caseOn($day, $at, room: 1, in: '10:00', out: '11:30', duration: 90, logged: false);
+        DB::table('prod.or_cases')->where('case_id', $cancelled)->update(['status_id' => 5]);
+        $kept = $this->caseOn($day, $at, room: 2, in: '10:00', out: '11:30', duration: 90, logged: false);
+
+        $rooms = collect(app(RoomStatusService::class)->build()['rooms'])->keyBy('number');
+        $cases = app(CaseManagementService::class)->getData();
+
+        $this->assertSame(['available', 'in_progress'], [$rooms[1]['status'], $rooms[2]['status']]);
+        $this->assertSame([$kept], array_column($cases['mockProcedures'], 'id'));
+        $this->assertSame(1, $cases['stats']['inProgress']);
+    }
+
     public function test_the_case_page_receives_its_source(): void
     {
         $this->get('/operations/cases')->assertOk()->assertInertia(
