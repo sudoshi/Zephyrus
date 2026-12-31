@@ -14,7 +14,7 @@
         :root { --canvas: #0b1017; --surface: #111822; --border: #2b3746; --text: #eaf2fb; --muted: #b3c6db; --link: #38bdf8; --focus: #C9A227; }
         :root.light { --canvas: #e8edf3; --surface: #f2f5f9; --border: #ccd3db; --text: #101d2e; --muted: #354c66; --link: #006397; }
         * { box-sizing: border-box; }
-        body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--canvas); color: var(--text); font-family: Figtree, ui-sans-serif, system-ui, sans-serif; font-size: 16px; line-height: 24px; }
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--canvas); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 16px; line-height: 24px; }
         main { width: 100%; max-width: 520px; padding: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
         .code { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
         h1 { margin: 8px 0 0; font-size: 24px; line-height: 32px; font-weight: 600; }
