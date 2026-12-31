@@ -1,5 +1,5 @@
 import React from 'react';
-import { ResponsiveBar } from '@nivo/bar';
+import { ResponsiveBar } from '@/Components/ui/charts/nivo';
 import Panel from '../../../ui/Panel';
 import { useDarkMode } from '@/Contexts/DarkModeContext';
 import getChartTheme from '@/utils/chartTheme';

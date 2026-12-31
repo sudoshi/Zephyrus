@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ResponsiveBar } from '@nivo/bar';
+import { ResponsiveBar } from '@/Components/ui/charts/nivo';
 import { MetricCard, Panel } from '@/Components/ui';
 
 const LocationView = ({ filters, data }) => {

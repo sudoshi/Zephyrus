@@ -154,10 +154,13 @@ class CaseManagementService
              JOIN prod.locations l      ON l.location_id  = oc.location_id
              JOIN prod.case_types ct    ON ct.case_type_id = oc.case_type_id
              LEFT JOIN prod.or_logs log ON log.case_id = oc.case_id AND log.is_deleted = false
+             LEFT JOIN prod.case_statuses cs ON cs.status_id = oc.status_id
              WHERE oc.is_deleted = false
                AND oc.surgery_date = ?
+               AND (cs.code IS NULL OR cs.code <> ?)
              ORDER BY oc.scheduled_start_time ASC, oc.case_id ASC',
-            [$anchor]
+            // A cancelled case is not one of today's cases on this board.
+            [$anchor, PerioperativeClock::CANCELLED_STATUS_CODE]
         );
 
         // The same clock and case-state rule as Room Status, so the two boards
