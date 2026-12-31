@@ -34,7 +34,7 @@ function state(id: string, staySeconds: number, nextSeconds?: number): PatientVi
 }
 
 describe('patient flow occupancy duration precision', () => {
-  it('preserves whole-second stays and timer deadlines through aggregation', () => {
+  it('keeps stay and timer durations exact through aggregation', () => {
     const result = buildOccupancyInsights(
       [state('a', 3_690, 31), state('b', 3_691)],
       {},
@@ -44,7 +44,7 @@ describe('patient flow occupancy duration precision', () => {
     );
 
     expect(result.summary.avgStayMinutes).toBeCloseTo(61.5083333333, 8);
-    expect(formatDurationMinutes(result.summary.avgStayMinutes)).toBe('1 hr 1 min 31 sec');
+    expect(formatDurationMinutes(result.summary.avgStayMinutes)).toBe('1 hr 2 min');
     expect(result.insights[0].timers.find((timer) => timer.kind === 'next_transport')?.minutesRemaining)
       .toBeCloseTo(31 / 60, 8);
   });

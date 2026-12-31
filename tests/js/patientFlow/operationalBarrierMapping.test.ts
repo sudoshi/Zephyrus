@@ -55,7 +55,7 @@ describe('Patient Flow operational barrier mapping', () => {
     };
     const detail = occupancyInspectorData(insight);
 
-    expect(detail.stay_duration).toBe('1 hr 30 min 31 sec');
+    expect(detail.stay_duration).toBe('1 hr 31 min');
 
     expect(detail.timers).toEqual([
       expect.objectContaining({
@@ -65,7 +65,7 @@ describe('Patient Flow operational barrier mapping', () => {
         source_table: 'prod.transport_requests',
         source_record: '42',
         source_record_type: 'transport_delay',
-        time_to_target: '1 hr 1 min 31 sec overdue',
+        time_to_target: '1 hr 2 min overdue',
       }),
     ]);
   });

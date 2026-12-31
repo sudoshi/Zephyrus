@@ -165,9 +165,9 @@ class IntegrationConfigurationApiTest extends TestCase
         $this->assertSame(7, DB::table('integration.configuration_audits')->count());
     }
 
-    public function test_plain_admin_and_ops_leader_cannot_read_or_mutate_configuration(): void
+    public function test_ops_leader_and_frontline_cannot_read_or_mutate_configuration(): void
     {
-        foreach (['admin', 'ops-leader', 'user'] as $role) {
+        foreach (['ops-leader', 'user'] as $role) {
             $user = $this->user($role);
             $this->actingAs($user)->getJson('/api/admin/integrations/sources')->assertForbidden();
             $this->actingAs($user)->postJson('/api/admin/integrations/sources', $this->sourcePayload())->assertForbidden();

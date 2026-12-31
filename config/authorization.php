@@ -31,6 +31,18 @@ return [
             Capability::ViewSystemHealth->value,
             Capability::RunDiagnostics->value,
             Capability::ViewEnterpriseSetup->value,
+            // Enterprise setup (including roster import), the integration
+            // control plane and data protection are part of the administrator
+            // role by owner decision, 2026-12-30.
+            Capability::ManageEnterpriseSetup->value,
+            Capability::ViewIntegrations->value,
+            Capability::ManageIntegrationConfiguration->value,
+            Capability::OperateIntegrations->value,
+            Capability::ApproveIntegrationChanges->value,
+            Capability::RotateIntegrationCredentials->value,
+            Capability::ExecuteDestructiveReplay->value,
+            Capability::ManageOutboundPolicy->value,
+            Capability::ManageDataStewardship->value,
             Capability::ViewCockpitPolicy->value,
             Capability::ManageCockpitPolicy->value,
             Capability::ViewAiGovernance->value,

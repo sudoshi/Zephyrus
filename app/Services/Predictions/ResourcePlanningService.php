@@ -111,7 +111,7 @@ class ResourcePlanningService
         }
 
         // Forward projection.
-        $anchorMonth = Carbon::createFromFormat('Y-m', end($history)['ym'])->startOfMonth();
+        $anchorMonth = Carbon::createFromFormat('!Y-m', end($history)['ym'])->startOfMonth();
         $forecast = [];
         $requirements = [];
         $byMonth = [];
@@ -288,7 +288,7 @@ class ResourcePlanningService
 
             $out[] = [
                 'ym' => (string) $r->ym,
-                'label' => Carbon::createFromFormat('Y-m', (string) $r->ym)->format('M Y'),
+                'label' => Carbon::createFromFormat('!Y-m', (string) $r->ym)->format('M Y'),
                 'cases' => (int) $r->cases,
                 'orHours' => (float) $r->or_hours,
                 'avgMin' => (float) $r->avg_min,
