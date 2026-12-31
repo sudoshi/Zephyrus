@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Read-only demo invariants (plan §11 / FEEDBACK Wave 6 + the Wave-0 pre-demo gate).
  *
- * Runs SELECT-only checks against prod.* and reports temporal, capacity/reconciliation,
+ * Runs SELECT-only checks and reports temporal, capacity/reconciliation,
  * freshness, and plausibility findings. It NEVER writes — it is safe to run against the
  * canonical demo database as a pre-demo gate and in CI. The regeneration pipeline (Wave 1/2)
  * will publish a refreshed cockpit snapshot ONLY if the critical findings here all pass.
@@ -30,12 +30,14 @@ final class DemoInvariantService
     public function __construct(private readonly DistributionProfile $profile) {}
 
     /**
+     * @param  array<int,string>|null  $before  Future capture times by ID at the start of a refresh.
      * @return list<array{key:string,category:string,severity:string,passed:bool,observed:string,expected:string,detail:string}>
      */
-    public function run(DemoClock $clock): array
+    public function run(DemoClock $clock, ?array $before = null): array
     {
         return [
             ...$this->temporal($clock),
+            ...$this->occupancyFindings($clock, $before),
             ...$this->capacity($clock),
             ...$this->freshness($clock),
             ...$this->ancillary($clock),
@@ -56,6 +58,44 @@ final class DemoInvariantService
     }
 
     // ---- temporal coherence (plan §11.1) ----
+
+    /** @return array<int,string> Future capture times by checkpoint ID, oldest first. */
+    public function futureCaptureTimes(DemoClock $clock): array
+    {
+        return DB::table('flow_core.occupancy_snapshots')
+            ->select('occupancy_snapshot_id', 'snapshot_at')
+            ->whereNull('generated_from_event_id')
+            ->where('snapshot_at', '>', $clock->anchor()->format('Y-m-d H:i:s.uP'))
+            ->orderBy('snapshot_at')
+            ->cursor()->pluck('snapshot_at', 'occupancy_snapshot_id')->all();
+    }
+
+    /**
+     * Only an unchanged, unlinked capture can be legacy drift. Comparing
+     * individual times catches a move even if the count and maximum are flat.
+     * Standalone validation has no preceding write and reports existing drift.
+     *
+     * @param  array<int,string>|null  $before
+     */
+    public function occupancyFindings(DemoClock $clock, ?array $before = null): array
+    {
+        $captures = $this->futureCaptureTimes($clock);
+        $new = $before === null ? 0 : count(array_diff_assoc($captures, $before));
+        $replay = DB::table('flow_core.occupancy_snapshots')
+            ->whereNotNull('generated_from_event_id')
+            ->where('snapshot_at', '>', $clock->anchor()->format('Y-m-d H:i:s.uP'))
+            ->count();
+        $legacy = count($before ?? $captures);
+
+        return [
+            $this->finding('temporal.occupancy_not_in_future', 'temporal', 'critical',
+                $replay + $new === 0, "{$replay} replay checkpoints and {$new} new or moved captures after anchor", '0',
+                'Replay and newly written occupancy checkpoints must not exceed the refresh anchor.'),
+            $this->finding('temporal.legacy_future_occupancy', 'temporal', 'warning',
+                $legacy === 0, "{$legacy} pre-existing captures after anchor", '0',
+                'Earlier capture drift is reported without moving recorded history.'),
+        ];
+    }
 
     private function temporal(DemoClock $clock): array
     {
