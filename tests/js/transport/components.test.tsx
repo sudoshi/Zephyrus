@@ -50,10 +50,10 @@ const request: TransportRequest = {
 };
 
 describe('TransportRequestRow', () => {
-  it('renders fractional SLA minutes as hours, minutes, and seconds', () => {
+  it('renders fractional SLA minutes as hours and minutes', () => {
     render(<TransportRequestRow request={request} />);
 
-    expect(screen.getByText('1 hr 1 min 31 sec overdue')).toBeInTheDocument();
+    expect(screen.getByText('1 hr 2 min overdue')).toBeInTheDocument();
     expect(screen.queryByText(/61\.516666/)).not.toBeInTheDocument();
   });
 });

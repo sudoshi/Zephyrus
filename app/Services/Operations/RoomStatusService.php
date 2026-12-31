@@ -65,8 +65,10 @@ class RoomStatusService
             return $this->payload([], $now, $day->toDateString());
         }
 
+        // LEFT JOIN: a case with no recorded room times is still on the day's
+        // list and is replayed from its schedule (PerioperativeClock::replay).
         $cases = DB::table('prod.or_cases as c')
-            ->join('prod.or_logs as l', function ($join) {
+            ->leftJoin('prod.or_logs as l', function ($join) {
                 $join->on('l.case_id', '=', 'c.case_id')->where('l.is_deleted', false);
             })
             ->join('prod.providers as p', 'p.provider_id', '=', 'c.primary_surgeon_id')
@@ -74,7 +76,7 @@ class RoomStatusService
             ->where('c.surgery_date', $anchorDate)
             ->where('c.is_deleted', false)
             ->orderBy('c.room_id')
-            ->orderBy('l.or_in_time')
+            ->orderBy('c.scheduled_start_time')
             ->get([
                 'c.case_id',
                 'c.room_id',
@@ -90,6 +92,9 @@ class RoomStatusService
                 'l.primary_procedure',
             ]);
 
+        $cases = $this->clock->replay($cases)
+            ->sortBy([['room_id', 'asc'], ['or_in_time', 'asc']])
+            ->values();
         $clock = $this->clock->forDay($now, $day, $cases);
         $byRoom = $cases->groupBy('room_id');
 
@@ -164,7 +169,7 @@ class RoomStatusService
         // read against the one it will hold up.
         $base['nextCase'] = $next !== null ? [
             'startTime' => $this->fmt($next->scheduled_start_time),
-            'procedure' => (string) $next->primary_procedure,
+            'procedure' => $this->procedureName($next),
         ] : null;
 
         $start = Carbon::parse($current->scheduled_start_time);
@@ -180,7 +185,7 @@ class RoomStatusService
         $base['delayMin'] = $delayed ? $state['overrun'] : null;
         $base['currentCase'] = [
             'patient' => (string) $current->patient_id,
-            'procedure' => (string) $current->primary_procedure,
+            'procedure' => $this->procedureName($current),
             'provider' => (string) $current->surgeon,
             'startTime' => $this->fmt($current->scheduled_start_time),
             'expectedEndTime' => $start->copy()->addMinutes($dur)->format('H:i'),
@@ -225,7 +230,7 @@ class RoomStatusService
             }
             $base['nextCase'] = [
                 'startTime' => $this->fmt($next->scheduled_start_time),
-                'procedure' => (string) $next->primary_procedure,
+                'procedure' => $this->procedureName($next),
             ];
         }
 
@@ -246,6 +251,14 @@ class RoomStatusService
         }
 
         return null;
+    }
+
+    /** The recorded procedure name; a case not yet logged has none. */
+    private function procedureName(object $case): string
+    {
+        $name = trim((string) ($case->primary_procedure ?? ''));
+
+        return $name !== '' ? $name : 'Procedure not recorded';
     }
 
     private function fmt(?string $ts): ?string
