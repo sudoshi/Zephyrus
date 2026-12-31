@@ -105,6 +105,10 @@ return [
             'code' => 'perioperative',
             'name' => 'Perioperative & Procedural',
         ],
+        [
+            'code' => 'orthopedics_spine',
+            'name' => 'Orthopedics, Spine & Sports Medicine',
+        ],
     ],
     'units' => [
         [
@@ -640,6 +644,103 @@ return [
             'specialty' => 'perioperative',
             'role' => 'anesthesiologist',
             'npi' => '1700000030',
+        ],
+        // Dedicated synthetic OR teams for simultaneous specialty blocks.
+        [
+            'name' => 'Dr. Mira Rendell',
+            'specialty' => 'trauma_surgery',
+            'role' => 'surgeon',
+            'npi' => '1700000031',
+        ],
+        [
+            'name' => 'Dr. Adrian Velas',
+            'specialty' => 'trauma_surgery',
+            'role' => 'surgeon',
+            'npi' => '1700000032',
+        ],
+        [
+            'name' => 'Dr. Nora Keating',
+            'specialty' => 'trauma_surgery',
+            'role' => 'surgeon',
+            'npi' => '1700000033',
+        ],
+        [
+            'name' => 'Dr. David Iwata',
+            'specialty' => 'trauma_surgery',
+            'role' => 'surgeon',
+            'npi' => '1700000034',
+        ],
+        [
+            'name' => 'Dr. Leah Armitage',
+            'specialty' => 'oncology',
+            'role' => 'surgeon',
+            'npi' => '1700000035',
+        ],
+        [
+            'name' => 'Dr. Rafael Montel',
+            'specialty' => 'oncology',
+            'role' => 'surgeon',
+            'npi' => '1700000036',
+        ],
+        [
+            'name' => 'Dr. Daniela Sohn',
+            'specialty' => 'oncology',
+            'role' => 'surgeon',
+            'npi' => '1700000037',
+        ],
+        [
+            'name' => 'Dr. Omar Esmail',
+            'specialty' => 'cardiovascular',
+            'role' => 'surgeon',
+            'npi' => '1700000038',
+        ],
+        [
+            'name' => 'Dr. Alina Merritt',
+            'specialty' => 'cardiovascular',
+            'role' => 'surgeon',
+            'npi' => '1700000039',
+        ],
+        [
+            'name' => 'Dr. George Alden',
+            'specialty' => 'cardiovascular',
+            'role' => 'surgeon',
+            'npi' => '1700000040',
+        ],
+        [
+            'name' => 'Dr. Keira Tran',
+            'specialty' => 'neurosciences',
+            'role' => 'surgeon',
+            'npi' => '1700000041',
+        ],
+        [
+            'name' => 'Dr. Neel Parikh',
+            'specialty' => 'neurosciences',
+            'role' => 'surgeon',
+            'npi' => '1700000042',
+        ],
+        [
+            'name' => 'Dr. Rina Monroe',
+            'specialty' => 'orthopedics_spine',
+            'role' => 'surgeon',
+            'npi' => '1700000043',
+        ],
+        [
+            'name' => 'Dr. Samir Wells',
+            'specialty' => 'orthopedics_spine',
+            'role' => 'surgeon',
+            'npi' => '1700000044',
+        ],
+        [
+            'name' => 'Dr. Helen Okafor',
+            'specialty' => 'orthopedics_spine',
+            'role' => 'surgeon',
+            'npi' => '1700000045',
+        ],
+        [
+            'name' => 'Dr. Julia Ramírez',
+            'specialty' => 'womens_health',
+            'role' => 'surgeon',
+            'npi' => '1700000046',
         ],
     ],
     'nurses' => [

@@ -18,7 +18,6 @@ use Illuminate\Support\Facades\DB;
  *   3. ~85% inpatient occupancy (mark beds occupied + create matching active encounters).
  *   4. Near-now transport / EVS / staffing SLAs (so nothing reads days-overdue).
  *   5. Today's staffing plans with realistic gaps (MICU critical, SICU/6E/7E gap).
- *   6. Varied OR surgeons across the anchor day (so the live board isn't one surgeon).
  *
  * Idempotent and safe to re-run: occupancy/reconcile are no-ops once at target, and the
  * generated encounters are tagged `created_by='demo-tuning'`. Runs last in DatabaseSeeder.
@@ -49,7 +48,6 @@ class DemoTuningSeeder extends Seeder
         $this->captureCensus();
         $this->refreshSlas();
         $this->staffingToday();
-        $this->varyOrSurgeons();
     }
 
     /**
@@ -257,22 +255,14 @@ class DemoTuningSeeder extends Seeder
             WHERE requested_by = 'demo-seeder' AND status NOT IN ('completed', 'canceled', 'failed')
         ", [$anchor]);
 
-        // Transport deadlines otherwise drift to 100%-overdue: the rolling
-        // refresh re-seeds via CommandCenterDemoSeeder — never
-        // OperationalDemoDataService::rollForward — so nothing resets these
-        // against the moving anchor and every active request eventually breaches
-        // SLA. Reset DETERMINISTICALLY (no random()) so strict demo validation
-        // stays reproducible: every fifth active request, ordered by id, is left
-        // overdue → ~20% breaching, matching the seed-time cohort and the
-        // plausibility_targets.transport_overdue_share_max ceiling. The request
-        // table carries no append-only trigger (only transport_events/commands/
-        // handoff_evidence do), so this UPDATE is sanctioned.
+        // OperationalDemoDataService already assigned the current scenario's
+        // deadlines. Only legacy synthetic requests need an SLA reset here.
         DB::update("
             WITH ranked AS (
                 SELECT transport_request_id,
                        row_number() OVER (ORDER BY transport_request_id) AS rn
                 FROM prod.transport_requests
-                WHERE completed_at IS NULL AND requested_by IN (?,?) AND NOT is_deleted
+                WHERE completed_at IS NULL AND requested_by = ? AND NOT is_deleted
             )
             UPDATE prod.transport_requests tr
             SET needed_at = CASE
@@ -282,7 +272,7 @@ class DemoTuningSeeder extends Seeder
                 END
             FROM ranked
             WHERE tr.transport_request_id = ranked.transport_request_id
-        ", [OperationalDemoDataService::OWNER, OperationalDemoDataService::LEGACY_OWNER, $anchor, $anchor]);
+        ", [OperationalDemoDataService::LEGACY_OWNER, $anchor, $anchor]);
     }
 
     /** 5. Keep only the scenario-owned staffing request targets near the current rehearsal window. */
@@ -293,35 +283,6 @@ class DemoTuningSeeder extends Seeder
             SET needed_by = ?::timestamp + ((length(role)*17 % 180 - 30)||' minutes')::interval
             WHERE requested_by = ? AND status IN ('requested', 'open', 'sourcing', 'escalated')
         ", [now(), OperationalDemoDataService::OWNER]);
-    }
-
-    /** 6. Round-robin the four flagship attendings across the anchor day so the board varies. */
-    private function varyOrSurgeons(): void
-    {
-        $anchor = DB::scalar('SELECT max(surgery_date) FROM prod.or_cases WHERE is_deleted = false');
-        if ($anchor === null) {
-            return;
-        }
-
-        $surgeons = DB::select("
-            SELECT provider_id FROM prod.providers
-            WHERE name IN ('Dr. Sofia Marchetti', 'Dr. James Okonkwo', 'Dr. Hannah Wexler', 'Dr. Rahul Desai')
-            ORDER BY provider_id
-        ");
-        if (count($surgeons) < 2) {
-            return;
-        }
-
-        $cases = DB::select('
-            SELECT case_id FROM prod.or_cases
-            WHERE surgery_date = ? AND is_deleted = false
-            ORDER BY room_id, scheduled_start_time
-        ', [$anchor]);
-
-        foreach ($cases as $i => $c) {
-            $sid = $surgeons[$i % count($surgeons)]->provider_id;
-            DB::update('UPDATE prod.or_cases SET primary_surgeon_id = ? WHERE case_id = ?', [$sid, $c->case_id]);
-        }
     }
 
     /** Weighted random acuity tier. $weights = [tier => weight]. */
