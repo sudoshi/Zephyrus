@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Head } from '@inertiajs/react';
 import { Icon } from '@iconify/react';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
@@ -16,7 +16,51 @@ import { formatDurationMinutes } from '@/lib/duration';
 
 // ESI badge palette. Acuity is data-driven (a sanctioned, non-status use of the
 // scale) but still pairs the number with the tier label in the cell beside it.
-const ESI_BADGE = {
+type Tone = 'critical' | 'warning' | 'success' | 'info';
+
+interface EsiTier {
+    esi: number;
+    label: string;
+    count: number;
+    medianWaitMinutes?: number | null;
+    targetMinutes: number;
+    overTarget?: number | null;
+}
+
+interface TriageRow {
+    id: string | number;
+    patientRef?: string | null;
+    esi?: number | null;
+    esiLabel?: string | null;
+    chiefComplaint?: string | null;
+    triageRoom?: string | null;
+    arrivedAt?: string | null;
+    waitMinutes?: number | string | null;
+    overTarget?: boolean | null;
+    status: string;
+    statusTone: string;
+}
+
+interface TriageKpis {
+    inQueue: number;
+    awaitingTriage: number;
+    awaitingProvider: number;
+    highAcuity: number;
+    longestWaitMinutes: number;
+    medianDoorToTriage: number | null;
+    overTarget: number;
+    withoutEsi: number;
+}
+
+interface TriageProps {
+    kpis?: Partial<TriageKpis>;
+    esiBreakdown?: EsiTier[];
+    longestWaits?: TriageRow[];
+    queue?: TriageRow[];
+    simulatedFields?: string[];
+}
+
+const ESI_BADGE: Record<number, string> = {
     1: 'bg-healthcare-critical/15 text-healthcare-critical dark:text-healthcare-critical-dark',
     2: 'bg-healthcare-critical/15 text-healthcare-critical dark:text-healthcare-critical-dark',
     3: 'bg-healthcare-warning/15 text-healthcare-warning dark:text-healthcare-warning-dark',
@@ -26,21 +70,21 @@ const ESI_BADGE = {
 
 // Status tone -> icon. Status is NEVER conveyed by color alone; every badge
 // pairs the tone with an icon + text label.
-const TONE_ICON = {
+const TONE_ICON: Record<Tone, string> = {
     critical: 'heroicons:exclamation-triangle',
     warning: 'heroicons:clock',
     success: 'heroicons:check-circle',
     info: 'heroicons:user-plus',
 };
 
-const TONE_TEXT = {
+const TONE_TEXT: Record<Tone, string> = {
     critical: 'text-healthcare-critical dark:text-healthcare-critical-dark',
     warning: 'text-healthcare-warning dark:text-healthcare-warning-dark',
     success: 'text-healthcare-success dark:text-healthcare-success-dark',
     info: 'text-healthcare-info dark:text-healthcare-info-dark',
 };
 
-const TONE_BG = {
+const TONE_BG: Record<Tone, string> = {
     critical: 'bg-healthcare-critical/15 dark:bg-healthcare-critical-dark/20',
     warning: 'bg-healthcare-warning/15 dark:bg-healthcare-warning-dark/20',
     success: 'bg-healthcare-success/15 dark:bg-healthcare-success-dark/20',
@@ -49,25 +93,25 @@ const TONE_BG = {
 
 const IN_TREATMENT = 'In Treatment';
 
-const formatWait = (value) => {
+const formatWait = (value: number | string | null | undefined): string => {
     if (value === null || value === undefined || value === '') return formatDurationMinutes(null);
     const minutes = Number(value);
 
     return formatDurationMinutes(Number.isFinite(minutes) ? Math.max(0, minutes) : null);
 };
 
-const formatClock = (iso) => {
+const formatClock = (iso: string | null | undefined): string => {
     if (!iso) return '--:--';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '--:--';
     return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 };
 
-const EsiBadge = ({ esi, label }) => (
+const EsiBadge = ({ esi, label }: { esi: number | null | undefined; label?: string | null }) => (
     <span className="inline-flex items-center gap-1.5">
         <span
             className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
-                ESI_BADGE[esi] ?? 'border border-healthcare-border text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark'
+                (esi != null ? ESI_BADGE[esi] : undefined) ?? 'border border-healthcare-border text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark'
             }`}
         >
             {esi ?? <><span aria-hidden="true">?</span><span className="sr-only">{label ? '' : 'No ESI recorded'}</span></>}
@@ -84,10 +128,13 @@ const NotRecorded = () => (
     <span className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Not recorded</span>
 );
 
-const StatusBadge = ({ status, tone }) => {
-    const icon = TONE_ICON[tone] || TONE_ICON.info;
-    const text = TONE_TEXT[tone] || TONE_TEXT.info;
-    const bg = TONE_BG[tone] || TONE_BG.info;
+const toTone = (tone: string): Tone => (tone in TONE_ICON ? (tone as Tone) : 'info');
+
+const StatusBadge = ({ status, tone }: { status: string; tone: string }) => {
+    const key = toTone(tone);
+    const icon = TONE_ICON[key];
+    const text = TONE_TEXT[key];
+    const bg = TONE_BG[key];
     return (
         <span
             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${bg} ${text}`}
@@ -102,7 +149,7 @@ const StatusBadge = ({ status, tone }) => {
 // with explicit counts so it reads without relying on color. Each tier also
 // carries its median wait vs target and a breach callout ("2 over 15m") — the
 // per-tier accountability read, not just the mix.
-const EsiDistribution = ({ breakdown }) => {
+const EsiDistribution = ({ breakdown }: { breakdown: EsiTier[] }) => {
     const max = Math.max(1, ...breakdown.map((b) => b.count));
     return (
         <div className="space-y-3">
@@ -127,13 +174,13 @@ const EsiDistribution = ({ breakdown }) => {
                         <div className="mt-0.5 flex items-center justify-between text-xs tabular-nums text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                             <span>
                                 {b.medianWaitMinutes != null
-                                    ? `median ${b.medianWaitMinutes}m · target ${b.targetMinutes}m`
-                                    : `target ${b.targetMinutes}m`}
+                                    ? `median ${formatDurationMinutes(b.medianWaitMinutes)} · target ${formatDurationMinutes(b.targetMinutes)}`
+                                    : `target ${formatDurationMinutes(b.targetMinutes)}`}
                             </span>
                             {(b.overTarget ?? 0) > 0 && (
                                 <span className="inline-flex items-center gap-1 font-medium text-healthcare-warning dark:text-healthcare-warning-dark">
                                     <Icon icon="heroicons:exclamation-circle" className="h-3.5 w-3.5" aria-hidden="true" />
-                                    {b.overTarget} over {b.targetMinutes}m
+                                    {b.overTarget} over {formatDurationMinutes(b.targetMinutes)}
                                 </span>
                             )}
                         </div>
@@ -153,8 +200,8 @@ export default function Triage({
     longestWaits = [],
     queue = [],
     simulatedFields = [],
-}) {
-    const k = {
+}: TriageProps) {
+    const k: TriageKpis = {
         inQueue: 0,
         awaitingTriage: 0,
         awaitingProvider: 0,

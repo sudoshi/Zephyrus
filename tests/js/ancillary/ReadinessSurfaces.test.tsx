@@ -85,7 +85,7 @@ describe('ancillary readiness surfaces', () => {
     expect(chip).toHaveTextContent('1 imaging · 47 min oldest');
     expect(chip).toHaveAttribute('href', expect.stringContaining('source=ed'));
     const labChip = screen.getByRole('link', { name: /Open Lab: Blocked/ });
-    expect(labChip).toHaveTextContent('1 pending · 85 min oldest');
+    expect(labChip).toHaveTextContent('1 pending · 1 hr 25 min oldest');
     expect(labChip).toHaveAttribute('href', expect.stringContaining('decisionClass=ed_disposition'));
     expect(labChip).toHaveAttribute('href', expect.stringContaining('orderUuid='));
     expect(labChip).toHaveAttribute('href', expect.stringContaining('source=ed'));
