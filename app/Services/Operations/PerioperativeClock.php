@@ -29,6 +29,14 @@ final class PerioperativeClock
 
     public const PHASE_RECOVERY = 'Recovery';
 
+    /**
+     * Status code of an explicitly cancelled case. A cancelled case is not on
+     * the day's boards: it is never in a room and is never replayed from its
+     * schedule. Only the recorded status counts; missing room times do not
+     * make a case cancelled.
+     */
+    public const CANCELLED_STATUS_CODE = 'CANC';
+
     /** Off-hours fallback clock (mid-operative snapshot) on the operating day. */
     private const CLAMP_HOUR = 10;
 

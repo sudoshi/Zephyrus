@@ -261,7 +261,7 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
                                                     value: `Target ${metrics.targetUtilization}%`,
                                                     position: 'right',
                                                     fill: 'var(--healthcare-warning)',
-                                                    fontSize: 11,
+                                                    fontSize: 12,
                                                 }}
                                             />
                                             {/* Confidence band: upper bound area down to lower bound */}

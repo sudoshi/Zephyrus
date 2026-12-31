@@ -137,7 +137,10 @@ final class PathologyDemoGenerator extends AbstractAncillaryDemoGenerator
         // section is never attached to a case that has already left the room.
         $rows = DB::table('prod.or_cases as c')
             ->leftJoin('prod.or_logs as l', fn ($join) => $join->on('l.case_id', '=', 'c.case_id')->where('l.is_deleted', false))
+            ->leftJoin('prod.case_statuses as cs', 'cs.status_id', '=', 'c.status_id')
             ->where('c.is_deleted', false)->whereDate('c.surgery_date', $operatingDate)
+            // A frozen section is never attached to a cancelled case.
+            ->where(fn ($query) => $query->whereNull('cs.code')->orWhere('cs.code', '<>', PerioperativeClock::CANCELLED_STATUS_CODE))
             ->orderBy('c.scheduled_start_time')->orderBy('c.case_id')
             ->get(['c.case_id', 'c.scheduled_start_time', 'c.scheduled_duration', 'l.or_in_time', 'l.or_out_time', 'l.procedure_start_time']);
         $periop = app(PerioperativeClock::class);

@@ -32,6 +32,15 @@ if [ -n "$sizes" ]; then
   fail=1
 fi
 
+# 2b) Chart and inline-style text obeys the same 12px floor as the type scale.
+#     Chart libraries take a numeric fontSize, which rule 2 cannot see.
+small=$(grep -rnE "fontSize:? ?=?\{? ?['\"]?(8|9|10|11)(px)?['\"]?([^0-9.]|$)" resources/js --include=*.jsx --include=*.tsx --include=*.ts --include=*.js 2>/dev/null | grep -v "/Design/\|Components/cockpit/\|PatientFlowNavigator")
+if [ -n "$small" ]; then
+  echo "❌ fontSize below 12px found (charts and inline styles share the text-xs floor):"
+  echo "$small"
+  fail=1
+fi
+
 # 3) Arbitrary line-heights (WARNING): snap to the leading-* scale, not
 #    leading-[Npx] or the text-size/[Npx] shorthand. Reported but NOT fatal yet —
 #    there is a known backlog (concentrated in Transport/Ops/Staffing/Navigation)

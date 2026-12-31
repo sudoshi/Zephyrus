@@ -5,6 +5,7 @@ import PageContentLayout from '@/Components/Common/PageContentLayout';
 import { SourceFreshnessBadge } from '@/Components/Ancillary';
 import { usePharmacyIvRoom } from '@/features/pharmacy/hooks';
 import { pharmacyIvRoomSchema, type PharmacyIvRoom, type PharmacyIvRoomBatch, type PharmacyIvRoomPrep, type PharmacyIvRoomDegradedOrder } from '@/features/pharmacy/iv-room-schemas';
+import { formatDurationMinutes } from '@/lib/duration';
 
 const STATE_STYLE = {
   normal: 'border-healthcare-success/40 bg-healthcare-success/10 text-healthcare-success dark:text-healthcare-success-dark',
@@ -33,7 +34,7 @@ const stamp = (value: string | null) => value === null ? '—' : new Date(value)
 
 function BudBadge({ state, minutes }: { state: PharmacyIvRoomPrep['budState']; minutes: number | null }) {
   const meta = BUD_META[state];
-  const remaining = minutes === null ? '' : minutes <= 0 ? ` · ${Math.abs(minutes)} min past` : ` · ${minutes} min left`;
+  const remaining = minutes === null ? '' : minutes <= 0 ? ` · ${formatDurationMinutes(Math.abs(minutes))} past` : ` · ${formatDurationMinutes(minutes)} left`;
   return <span className={`inline-flex items-center gap-1 text-xs font-medium ${meta.className}`}><meta.Icon className="size-3.5" aria-hidden="true" />{meta.label}<span className="tabular-nums">{remaining}</span></span>;
 }
 
@@ -46,7 +47,7 @@ function PrepRow({ prep }: { prep: PharmacyIvRoomPrep }) {
         <p className="mt-1"><BudBadge state={prep.budState} minutes={prep.budMinutesRemaining} /></p>
       </div>
       <div className="shrink-0 text-right">
-        <p className="font-semibold tabular-nums">{prep.elapsedIsMeasured && prep.elapsedMinutes !== null ? `${prep.elapsedMinutes} min` : 'not measured'}</p>
+        <p className="font-semibold tabular-nums">{prep.elapsedIsMeasured && prep.elapsedMinutes !== null ? `${formatDurationMinutes(prep.elapsedMinutes)}` : 'not measured'}</p>
         <p className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">elapsed</p>
       </div>
     </div>
@@ -89,7 +90,7 @@ function DegradedRow({ order }: { order: PharmacyIvRoomDegradedOrder }) {
         <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-healthcare-warning dark:text-healthcare-warning-dark"><ShieldAlert className="size-3.5" aria-hidden="true" />Coarse verify → dispense only</p>
       </div>
       <div className="shrink-0 text-right">
-        <p className="font-semibold tabular-nums">{order.coarseVerifyToDispenseMinutes === null ? 'unavailable' : `${order.coarseVerifyToDispenseMinutes} min`}</p>
+        <p className="font-semibold tabular-nums">{order.coarseVerifyToDispenseMinutes === null ? 'unavailable' : `${formatDurationMinutes(order.coarseVerifyToDispenseMinutes)}`}</p>
         <p className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark tabular-nums">verified {clock(order.verifiedAt)} · dispensed {clock(order.dispensedAt)}</p>
       </div>
     </div>
@@ -131,7 +132,7 @@ export default function IvRoom({ ivRoom }: { ivRoom: PharmacyIvRoom }) {
           </div>
           <div className="rounded-md border border-healthcare-border p-3 dark:border-healthcare-border-dark">
             <dt className="text-sm font-medium">{board.policy.budWarningWindow.label}</dt>
-            <dd className="mt-1 text-xl font-semibold tabular-nums">{board.policy.budWarningWindow.minutes} min</dd>
+            <dd className="mt-1 text-xl font-semibold tabular-nums">{formatDurationMinutes(board.policy.budWarningWindow.minutes)}</dd>
             <dd className="mt-1 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{board.policy.budWarningWindow.description}</dd>
           </div>
         </dl>
