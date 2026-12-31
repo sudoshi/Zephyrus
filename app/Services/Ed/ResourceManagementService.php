@@ -30,9 +30,6 @@ use Illuminate\Support\Facades\DB;
  */
 class ResourceManagementService
 {
-    /** ED unit identifier (prod.units: "Emergency Department", type 'ed'). */
-    private const ED_UNIT_ID = 1;
-
     public function __construct(private readonly EdStaffingPlan $staffingPlan) {}
 
     /** Utilization thresholds (percent) that drive the status pairing. */
@@ -111,7 +108,7 @@ class ResourceManagementService
     private function edCensus(): array
     {
         $row = DB::table('prod.census_snapshots')
-            ->where('unit_id', self::ED_UNIT_ID)
+            ->whereIn('unit_id', DB::table('prod.units')->select('unit_id')->where('type', 'ed')->where('is_deleted', false))
             ->orderByDesc('captured_at')
             ->first(['staffed_beds', 'occupied', 'available', 'blocked', 'captured_at']);
 
@@ -171,7 +168,7 @@ class ResourceManagementService
     private function bedInventory(array $census, array $active): array
     {
         $bedRows = DB::table('prod.beds')
-            ->where('unit_id', self::ED_UNIT_ID)
+            ->whereIn('unit_id', DB::table('prod.units')->select('unit_id')->where('type', 'ed')->where('is_deleted', false))
             ->where('is_deleted', false)
             ->selectRaw('status, COUNT(*) AS cnt')
             ->groupBy('status')

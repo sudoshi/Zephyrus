@@ -157,7 +157,7 @@ final class OperationalDemoDataService
                         'ratio_target' => $requirement['ratio'],
                         'gap' => $gap,
                         'status' => $gap === 0 ? 'balanced' : ($available < $minimumSafe ? 'critical_gap' : 'gap'),
-                        'shift_date' => $anchor->toDateString(),
+                        'shift_date' => $shift === 'night' ? FacilityTime::shift($anchor)[1] : $anchor->copy()->setTimezone(FacilityTime::zone())->toDateString(),
                     ];
                 }
             }
@@ -249,7 +249,7 @@ final class OperationalDemoDataService
         foreach ($blueprint as $row) {
             $exists = StaffingPlan::query()
                 ->where('is_deleted', false)
-                ->whereDate('shift_date', $anchor->toDateString())
+                ->whereDate('shift_date', $row['shift_date'])
                 ->where('unit_id', $row['unit']->unit_id)
                 ->where('role', $row['role'])
                 ->where('shift', $row['shift'])

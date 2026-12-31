@@ -3,8 +3,10 @@
 namespace App\Services\Demo;
 
 use App\Jobs\RefreshCockpitSnapshot;
+use App\Security\ClinicalPayloads\ClinicalPayloadStore;
 use App\Services\Demo\Ancillary\AncillaryDemoScenarioService;
 use Carbon\CarbonImmutable;
+use Database\Seeders\RtdcSeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -25,15 +27,13 @@ use Throwable;
  *      known-good snapshot is preserved and the batch is marked failed (§6.2);
  *   7. close the ledger row and return a structured summary.
  *
- * Only the cockpit PUBLISH is gated; the domain sources are already written by the time
- * invariants run (best-effort, non-transactional) — a failed batch alerts and the next
- * 15-minute run repairs it. Every mutation targets demo-owned rows (seeder ownership tags).
+ * Database changes publish together. The attempt ledger survives a rolled-back batch.
  */
 final class DemoRefreshCoordinator
 {
     private const LOCK_KEY = 728041;
 
-    private const SEED_VERSION = '2026-07-10-wave1';
+    private const SEED_VERSION = '2026-12-30-summit';
 
     public function __construct(
         private readonly DemoInvariantService $invariants,
@@ -62,7 +62,9 @@ final class DemoRefreshCoordinator
 
         $refreshId = (string) Str::uuid();
         $startedAt = now();
-        $this->openLedger($refreshId, $clock, $startedAt);
+        $previous = Carbon::getTestNow();
+        $level = DB::transactionLevel();
+        $ledgerOpen = false;
 
         $domains = [];
         $error = null;
@@ -71,7 +73,17 @@ final class DemoRefreshCoordinator
         $invariantSummary = [];
 
         try {
+            $this->openLedger($refreshId, $clock, $startedAt);
+            $ledgerOpen = true;
+            $store = app(ClinicalPayloadStore::class)->readiness();
+            if ($store['status'] !== 'ready') {
+                throw new \RuntimeException('Ancillary payload store unavailable: '.($store['errorCode'] ?? 'unknown'));
+            }
+
+            DB::beginTransaction();
+            Carbon::setTestNow($clock->anchor()->utc());
             $domains[] = $this->step('flow', fn () => Artisan::call('patient-flow:rebase-synthetic', ['--anchor' => $clock->key()]));
+            $domains[] = $this->step('inventory', fn () => app(RtdcSeeder::class)->syncInventory());
             $domains[] = $this->step('operational', fn () => Artisan::call('db:seed', ['--class' => 'CommandCenterDemoSeeder', '--force' => true]));
             $domains[] = $this->step('tuning', fn () => Artisan::call('db:seed', ['--class' => 'DemoTuningSeeder', '--force' => true]));
             // Re-anchor Virtual Rounds onto the freshly-rebased census so a
@@ -107,6 +119,7 @@ final class DemoRefreshCoordinator
             // let the post-refresh snapshots re-derive fresh, honestly-aged alerts
             // (HFE audit TIME-01: no 300-hour-old "active" clocks on a 6h demo).
             $domains[] = $this->step('alerts', fn () => $this->resetAlertLifecycle());
+            $domains[] = $this->step('approvals', fn () => app(PendingApprovalRefresh::class)->refresh($clock));
 
             $failedDomains = array_values(array_filter($domains, fn (array $domain): bool => ! $domain['ok']));
             if ($failedDomains !== []) {
@@ -127,6 +140,7 @@ final class DemoRefreshCoordinator
             if ($passed) {
                 // Publish the aggregate only when the batch is coherent.
                 dispatch_sync(new RefreshCockpitSnapshot);
+                DB::commit();
                 $published = true;
                 $status = 'passed';
             } else {
@@ -137,8 +151,17 @@ final class DemoRefreshCoordinator
             $status = 'failed';
             $error = $e->getMessage();
         } finally {
-            $this->closeLedger($refreshId, $status, $domains, $invariantSummary, $error);
-            $this->releaseLock();
+            Carbon::setTestNow($previous);
+            try {
+                if (DB::transactionLevel() > $level) {
+                    DB::rollBack($level);
+                }
+                if ($ledgerOpen) {
+                    $this->closeLedger($refreshId, $status, $domains, $invariantSummary, $error);
+                }
+            } finally {
+                $this->releaseLock();
+            }
         }
 
         return [

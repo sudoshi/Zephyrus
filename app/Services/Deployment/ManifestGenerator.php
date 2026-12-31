@@ -78,6 +78,8 @@ class ManifestGenerator
             'licensed_beds' => $facility->licensed_beds !== null ? (int) $facility->licensed_beds : null,
             // Physical-capacity denominator carried on the manifest (round-tripped via
             // hosp_org metadata); positioned to match the reference facility block.
+            ...(isset($meta['timezone']) ? ['timezone' => $meta['timezone']] : []),
+            ...(isset($meta['reserve_beds']) ? ['reserve_beds' => $meta['reserve_beds']] : []),
             'discharge_lounge_chairs' => isset($meta['discharge_lounge_chairs']) ? (int) $meta['discharge_lounge_chairs'] : null,
             'cad_facility_code' => $facility->cad_facility_code,
             'tagline' => $meta['tagline'] ?? 'Operations Bridge',
