@@ -72,8 +72,8 @@ describe('Laboratory Flow Board', () => {
   it('preserves allowlisted drill provenance across lenses and filter submission', () => {
     renderBoard(board({ filters: { lens: 'critical_callbacks', priority: null, testFamily: null, unitId: 1, shift: null, source: 'cockpit' } }));
 
-    expect(screen.getByRole('link', { name: 'all' })).toHaveAttribute('href', '/lab?unitId=1&source=cockpit');
-    expect(screen.getByRole('link', { name: 'critical callbacks' })).toHaveAttribute('href', '/lab?lens=critical_callbacks&unitId=1&source=cockpit');
+    expect(screen.getByRole('link', { name: 'All' })).toHaveAttribute('href', '/lab?unitId=1&source=cockpit');
+    expect(screen.getByRole('link', { name: 'Critical callbacks' })).toHaveAttribute('href', '/lab?lens=critical_callbacks&unitId=1&source=cockpit');
     expect(document.querySelector('input[name="source"]')).toHaveValue('cockpit');
   });
 

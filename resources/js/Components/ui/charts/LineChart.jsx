@@ -1,5 +1,5 @@
 import React from 'react';
-import { ResponsiveLine } from '@nivo/line';
+import { ResponsiveLine } from '@/Components/ui/charts/nivo';
 import { useHealthcareColorSchemes } from '../NivoThemeProvider';
 
 /**

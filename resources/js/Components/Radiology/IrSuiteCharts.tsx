@@ -12,8 +12,8 @@ export function IrRoomUtilizationChart({ rooms, denominator }: { rooms: IrSuite[
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rooms} margin={{ top: 12, right: 16, bottom: 28, left: 12 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis dataKey="label" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
-            <YAxis unit="%" domain={[0, 100]} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
+            <XAxis dataKey="label" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
+            <YAxis unit="%" domain={[0, 100]} tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
             <Tooltip /><Legend />
             <Bar dataKey="utilizationPercent" name="Utilization" fill="var(--info)" radius={[4, 4, 0, 0]} />
           </BarChart>
@@ -37,8 +37,8 @@ export function IrRoomRunningChart({ value, cutoffAt, cohort }: { value: IrSuite
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={value.points} margin={{ top: 12, right: 16, bottom: 8, left: 12 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis dataKey="hour" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
-            <YAxis allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
+            <XAxis dataKey="hour" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
+            <YAxis allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
             <Tooltip /><Legend />
             <Line type="monotone" dataKey="averageRoomsRunning" name="Average rooms running" stroke="var(--info)" strokeWidth={2} />
             <Line type="monotone" dataKey="maxRoomsRunning" name="Maximum rooms running" stroke="var(--warning)" strokeWidth={2} />
@@ -58,8 +58,8 @@ export function IrGateChart({ gates, cohort }: { gates: IrSuite['gates']; cohort
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={gates} margin={{ top: 12, right: 16, bottom: 38, left: 12 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis dataKey="label" angle={-15} textAnchor="end" height={70} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
-            <YAxis unit="m" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
+            <XAxis dataKey="label" angle={-15} textAnchor="end" height={70} tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
+            <YAxis unit="m" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
             <Tooltip /><Legend />
             <Bar dataKey="median" name="Median" fill="var(--info)" radius={[4, 4, 0, 0]} />
             <Bar dataKey="p90" name="P90" fill="var(--warning)" radius={[4, 4, 0, 0]} />

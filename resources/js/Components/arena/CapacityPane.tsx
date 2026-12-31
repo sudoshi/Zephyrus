@@ -33,7 +33,7 @@ export function CapacityPane({ data }: { data: ArenaCapacity }) {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={unit.series}>
                 <XAxis dataKey="time" hide />
-                <YAxis width={28} tick={{ fontSize: 11 }} allowDecimals={false} />
+                <YAxis width={28} tick={{ fontSize: 12 }} allowDecimals={false} />
                 <Tooltip formatter={((value: number) => [`${value} beds`, 'Occupied']) as never} />
                 <Line
                   type="stepAfter"

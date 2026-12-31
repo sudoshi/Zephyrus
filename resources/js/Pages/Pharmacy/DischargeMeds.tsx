@@ -6,6 +6,7 @@ import { SourceFreshnessBadge } from '@/Components/Ancillary';
 import { EncounterFilterNotice } from '@/Components/Operations/EncounterFilterNotice';
 import { usePharmacyDischargeReadiness } from '@/features/pharmacy/hooks';
 import { pharmacyDischargeSchema, type PharmacyDischarge, type PharmacyDischargeItem } from '@/features/pharmacy/discharge-schemas';
+import { formatDurationMinutes } from '@/lib/duration';
 
 const STATE_STYLE = {
   normal: 'border-healthcare-success/40 bg-healthcare-success/10 text-healthcare-success dark:text-healthcare-success-dark',
@@ -32,7 +33,7 @@ function pipelineHref(discharge: PharmacyDischarge, status: string | null) {
   return suffix ? `/pharmacy/discharge-meds?${suffix}` : '/pharmacy/discharge-meds';
 }
 
-const relative = (minutes: number) => minutes === 0 ? 'at target' : minutes > 0 ? `${minutes} min over` : `${Math.abs(minutes)} min ahead`;
+const relative = (minutes: number) => minutes === 0 ? 'at target' : minutes > 0 ? `${formatDurationMinutes(minutes)} over` : `${formatDurationMinutes(Math.abs(minutes))} ahead`;
 
 function DischargeRow({ item }: { item: PharmacyDischargeItem }) {
   const meta = TARGET_META[item.targetState];
@@ -44,7 +45,7 @@ function DischargeRow({ item }: { item: PharmacyDischargeItem }) {
         <p className={`mt-1 inline-flex items-center gap-1 text-xs font-medium ${meta.className}`}><meta.Icon className="size-3.5" aria-hidden="true" />{meta.label} · <span className="tabular-nums">{relative(item.targetRelativeMinutes)}</span></p>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1 text-right">
-        <p className="font-semibold tabular-nums">{item.ageMinutes} min</p>
+        <p className="font-semibold tabular-nums">{formatDurationMinutes(item.ageMinutes)}</p>
         {item.rtdcHref ? <Link href={item.rtdcHref} className="text-xs text-healthcare-primary underline focus:outline-none focus:ring-2 focus:ring-healthcare-info">Discharge board</Link> : null}
       </div>
     </div>
@@ -77,7 +78,7 @@ export default function DischargeMeds({ discharge }: { discharge: PharmacyDischa
           {board.data.pipeline.map((stage) => <Link key={stage.status} href={pipelineHref(board, board.filters.pipeline === stage.status ? null : stage.status)} preserveState className={`rounded-md border p-3 text-left focus:outline-none focus:ring-2 focus:ring-healthcare-info ${board.filters.pipeline === stage.status ? 'border-healthcare-primary bg-healthcare-primary/10' : stage.blocking ? 'border-healthcare-warning/40' : 'border-healthcare-border dark:border-healthcare-border-dark'}`}>
             <p className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{stage.label}</p>
             <p className="text-xl font-semibold tabular-nums">{stage.count}</p>
-            <p className="text-xs tabular-nums text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{stage.oldestAgeMinutes === null ? 'no aging' : `${stage.oldestAgeMinutes} min oldest`}</p>
+            <p className="text-xs tabular-nums text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{stage.oldestAgeMinutes === null ? 'no aging' : `${formatDurationMinutes(stage.oldestAgeMinutes)} oldest`}</p>
           </Link>)}
         </nav>
       </section>
