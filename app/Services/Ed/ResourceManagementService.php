@@ -193,6 +193,13 @@ class ResourceManagementService
         // show the same beds as both occupied and open.
         $censusCounted = $census['occupied'] > 0;
         $occupied = $censusCounted ? $census['occupied'] : $physOccupied;
+        // When neither the snapshot nor the bed table records anyone in a
+        // bed, the patients currently in the department are the only count
+        // there is. The care-area rows already use it, so the headline does
+        // too: otherwise the page shows every bed open above rows in use.
+        if ($occupied === 0) {
+            $occupied = min($active['count'], $total);
+        }
         $blocked = $census['blocked'] > 0 ? $census['blocked'] : $blockedBeds;
 
         $available = $censusCounted && $census['available'] > 0
