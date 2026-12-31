@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import PropTypes from 'prop-types';
-import { ResponsiveLine } from '@nivo/line';
+import { ResponsiveLine } from '@/Components/ui/charts/nivo';
 import Panel from '@/Components/ui/Panel';
 import  { useDarkMode } from '@/hooks/useDarkMode';
 import { formatDurationMinutes } from '@/lib/duration';
