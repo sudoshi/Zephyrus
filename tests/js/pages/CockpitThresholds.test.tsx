@@ -93,6 +93,7 @@ describe('Cockpit threshold policy governance', () => {
 
   it('renders versioned policies, duplicate detection, and governed workflow language', () => {
     render(<CockpitThresholds {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all domains' }));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Cockpit Governance' })).toBeInTheDocument();
     // The key renders in both the policy table and the pending-changes queue.
@@ -102,6 +103,25 @@ describe('Cockpit threshold policy governance', () => {
     expect(screen.getByText('ed_lwbs_rate')).toBeInTheDocument();
     expect(screen.getByText('duplicate')).toBeInTheDocument();
     expect(screen.getByText(/author can never approve their own change/i)).toBeInTheDocument();
+  });
+
+  it('opens on one summary row per domain and lists the sections to jump to', () => {
+    render(<CockpitThresholds {...props} />);
+
+    const ed = screen.getByRole('button', { name: /^ed/ });
+    expect(ed).toHaveAttribute('aria-expanded', 'false');
+    expect(ed).toHaveTextContent('1 policy');
+    expect(screen.queryByText('Door to provider')).not.toBeInTheDocument();
+    expect(screen.queryByText('Boarding')).not.toBeInTheDocument();
+
+    fireEvent.click(ed);
+    expect(ed).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Door to provider')).toBeInTheDocument();
+    expect(screen.queryByText('Boarding')).not.toBeInTheDocument();
+
+    const jump = screen.getByRole('navigation', { name: 'On this page' });
+    expect(jump).toHaveTextContent('Threshold policies');
+    expect(jump).toHaveTextContent('Pending changes');
   });
 
   it('filters the policy table by domain', () => {
@@ -121,6 +141,7 @@ describe('Cockpit threshold policy governance', () => {
     });
     render(<CockpitThresholds {...props} />);
 
+    fireEvent.click(screen.getByRole('button', { name: /^ed/ }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Propose change' })[0]);
     fireEvent.change(screen.getByLabelText('Warn edge'), { target: { value: '25' } });
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
