@@ -85,6 +85,25 @@ final class EdResourceEvidenceTest extends TestCase
         $this->assertLessThanOrEqual(40, $summary['occupancy']['occupied'] + $summary['availableBeds']['value'] + $summary['availableBeds']['cleaning']);
     }
 
+    public function test_the_headline_counts_patients_present_when_no_bed_occupancy_is_recorded(): void
+    {
+        // The snapshot counts nobody and there is no bed table, but six
+        // patients are in the department. The headline and the rows agree.
+        DB::table('prod.census_snapshots')->insert([
+            'unit_id' => 1, 'staffed_beds' => 40, 'occupied' => 0, 'available' => 0, 'blocked' => 0, 'captured_at' => now()->subMinutes(5),
+        ]);
+        foreach (range(1, 6) as $n) {
+            DB::table('prod.ed_visits')->insert(['patient_ref' => "present-{$n}", 'arrived_at' => now()->subHour()]);
+        }
+
+        $payload = app(ResourceManagementService::class)->build();
+        $rooms = array_values(array_filter($payload['resources'], fn (array $row): bool => $row['category'] === 'Rooms'));
+
+        $this->assertSame(6, $payload['summary']['occupancy']['occupied']);
+        $this->assertSame(34, $payload['summary']['availableBeds']['value']);
+        $this->assertSame(6, array_sum(array_column($rooms, 'inUse')));
+    }
+
     public function test_the_page_time_is_when_the_census_was_observed(): void
     {
         $this->assertSame('2026-12-23T11:40:00+00:00', app(ResourceManagementService::class)->build()['observedAt']);
