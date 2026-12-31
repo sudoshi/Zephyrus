@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import PropTypes from 'prop-types';
-import { ResponsiveBar } from '@nivo/bar';
-import { ResponsivePie } from '@nivo/pie';
+import { ResponsiveBar } from '@/Components/ui/charts/nivo';
+import { ResponsivePie } from '@/Components/ui/charts/nivo';
 import Panel from '@/Components/ui/Panel';
 import  { useDarkMode } from '@/hooks/useDarkMode';
 import { formatDurationMinutes } from '@/lib/duration';

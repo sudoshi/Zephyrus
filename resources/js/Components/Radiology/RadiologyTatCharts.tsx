@@ -44,8 +44,8 @@ export function TatDistributionChart({ value }: { value: DistributionChart }) {
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={value.points} margin={{ top: 12, right: 12, bottom: 24, left: 12 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis dataKey="label" angle={-20} textAnchor="end" height={56} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
-            <YAxis unit="m" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
+            <XAxis dataKey="label" angle={-20} textAnchor="end" height={56} tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
+            <YAxis unit="m" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
             <Tooltip />
             <Legend />
             <Bar dataKey="medianMinutes" name="Median" fill="var(--info)" radius={[4, 4, 0, 0]} />
@@ -71,8 +71,8 @@ export function TatDailyTrendChart({ value }: { value: RadiologyTat['dailyTrend'
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={value.points} margin={{ top: 12, right: 16, bottom: 8, left: 12 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis dataKey="label" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
-            <YAxis unit="m" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
+            <XAxis dataKey="label" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
+            <YAxis unit="m" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
             <Tooltip />
             <Legend />
             <Line type="monotone" dataKey="medianMinutes" name="Median" stroke="var(--info)" strokeWidth={2} connectNulls={false} />
@@ -100,8 +100,8 @@ export function TatWaterfallChart({ value }: { value: RadiologyTat['waterfall'] 
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ top: 12, right: 20, bottom: 8, left: 170 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis type="number" unit="m" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
-            <YAxis type="category" dataKey="label" width={165} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
+            <XAxis type="number" unit="m" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
+            <YAxis type="category" dataKey="label" width={165} tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
             <Tooltip />
             <Legend />
             <Bar dataKey="medianMinutes" name="Median" fill="var(--info)" radius={[0, 4, 4, 0]} />
@@ -127,9 +127,9 @@ export function TatParetoChart({ value }: { value: RadiologyTat['breachPareto'] 
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={value.points} margin={{ top: 12, right: 16, bottom: 36, left: 12 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis dataKey="label" angle={-20} textAnchor="end" height={70} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
-            <YAxis yAxisId="count" allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
-            <YAxis yAxisId="percent" orientation="right" domain={[0, 100]} unit="%" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
+            <XAxis dataKey="label" angle={-20} textAnchor="end" height={70} tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
+            <YAxis yAxisId="count" allowDecimals={false} tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
+            <YAxis yAxisId="percent" orientation="right" domain={[0, 100]} unit="%" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
             <Tooltip />
             <Legend />
             <Bar yAxisId="count" dataKey="count" name="Breaches" fill="var(--critical)" radius={[4, 4, 0, 0]} />

@@ -81,7 +81,7 @@ export function buildReferenceProcessGraph(detail: ArenaProcessModelDetail): {
       labelShowBg: true,
       labelBgPadding: [5, 3],
       labelBgBorderRadius: 3,
-      labelStyle: { fill: color, fontSize: 10, fontWeight: 600 },
+      labelStyle: { fill: color, fontSize: 12, fontWeight: 600 },
       labelBgStyle: { fill: 'var(--healthcare-surface, #ffffff)', fillOpacity: 0.94 },
       style: {
         stroke: edge.is_exception ? '#9B1B30' : color,
