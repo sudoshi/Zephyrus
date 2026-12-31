@@ -5,6 +5,7 @@ import { BarChart } from '@/Components/ui/charts';
 import { NivoThemeProvider } from '@/Components/ui';
 import { BarChart2, TrendingUp } from 'lucide-react';
 import { BandedFigure } from './BandedFigure';
+import { useDarkMode } from '@/hooks/useDarkMode';
 
 /**
  * Component for displaying room utilization in the OR Utilization Dashboard
@@ -13,6 +14,7 @@ const RoomUtilizationCard = ({
   roomData = [],
   className = ''
 }) => {
+  const [isDarkMode] = useDarkMode();
   // Format data for bar chart with defensive coding
   const chartData = useMemo(() => {
     // Ensure roomData is an array
@@ -117,53 +119,44 @@ const RoomUtilizationCard = ({
         </div>
       </div>
       
-      {/* Bar Chart */}
-      <div className="h-80">
+      {/* Bar Chart: one bar per room. The 12 h and 15 h figures divide the same
+          minutes by a different day length, so they rank the rooms identically;
+          three bars per room only made the chart unreadable. */}
+      <p className="mb-2 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+        Share of the 10 h core day in use, by room, highest first
+      </p>
+      <div style={{ height: Math.max(320, nivoChartData.length * 22 + 70) }}>
         <NivoThemeProvider>
-          <BarChart 
-            data={nivoChartData}
-            keys={['12 h day', '10 h core day', '15 h extended day']}
+          <BarChart
+            data={[...nivoChartData].reverse()}
+            keys={['10 h core day']}
             indexBy="room"
-            margin={{ top: 10, right: 130, bottom: 50, left: 60 }}
-            padding={0.3}
-            groupMode="grouped"
-            layout="vertical"
-            colorScheme="mixed"
+            margin={{ top: 4, right: 24, bottom: 44, left: 96 }}
+            padding={0.25}
+            layout="horizontal"
+            colorScheme="primary"
+            enableLabel={true}
+            labelSkipWidth={28}
+            label={(bar) => `${Math.round(bar.value)}%`}
+            valueScale={{ type: 'linear', min: 0, max: 100 }}
             axisBottom={{
               tickSize: 5,
               tickPadding: 5,
               tickRotation: 0,
-              legend: 'Room',
+              tickValues: [0, 20, 40, 60, 80, 100],
+              legend: 'Utilization of the 10 h core day (%)',
               legendPosition: 'middle',
-              legendOffset: 40
+              legendOffset: 36
             }}
             axisLeft={{
-              tickSize: 5,
-              tickPadding: 5,
-              tickRotation: 0,
-              legend: 'Utilization (%)',
-              legendPosition: 'middle',
-              legendOffset: -50
+              tickSize: 0,
+              tickPadding: 8,
+              tickRotation: 0
             }}
-            legends={[
-              {
-                dataFrom: 'keys',
-                anchor: 'bottom-right',
-                direction: 'column',
-                justify: false,
-                translateX: 120,
-                translateY: 0,
-                itemsSpacing: 2,
-                itemWidth: 100,
-                itemHeight: 20,
-                itemDirection: 'left-to-right',
-                itemOpacity: 0.85,
-                symbolSize: 20
-              }
-            ]}
-            animate={true}
-            motionStiffness={90}
-            motionDamping={15}
+            legends={[]}
+            animate={false}
+            className="!h-full"
+            labelTextColor={isDarkMode ? '#091018' : '#ffffff'}
           />
         </NivoThemeProvider>
       </div>
@@ -181,14 +174,14 @@ const RoomUtilizationCard = ({
               <span>
                 {typeof recorded[0].room === 'string' 
                   ? recorded[0].room.replace(/VH /g, '') 
-                  : 'Top room'} has the highest utilization at {recorded[0].utilization.toFixed(1)}%, {(recorded[0].utilization - averageUtilization).toFixed(1)} points above average.
+                  : 'Top room'} has the highest utilization of the 12 h day at {recorded[0].utilization.toFixed(1)}%, {(recorded[0].utilization - averageUtilization).toFixed(1)} points above average.
               </span>
             </li>
           )}
           {recorded.length > 1 && (
             <li className="flex items-start">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-healthcare-primary dark:bg-healthcare-primary-dark mt-1.5 mr-2"></span>
-              <span>The difference between highest and lowest utilized rooms is {(recorded[0].utilization - recorded[recorded.length - 1].utilization).toFixed(1)} points.</span>
+              <span>On the 12 h day, the difference between the highest and lowest utilized rooms is {(recorded[0].utilization - recorded[recorded.length - 1].utilization).toFixed(1)} points.</span>
             </li>
           )}
           <li className="flex items-start">
