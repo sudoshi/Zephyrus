@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { Microscope } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FrozenSectionTimerContract } from '@/features/lab/schemas';
+import { formatDurationMinutes } from '@/lib/duration';
 
 export default function FrozenSectionTimer({ timer }: { timer: FrozenSectionTimerContract | null | undefined }) {
   const mountedAt = useRef(Date.now());
@@ -17,6 +18,6 @@ export default function FrozenSectionTimer({ timer }: { timer: FrozenSectionTime
 
   return <Link href={timer.drillHref} aria-label={`Frozen section active for ${elapsed} minutes. ${timer.explanation}`} className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-healthcare-warning/40 bg-healthcare-warning/10 px-2 py-1 text-xs font-medium text-healthcare-warning dark:text-healthcare-warning-dark">
     <Microscope className="size-3.5 shrink-0" aria-hidden="true" />
-    <span className="truncate">Frozen section · <span role="timer" aria-live="off" className="tabular-nums">{elapsed} min</span></span>
+    <span className="truncate">Frozen section · <span role="timer" aria-live="off" className="tabular-nums">{formatDurationMinutes(elapsed)}</span></span>
   </Link>;
 }

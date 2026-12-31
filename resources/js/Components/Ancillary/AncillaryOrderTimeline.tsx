@@ -1,6 +1,7 @@
 import { AlertTriangle, Check, Circle, CircleDashed, RotateCcw, Square } from 'lucide-react';
 import { usePageClock } from './PageClock';
 import type { AncillaryTimelineContract, MilestoneState, SelectedClockContract } from './contracts';
+import { formatDurationMinutes } from '@/lib/duration';
 
 const STATE: Record<MilestoneState, { label: string; icon: typeof Check; className: string }> = {
   done: { label: 'Completed', icon: Check, className: 'text-healthcare-success dark:text-healthcare-success-dark' },
@@ -21,7 +22,7 @@ function clockText(clock: SelectedClockContract, now: Date): string {
     : minutesBetween(clock.startedAt, now);
   if (elapsed === null) return 'Elapsed unavailable';
   const remaining = clock.breachMinutes === null ? null : Math.max(0, clock.breachMinutes - elapsed);
-  return `${elapsed} min elapsed${remaining === null ? '' : ` · ${remaining} min remaining`}`;
+  return `${formatDurationMinutes(elapsed)} elapsed${remaining === null ? '' : ` · ${formatDurationMinutes(remaining)} remaining`}`;
 }
 
 export interface AncillaryOrderTimelineProps {

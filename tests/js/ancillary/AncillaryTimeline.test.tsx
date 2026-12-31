@@ -50,7 +50,7 @@ describe('AncillaryOrderTimeline', () => {
     const open = vi.fn();
     renderTimeline(timeline(), open);
     const timer = screen.getByRole('timer', { name: /Order to final: breached/ });
-    expect(timer).toHaveTextContent('120 min elapsed · 0 min remaining');
+    expect(timer).toHaveTextContent('2 hr elapsed · 0 min remaining');
     expect(timer.querySelector('.tabular-nums')).toHaveClass('min-w-[18ch]');
     const button = screen.getByRole('button', { name: 'View clock definition' });
     button.focus();

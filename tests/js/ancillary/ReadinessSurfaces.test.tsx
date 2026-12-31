@@ -67,7 +67,7 @@ describe('ancillary readiness surfaces', () => {
     fireEvent.click(drill);
     expect(visit).toHaveBeenCalledWith(imaging.drillHref);
     const labDrill = screen.getByRole('button', { name: 'Open Lab: Blocked' });
-    expect(labDrill).toHaveTextContent('2 pending · 75 min oldest');
+    expect(labDrill).toHaveTextContent('2 pending · 1 hr 15 min oldest');
     fireEvent.click(labDrill);
     expect(visit).toHaveBeenCalledWith(lab.drillHref);
   });

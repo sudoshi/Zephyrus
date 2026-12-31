@@ -7,6 +7,7 @@ import { usePharmacyFlowBoard } from '@/features/pharmacy/hooks';
 import { pharmacyFlowBoardSchema, type PharmacyFlowBoard, type PharmacySepsisTimer } from '@/features/pharmacy/schemas';
 import BarrierAnnotationDrawer from './BarrierAnnotationDrawer';
 import { QueueForecastPanel } from './ForecastPanels';
+import { formatDurationMinutes } from '@/lib/duration';
 
 const STATE_STYLE = {
   normal: 'border-healthcare-success/40 bg-healthcare-success/10 text-healthcare-success dark:text-healthcare-success-dark',
@@ -79,7 +80,7 @@ function SepsisTimerRow({ timer }: { timer: PharmacySepsisTimer }) {
       </div>
       <div className="text-right">
         <p className={`inline-flex items-center gap-1 text-sm font-medium ${meta.className}`}><meta.Icon className="size-4" aria-hidden="true" />{meta.label}</p>
-        <p className="font-semibold tabular-nums">{timer.elapsedMinutes} min</p>
+        <p className="font-semibold tabular-nums">{formatDurationMinutes(timer.elapsedMinutes)}</p>
       </div>
     </div>
     <ol className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" aria-label={`${timer.label} milestone segments`}>
@@ -200,7 +201,7 @@ export default function FlowBoard({ flowBoard }: { flowBoard: PharmacyFlowBoard 
                 <p className={`mt-1 inline-flex items-center gap-1 text-xs font-medium ${meta.className}`}><meta.Icon className="size-3.5" aria-hidden="true" />{meta.label} · {item.slaExplanation}</p>
               </div>
               <div className="text-right">
-                <p className="font-semibold tabular-nums">{item.ageMinutes} min</p>
+                <p className="font-semibold tabular-nums">{formatDurationMinutes(item.ageMinutes)}</p>
                 <p className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{item.orderStatus}</p>
                 {board.canAnnotateBarriers && item.encounterLinked ? <BarrierAnnotationDrawer item={item} reasons={board.barrierReasons} onSaved={() => query.refetch()} /> : null}
               </div>

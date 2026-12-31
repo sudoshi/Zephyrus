@@ -5,6 +5,7 @@ import PageContentLayout from '@/Components/Common/PageContentLayout';
 import { SourceFreshnessBadge } from '@/Components/Ancillary';
 import { useBloodBankReadiness } from '@/features/lab/hooks';
 import { bloodBankReadinessSchema, type BloodBankCaseGate, type BloodBankReadiness } from '@/features/lab/schemas';
+import { formatDurationMinutes } from '@/lib/duration';
 
 const STATE_STYLE = {
   normal: 'border-healthcare-success/40 bg-healthcare-success/10 text-healthcare-success dark:text-healthcare-success-dark',
@@ -24,7 +25,7 @@ const GATE_STYLE = {
 
 const words = (value: string) => value.replaceAll('_', ' ');
 const label = (value: string) => { const text = words(value).replace(/\bmtp\b/, 'MTP'); return text.charAt(0).toUpperCase() + text.slice(1); };
-const startLabel = (minutes: number) => minutes >= 0 ? `${minutes} min to start` : `${Math.abs(minutes)} min past planned start`;
+const startLabel = (minutes: number) => minutes >= 0 ? `${formatDurationMinutes(minutes)} to start` : `${formatDurationMinutes(Math.abs(minutes))} past planned start`;
 const time = (value: string | null) => value ? new Date(value).toLocaleString() : 'Not asserted';
 
 function GateCard({ gate }: { gate: BloodBankCaseGate }) {

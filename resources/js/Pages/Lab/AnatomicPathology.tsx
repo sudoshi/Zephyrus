@@ -6,9 +6,10 @@ import { SourceFreshnessBadge } from '@/Components/Ancillary';
 import FrozenSectionTimer from '@/Components/Lab/FrozenSectionTimer';
 import { useAnatomicPathology } from '@/features/lab/hooks';
 import { anatomicPathologySchema, type AnatomicPathology as Contract } from '@/features/lab/schemas';
+import { formatDurationMinutes } from '@/lib/duration';
 
 const words = (value: string) => value.replaceAll('_', ' ');
-const duration = (minutes: number | null) => minutes === null ? 'Complete' : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+const duration = (minutes: number | null) => minutes === null ? 'Complete' : minutes < 60 ? `${formatDurationMinutes(minutes)}` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 const time = (value: string | null) => value ? new Date(value).toLocaleString() : 'Not asserted';
 const STATE = {
   normal: 'border-healthcare-success/40 bg-healthcare-success/10 text-healthcare-success dark:text-healthcare-success-dark',

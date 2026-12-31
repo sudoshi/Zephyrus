@@ -4,6 +4,7 @@ import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
 import { SourceFreshnessBadge } from '@/Components/Ancillary';
 import { usePharmacyControlled } from '@/features/pharmacy/hooks';
+import { formatDurationMinutes } from '@/lib/duration';
 import {
   pharmacyControlledSchema,
   type PharmacyControlled,
@@ -39,7 +40,7 @@ const AGING_META = {
 
 const stamp = (value: string | null) => value === null ? '—' : new Date(value).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const pct = (value: number | null) => value === null ? '—' : `${value}%`;
-const durationLabel = (minutes: number | null) => minutes === null ? '—' : minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
+const durationLabel = (minutes: number | null) => minutes === null ? '—' : formatDurationMinutes(minutes);
 
 function RateBadge({ status, kind }: { status: PharmacyControlledRateStatus; kind: string }) {
   const meta = RATE_META[status];
