@@ -95,7 +95,7 @@ const GAUGE_BANDS: Record<string, RadialGaugeBand[]> = {
 };
 
 // The ring center shows the tile's own display, EXCEPT for duration gauges:
-// a formatted duration ("1 hr 15 min 0 sec") overflows an 84px ring, so a
+// a formatted duration ("1 hr 15 min") overflows an 84px ring, so a
 // minute-unit gauge renders a compact "75m" center while the tile/drill keep
 // the full display. Everything else (%, counts, scores) uses display verbatim.
 function gaugeCenter(metric: CockpitMetricValue): string | undefined {

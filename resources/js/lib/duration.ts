@@ -9,8 +9,9 @@ function finiteNumber(value: number | null | undefined): number | null {
 }
 
 /**
- * Render elapsed time without decimal units. Values are rounded once, at the
- * whole-second boundary, then decomposed into hours, minutes, and seconds.
+ * A duration measured in seconds. Under a minute it keeps its seconds, because
+ * that is all there is to show ("12 sec ago"); from a minute up it follows the
+ * operational format and drops them.
  */
 export function formatDurationSeconds(
   value: number | null | undefined,
@@ -20,17 +21,9 @@ export function formatDurationSeconds(
   if (numeric === null) return unavailable;
 
   const totalSeconds = Math.round(Math.abs(numeric));
-  const negative = numeric < 0 && totalSeconds > 0;
-  const hours = Math.floor(totalSeconds / 3_600);
-  const minutes = Math.floor((totalSeconds % 3_600) / 60);
-  const seconds = totalSeconds % 60;
-  const parts: string[] = [];
+  if (totalSeconds < 60) return `${numeric < 0 && totalSeconds > 0 ? '-' : ''}${totalSeconds} sec`;
 
-  if (hours > 0) parts.push(`${hours} hr`);
-  if (hours > 0 || minutes > 0) parts.push(`${minutes} min`);
-  parts.push(`${seconds} sec`);
-
-  return `${negative ? '-' : ''}${parts.join(' ')}`;
+  return formatDurationMinutes((numeric < 0 ? -totalSeconds : totalSeconds) / 60, unavailable);
 }
 
 /**
@@ -59,13 +52,36 @@ export function formatCoarseDurationSeconds(
   return `${sign}${minutes} min`;
 }
 
+/** Hours stop being readable past three days; the design rule caps them there. */
+const MAX_HOURS_SHOWN = 72;
+
+/**
+ * The one duration format for operational screens (DESIGN.md): whole minutes,
+ * `45 min`, `6 hr 10 min`, `12 days`. Never seconds, never hours past 72. A
+ * measured duration under half a minute reads `<1 min` so it is not mistaken
+ * for zero.
+ */
 export function formatDurationMinutes(
   value: number | null | undefined,
   unavailable = 'N/A',
 ): string {
   const numeric = finiteNumber(value);
+  if (numeric === null) return unavailable;
 
-  return numeric === null ? unavailable : formatDurationSeconds(numeric * 60, unavailable);
+  const totalMinutes = Math.round(Math.abs(numeric));
+  if (totalMinutes === 0) return numeric === 0 ? '0 min' : '<1 min';
+
+  const sign = numeric < 0 ? '-' : '';
+  const totalHours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  if (totalHours > MAX_HOURS_SHOWN) {
+    const days = Math.floor(totalHours / 24);
+    const hours = totalHours % 24;
+    return `${sign}${days} days${hours > 0 ? ` ${hours} hr` : ''}`;
+  }
+  if (totalHours > 0) return `${sign}${totalHours} hr${minutes > 0 ? ` ${minutes} min` : ''}`;
+  return `${sign}${minutes} min`;
 }
 
 export function formatDurationHours(
@@ -74,7 +90,7 @@ export function formatDurationHours(
 ): string {
   const numeric = finiteNumber(value);
 
-  return numeric === null ? unavailable : formatDurationSeconds(numeric * 3_600, unavailable);
+  return numeric === null ? unavailable : formatDurationMinutes(numeric * 60, unavailable);
 }
 
 /** Return null when a unit is not an elapsed-time unit. */

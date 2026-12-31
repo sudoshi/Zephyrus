@@ -139,8 +139,9 @@ final class PathologyDemoGenerator extends AbstractAncillaryDemoGenerator
             ->leftJoin('prod.or_logs as l', fn ($join) => $join->on('l.case_id', '=', 'c.case_id')->where('l.is_deleted', false))
             ->where('c.is_deleted', false)->whereDate('c.surgery_date', $operatingDate)
             ->orderBy('c.scheduled_start_time')->orderBy('c.case_id')
-            ->get(['c.case_id', 'c.scheduled_duration', 'l.or_in_time', 'l.or_out_time', 'l.procedure_start_time']);
+            ->get(['c.case_id', 'c.scheduled_start_time', 'c.scheduled_duration', 'l.or_in_time', 'l.or_out_time', 'l.procedure_start_time']);
         $periop = app(PerioperativeClock::class);
+        $rows = $periop->replay($rows);
         $at = $periop->forDay(Carbon::parse($clock->anchor()), Carbon::parse($operatingDate)->startOfDay(), $rows);
         $inRoom = $rows
             ->filter(fn (object $row): bool => $periop->stateOf($row, $at)['phase'] === PerioperativeClock::PHASE_PROCEDURE)

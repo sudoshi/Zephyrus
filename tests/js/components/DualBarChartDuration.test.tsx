@@ -44,12 +44,12 @@ describe('DualBarChart duration formatting', () => {
     render(<DualBarChart data={{ ENT: { room: 61.5, procedure: 45.25 } }} />);
 
     expect(screen.getByTestId('duration-axis')).toHaveAttribute('data-label', 'Duration');
-    expect(screen.getAllByText('1 hr 1 min 30 sec')).toHaveLength(2);
-    expect(screen.getByText('(+16 min 30 sec)')).toBeInTheDocument();
-    expect(screen.getByText('45 min 15 sec')).toBeInTheDocument();
-    expect(screen.getByText('(+15 min 15 sec)')).toBeInTheDocument();
-    expect(screen.getByText('1 hr 46 min 45 sec')).toBeInTheDocument();
-    expect(screen.getByText('Target: 45 min 0 sec')).toBeInTheDocument();
-    expect(screen.getByText('Target: 30 min 0 sec')).toBeInTheDocument();
+    expect(screen.getAllByText('1 hr 2 min')).toHaveLength(2);
+    expect(screen.getByText('(+17 min)')).toBeInTheDocument();
+    expect(screen.getByText('45 min')).toBeInTheDocument();
+    expect(screen.getByText('(+15 min)')).toBeInTheDocument();
+    expect(screen.getByText('1 hr 47 min')).toBeInTheDocument();
+    expect(screen.getByText('Target: 45 min')).toBeInTheDocument();
+    expect(screen.getByText('Target: 30 min')).toBeInTheDocument();
   });
 });
