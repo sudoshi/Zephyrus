@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { Head, router } from '@inertiajs/react';
 import {
     ComposedChart,
@@ -14,11 +15,76 @@ import {
 } from 'recharts';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
-import DateRangeSelector from '@/Components/Common/DateRangeSelector';
-import LineChart from '@/Components/Dashboard/Charts/LineChart';
 import { BarChart } from '@/Components/Dashboard/Charts/BarChart';
+import { chartToken } from '@/Components/Dashboard/Charts/chartTokens';
 import { Section, MetricGrid, Panel, EmptyState, metric } from '@/Components/system';
-import { useDarkMode, HEALTHCARE_COLORS } from '@/hooks/useDarkMode';
+import type { StatusLevel } from '@/Components/system';
+import { useDarkMode } from '@/hooks/useDarkMode';
+
+interface ForecastPoint {
+    label: string;
+    type: 'historical' | 'forecast';
+    actual?: number | null;
+    forecast?: number | null;
+    lower?: number | null;
+    upper?: number | null;
+}
+
+interface ForecastMetrics {
+    predictedUtilization: number;
+    predictedUtilizationTrend: number;
+    predictionRange: number;
+    projectedCaseVolume: number;
+    projectedCaseTrend: number;
+    bottleneckRisk: string;
+    bottleneckRiskLevel: string;
+    targetUtilization: number;
+    timeframe: string;
+}
+
+interface Forecast {
+    metrics: ForecastMetrics;
+    series: ForecastPoint[];
+    factors: Array<{ name: string; impact: number }>;
+    hasData: boolean;
+}
+
+const STATUS_LEVELS: readonly StatusLevel[] = ['critical', 'warning', 'success', 'info', 'neutral'];
+
+const isStatusLevel = (value: string): value is StatusLevel =>
+    (STATUS_LEVELS as readonly string[]).includes(value);
+
+interface ForecastTooltipProps {
+    active?: boolean;
+    payload?: Array<{ payload: ForecastPoint }>;
+    label?: string;
+}
+
+// Recharts fills these props in when it clones the element.
+const ForecastTooltip = ({ active, payload, label }: ForecastTooltipProps) => {
+    if (!active || !payload || payload.length === 0) return null;
+    const datum = payload[0].payload;
+    return (
+        <div
+            className="p-3 rounded-lg border shadow-lg bg-healthcare-surface dark:bg-healthcare-surface-dark border-healthcare-border dark:border-healthcare-border-dark"
+        >
+            <p className="text-sm font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
+                {label}
+            </p>
+            <div className="mt-1 space-y-0.5 text-sm tabular-nums text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+                {datum.actual != null && <p>Actual: {datum.actual}%</p>}
+                {datum.forecast != null && datum.actual == null && (
+                    <>
+                        <p>Forecast: {datum.forecast}%</p>
+                        <p>
+                            Range: {datum.lower}% – {datum.upper}%
+                        </p>
+                    </>
+                )}
+            </div>
+        </div>
+    );
+};
 
 // Utilization Forecast rebuilt on the gold-standard design system: the KPI wall is
 // one MetricGrid of KpiTiles (status + target + forecast sparkline), the forecast
@@ -26,20 +92,16 @@ import { useDarkMode, HEALTHCARE_COLORS } from '@/hooks/useDarkMode';
 // the Section actions slot. Values are server-computed; empty states render rather
 // than fabricating data.
 
-const EMPTY_FORECAST = {
+const EMPTY_FORECAST: Forecast = {
     metrics: {
         predictedUtilization: 0,
         predictedUtilizationTrend: 0,
-        currentUtilization: 0,
-        confidence: 0,
         predictionRange: 0,
-        historicalAccuracy: 0,
         projectedCaseVolume: 0,
         projectedCaseTrend: 0,
         bottleneckRisk: 'Unknown',
         bottleneckRiskLevel: 'info',
         targetUtilization: 80,
-        horizonMonths: 1,
         timeframe: 'month',
     },
     series: [],
@@ -47,42 +109,35 @@ const EMPTY_FORECAST = {
     hasData: false,
 };
 
-const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
+const UtilizationForecast = ({ forecast = EMPTY_FORECAST }: { forecast?: Forecast }) => {
     const { metrics, series, factors, hasData } = forecast;
     const [isDarkMode] = useDarkMode();
-    const themeColors = HEALTHCARE_COLORS[isDarkMode ? 'dark' : 'light'];
+    const themeColors = {
+        border: chartToken('border', isDarkMode),
+        text: chartToken('text-secondary', isDarkMode),
+        surface: chartToken('surface', isDarkMode),
+        info: chartToken('info', isDarkMode),
+        success: chartToken('success', isDarkMode),
+        warning: chartToken('warning', isDarkMode),
+    };
     const [selectedTimeframe, setSelectedTimeframe] = useState(metrics.timeframe || 'month');
 
-    const onTimeframeChange = (event) => {
+    const onTimeframeChange = (event: ChangeEvent<HTMLSelectElement>) => {
         const value = event.target.value;
         setSelectedTimeframe(value);
-        router.reload({
-            data: { timeframe: value },
-            only: ['forecast'],
-            preserveState: true,
-            preserveScroll: true,
-        });
+        // A reload always keeps state and scroll position.
+        router.reload({ data: { timeframe: value }, only: ['forecast'] });
     };
 
-    // Forecast-only points for the project LineChart (hasSingleValue format).
-    const intervalData = useMemo(
-        () =>
-            series
-                .filter((point) => point.type === 'forecast')
-                .map((point) => ({ month: point.label, value: point.forecast })),
-        [series],
-    );
+    const forecastPeriods = useMemo(() => series.filter((point) => point.type === 'forecast'), [series]);
 
     // Real predicted-utilization trajectory from the forecast series (actual where
     // present, otherwise forecast). Only emitted when ≥2 points exist.
     const utilizationTrajectory = useMemo(() => {
-        const pts = (series || [])
-            .map((p) => {
-                const v = p.actual ?? p.forecast;
-                return typeof v === 'number' ? v : null;
-            })
-            .filter((v) => v !== null);
-        return pts.length >= 2 ? pts : null;
+        const points = series
+            .map((point) => point.actual ?? point.forecast)
+            .filter((value): value is number => typeof value === 'number');
+        return points.length >= 2 ? points : null;
     }, [series]);
 
     // Contributing-factor weights as a horizontal chart.js bar chart.
@@ -93,8 +148,8 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
                 {
                     label: 'Relative impact',
                     data: factors.map((factor) => factor.impact),
-                    backgroundColor: 'rgba(96, 165, 250, 0.55)',
-                    borderColor: 'rgb(96, 165, 250)',
+                    backgroundColor: 'rgba(var(--color-healthcare-info), 0.55)',
+                    borderColor: 'rgb(var(--color-healthcare-info))',
                     borderWidth: 1,
                     borderRadius: 4,
                 },
@@ -103,38 +158,11 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
         [factors],
     );
 
-    const ForecastTooltip = ({ active, payload, label }) => {
-        if (!active || !payload || payload.length === 0) return null;
-        const datum = payload[0].payload;
-        return (
-            <div
-                className="p-3 rounded-lg border shadow-lg bg-healthcare-surface dark:bg-healthcare-surface-dark border-healthcare-border dark:border-healthcare-border-dark"
-            >
-                <p className="text-sm font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                    {label}
-                </p>
-                <div className="mt-1 space-y-0.5 text-sm tabular-nums text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                    {datum.actual != null && <p>Actual: {datum.actual}%</p>}
-                    {datum.forecast != null && datum.actual == null && (
-                        <>
-                            <p>Forecast: {datum.forecast}%</p>
-                            <p>
-                                Range: {datum.lower}% – {datum.upper}%
-                            </p>
-                        </>
-                    )}
-                </div>
-            </div>
-        );
-    };
-
     const utilTrend = Number(metrics.predictedUtilizationTrend ?? 0);
     const caseTrend = Number(metrics.projectedCaseTrend ?? 0);
     const predictedUtil = Number(metrics.predictedUtilization ?? 0);
     const target = Number(metrics.targetUtilization ?? 80);
-    const riskLevel = ['critical', 'warning', 'success', 'info', 'neutral'].includes(metrics.bottleneckRiskLevel)
-        ? metrics.bottleneckRiskLevel
-        : 'info';
+    const riskLevel: StatusLevel = isStatusLevel(metrics.bottleneckRiskLevel) ? metrics.bottleneckRiskLevel : 'info';
 
     const range = Number(metrics.predictionRange ?? 0);
 
@@ -181,21 +209,16 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
     ];
 
     const horizonControls = (
-        <div className="flex items-center gap-3">
-            <div className="relative">
-                <select
-                    value={selectedTimeframe}
-                    onChange={onTimeframeChange}
-                    aria-label="Forecast horizon"
-                    className="appearance-none rounded-md border-healthcare-border bg-healthcare-surface py-1.5 pl-7 pr-3 text-xs transition-colors duration-300 hover:border-healthcare-info dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark dark:hover:border-healthcare-info-dark"
-                >
-                    <option value="month">Next Month</option>
-                    <option value="quarter">Next Quarter</option>
-                    <option value="year">Next Year</option>
-                </select>
-            </div>
-            <DateRangeSelector />
-        </div>
+        <select
+            value={selectedTimeframe}
+            onChange={onTimeframeChange}
+            aria-label="Forecast horizon"
+            className="rounded-md border border-healthcare-border-control bg-healthcare-well py-1.5 pl-3 pr-8 text-xs text-healthcare-text-primary shadow-inset dark:border-healthcare-border-control-dark dark:bg-healthcare-well-dark dark:text-healthcare-text-primary-dark"
+        >
+            <option value="month">Next Month</option>
+            <option value="quarter">Next Quarter</option>
+            <option value="year">Next Year</option>
+        </select>
     );
 
     return (
@@ -204,6 +227,7 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
             <PageContentLayout
                 title="Utilization Forecast"
                 subtitle="Predict future OR utilization patterns and trends"
+                headerContent={null}
             >
                 <div className="flex flex-col gap-5">
                     <Section
@@ -230,8 +254,8 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
                                         >
                                             <defs>
                                                 <linearGradient id="forecastBand" x1="0" y1="0" x2="0" y2="1">
-                                                    <stop offset="0%" stopColor="var(--healthcare-info)" stopOpacity={0.22} />
-                                                    <stop offset="100%" stopColor="var(--healthcare-info)" stopOpacity={0.04} />
+                                                    <stop offset="0%" stopColor={themeColors.info} stopOpacity={0.22} />
+                                                    <stop offset="100%" stopColor={themeColors.info} stopOpacity={0.04} />
                                                 </linearGradient>
                                             </defs>
                                             <CartesianGrid
@@ -249,18 +273,18 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
                                                 tick={{ fill: themeColors.text, fontSize: 12 }}
                                                 tickLine={false}
                                                 width={44}
-                                                tickFormatter={(value) => `${value}%`}
+                                                tickFormatter={(value: number) => `${value}%`}
                                             />
                                             <Tooltip content={<ForecastTooltip />} />
                                             <Legend wrapperStyle={{ fontSize: '12px', color: themeColors.text }} />
                                             <ReferenceLine
                                                 y={metrics.targetUtilization}
-                                                stroke="var(--healthcare-warning)"
+                                                stroke={themeColors.warning}
                                                 strokeDasharray="4 4"
                                                 label={{
                                                     value: `Target ${metrics.targetUtilization}%`,
                                                     position: 'right',
-                                                    fill: 'var(--healthcare-warning)',
+                                                    fill: themeColors.warning,
                                                     fontSize: 12,
                                                 }}
                                             />
@@ -278,7 +302,8 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
                                                 type="monotone"
                                                 dataKey="lower"
                                                 stroke="none"
-                                                fill={isDarkMode ? '#0E0E11' : '#FFFFFF'}
+                                                fill={themeColors.surface}
+                                                fillOpacity={1}
                                                 connectNulls
                                                 legendType="none"
                                                 isAnimationActive={false}
@@ -288,7 +313,7 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
                                                 type="monotone"
                                                 dataKey="actual"
                                                 name="Actual"
-                                                stroke="var(--healthcare-info)"
+                                                stroke={themeColors.info}
                                                 strokeWidth={2.5}
                                                 dot={{ r: 3 }}
                                                 activeDot={{ r: 5 }}
@@ -300,7 +325,7 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
                                                 type="monotone"
                                                 dataKey="forecast"
                                                 name="Forecast"
-                                                stroke="var(--healthcare-success)"
+                                                stroke={themeColors.success}
                                                 strokeWidth={2.5}
                                                 strokeDasharray="5 4"
                                                 dot={{ r: 3 }}
@@ -321,16 +346,30 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
                         <Section
                             title="Prediction intervals"
                             icon="heroicons:chart-bar-square"
-                            summary="Projected OR utilization by forecast period"
+                            summary="Projected utilization and its range, by forecast period"
                         >
                             <Panel className="p-4">
-                                {intervalData.length > 0 ? (
-                                    <LineChart
-                                        data={intervalData}
-                                        height={350}
-                                        target={metrics.targetUtilization}
-                                        ariaLabel="Projected OR utilization by forecast period"
-                                    />
+                                {forecastPeriods.length > 0 ? (
+                                    <table className="w-full text-left text-sm tabular-nums">
+                                        <thead>
+                                            <tr className="border-b border-healthcare-border last:border-b-0 dark:border-healthcare-border-dark">
+                                                <th scope="col" className="px-3 py-2 text-xs font-medium uppercase tracking-wide text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Period</th>
+                                                <th scope="col" className="px-3 py-2 text-xs font-medium uppercase tracking-wide text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark text-right">Forecast</th>
+                                                <th scope="col" className="px-3 py-2 text-xs font-medium uppercase tracking-wide text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark text-right">95% interval</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {forecastPeriods.map((point) => (
+                                                <tr key={point.label} className="border-b border-healthcare-border last:border-b-0 dark:border-healthcare-border-dark">
+                                                    <th scope="row" className="px-3 py-2 text-healthcare-text-primary dark:text-healthcare-text-primary-dark font-medium">{point.label}</th>
+                                                    <td className="px-3 py-2 text-healthcare-text-primary dark:text-healthcare-text-primary-dark text-right">{point.forecast != null ? `${point.forecast}%` : 'Not recorded'}</td>
+                                                    <td className="px-3 py-2 text-healthcare-text-primary dark:text-healthcare-text-primary-dark text-right">
+                                                        {point.lower != null && point.upper != null ? `${point.lower}% to ${point.upper}%` : 'Not recorded'}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
                                 ) : (
                                     <EmptyState message="No forecast periods to display." icon="heroicons:chart-bar-square" />
                                 )}
