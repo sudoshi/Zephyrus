@@ -22,7 +22,7 @@ Everything else — including deployment runbooks and the business plan — file
 | [plans/](./plans/) | Dated initiative and implementation plans, plus their companion evidence | [plans/zephyrus-2.0-beta/](./plans/zephyrus-2.0-beta/) (B0–B8 delivery program) |
 | [devlog/](./devlog/) | Dated execution logs — what was actually built, verified, and merged | Newest first: [governed DRG care pathways](./devlog/DEVLOG-governed-drg-care-pathways-2026-07-22.md) |
 | [audits/](./audits/) | Audits, reviews, and the instruments used to run them | [Comprehensive UX/UI + HFE audit](./audits/ZEPHYRUS_COMPREHENSIVE_UX_UI_HFE_AUDIT_2026-07-17.md) |
-| [guides/](./guides/) | Engineering reference and how-to for contributors | [coding-standards.md](./guides/coding-standards.md) |
+| [guides/](./guides/) | Engineering reference, staff handbooks, and how-to guides | [Staff Handbook & Capability Reference](./guides/handbook/README.md), [coding-standards.md](./guides/coding-standards.md) |
 | [operations/](./operations/) | Runbooks for running, deploying, and releasing the system | [DEPLOY_NOW.md](./operations/DEPLOY_NOW.md) (manual deploy is the only supported path), [DEPLOYMENT_CHECKLIST.md](./operations/DEPLOYMENT_CHECKLIST.md), [DEVELOPMENT-AND-PRODUCTION-RELEASE-RUNBOOK.md](./operations/DEVELOPMENT-AND-PRODUCTION-RELEASE-RUNBOOK.md) |
 | [evidence/](./evidence/) | Acceptance/verification artifacts (screenshots, query output, import logs) | [evidence/ancillary/](./evidence/ancillary/) |
 | [hummingbird/](./hummingbird/) | Mobile companion app: ADRs, API contracts, design tokens, personas | [hummingbird/README.md](./hummingbird/README.md) |
