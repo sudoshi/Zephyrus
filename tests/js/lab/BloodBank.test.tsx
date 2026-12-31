@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import BloodBank from '@/Pages/Lab/BloodBank';
 import BloodBankGate from '@/Components/Lab/BloodBankGate';
@@ -72,7 +72,11 @@ describe('Blood Bank Readiness', () => {
     render(<BloodBank bloodBank={payload()} />);
     expect(screen.getByRole('heading', { name: 'Blood Bank Readiness' })).toBeInTheDocument();
     expect(screen.getByText(/OR start is blocked until requested units are crossmatch ready/)).toBeInTheDocument();
-    expect(screen.getByText(/No active blood-product requirement is recorded/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Needs action (2)' })).toBeInTheDocument();
+    const noRequirement = screen.getByText('No blood requirement').closest('details') as HTMLElement;
+    expect(noRequirement).not.toHaveAttribute('open');
+    expect(within(noRequirement).getByText('OR case 18')).toBeInTheDocument();
+    expect(within(noRequirement).queryByText('OR case 17')).not.toBeInTheDocument();
     expect(screen.getByText('MTP operational state')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/read-only operational signal, not an activation, allocation, or closure command/i);
     expect(screen.queryByRole('button', { name: /allocate|issue product|activate mtp|close mtp/i })).not.toBeInTheDocument();
@@ -97,6 +101,32 @@ describe('Blood Bank Readiness', () => {
   it('says so in the case journey when no Blood Bank gate was recorded', () => {
     render(<CareJourneyCard procedure={{ provider: 'Dr. Demo', status: 'Pre-Op', patient: 'Demo patient', specialty: 'General Surgery', location: 'OR 2', phase: 'Pre-Op', resourceStatus: 'On Time', type: 'Procedure', startTime: '14:30', expectedDuration: 90, journey: 20, bloodBankGate: null }} measurements={[]} onClose={vi.fn()} />);
     expect(screen.getByText('Blood Bank readiness').closest('section')).toHaveTextContent('Not recorded');
+  });
+
+  it('folds ready cases into a counted list and says when nothing is waiting', () => {
+    const readyGate = gate({ caseId: 20, caseLabel: 'OR case 20', state: 'ready', ready: true, blocking: false, units: { requested: 2, allocated: 2, issued: 0 } });
+    render(<BloodBank bloodBank={payload({ data: [readyGate], summary: { cases: 1, required: 1, blocked: 0, ready: 1, notApplicable: 0, unknown: 0, mtpActive: 0 } })} />);
+    expect(screen.getByText('No case is waiting on blood products.')).toBeInTheDocument();
+    const ready = screen.getByText('OR case 20').closest('details') as HTMLElement;
+    expect(ready.querySelector('summary')).toHaveTextContent('Ready (1)');
+    expect(within(ready).getByText('OR case 20')).toBeInTheDocument();
+    expect(within(ready).getByText(/2\/2 allocated · 0 issued · 30 min to start/)).toBeInTheDocument();
+  });
+
+  it('does not count a case with no product requested as needing action on a stale feed', () => {
+    const unknownNoNeed = gate({ caseId: 21, caseLabel: 'OR case 21', state: 'unknown', required: false, blocking: false, units: { requested: 0, allocated: 0, issued: 0 }, productClasses: [], requests: [], requestCount: 0 });
+    const unknownNeeded = gate({ caseId: 22, caseLabel: 'OR case 22', state: 'unknown', blocking: false });
+    render(<BloodBank bloodBank={payload({ state: 'stale', data: [unknownNoNeed, unknownNeeded], summary: { cases: 2, required: 1, blocked: 0, ready: 0, notApplicable: 0, unknown: 2, mtpActive: 0 } })} />);
+    expect(screen.getByRole('heading', { name: 'Needs action (1)' })).toBeInTheDocument();
+    expect(screen.getByText('OR case 21').closest('details')?.querySelector('summary')).toHaveTextContent('No blood requirement (1)');
+    expect(screen.getByText('OR case 22').closest('details')).toBeNull();
+  });
+
+  it('shows every matching case in full when a state filter is applied', () => {
+    const base = payload();
+    render(<BloodBank bloodBank={payload({ filters: { ...base.filters, state: 'not_applicable' }, data: base.data.filter((row) => row.state === 'not_applicable') })} />);
+    expect(screen.getByText(/No active blood-product requirement is recorded/)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Needs action/ })).not.toBeInTheDocument();
   });
 
   it('renders stale unknown and filtered-empty contracts honestly', () => {
