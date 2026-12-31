@@ -106,7 +106,8 @@ export default function Resources({
                 {
                     label: 'Capacity',
                     data: capacityChart.capacity,
-                    backgroundColor: 'rgb(var(--color-healthcare-info))',
+                    // Neutral beside the demand series: two blues read as one.
+                    backgroundColor: 'rgb(var(--color-healthcare-text-secondary))',
                     borderRadius: 4,
                     maxBarThickness: 28,
                 },
