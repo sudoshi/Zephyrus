@@ -31,6 +31,26 @@ export const statusLabels: Record<TransportStatus, string> = {
   failed: 'Failed',
 };
 
+/** Outcomes that end or interrupt a move; each asks for a reason. */
+const STOPPING: TransportStatus[] = ['patient_not_ready', 'escalated', 'failed', 'canceled'];
+
+/** What the button does, as opposed to the state it leads to. */
+export const actionLabels: Record<TransportStatus, string> = {
+  ...statusLabels,
+  dispatched: 'Dispatch',
+  arrived_pickup: 'Arrive at pickup',
+  patient_ready: 'Patient ready',
+  patient_not_ready: 'Patient not ready…',
+  picked_up: 'Pick up',
+  en_route: 'Start en route',
+  arrived_destination: 'Arrive at destination',
+  handoff_started: 'Start handoff',
+  completed: 'Complete',
+  canceled: 'Cancel request…',
+  escalated: 'Escalate…',
+  failed: 'Mark failed…',
+};
+
 export function priorityClass(priority: TransportPriority): string {
   if (priority === 'stat') return 'bg-healthcare-critical/10 text-healthcare-critical dark:bg-healthcare-critical/20 dark:text-healthcare-critical-dark';
   if (priority === 'urgent') return 'bg-healthcare-warning/10 text-healthcare-warning dark:bg-healthcare-warning/20 dark:text-healthcare-warning-dark';
@@ -82,6 +102,11 @@ export function TransportRequestRow({
   const canMove = request.permissions.can_assign
     || request.permissions.can_handoff
     || request.allowed_transitions.length > 0;
+  // The next step in the move is one click. Ending or escalating a request is
+  // kept behind a disclosure so it is never beside the step being taken.
+  const transitions = request.allowed_transitions.filter((status) => status !== 'assigned' && status !== 'handoff_complete');
+  const forward = transitions.filter((status) => !STOPPING.includes(status));
+  const stopping = transitions.filter((status) => STOPPING.includes(status));
   const slaLabel = request.sla.minutes_until_due === null
     ? request.sla.label
     : formatRelativeDurationMinutes(request.sla.minutes_until_due);
@@ -130,33 +155,22 @@ export function TransportRequestRow({
                 <UserPlus className="h-4 w-4" /> Assign
               </button>
             )}
-            {onStatus && request.allowed_transitions
-              .filter((status) => status !== 'assigned' && status !== 'handoff_complete')
-              .map((status) => {
-                const destructive = ['canceled', 'failed'].includes(status);
-                const positive = status === 'completed';
-                const Icon = status === 'completed'
-                  ? CheckCircle2
-                  : status === 'canceled' || status === 'failed'
-                    ? XCircle
-                    : status === 'dispatched'
-                      ? Send
-                      : Play;
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => onStatus(request, status)}
-                    className={positive
-                      ? 'inline-flex items-center gap-1 rounded-md bg-healthcare-success px-3 py-1.5 text-sm font-medium text-white hover:bg-healthcare-success/90'
-                      : destructive
-                        ? 'inline-flex items-center gap-1 rounded-md border border-healthcare-critical/30 px-3 py-1.5 text-sm font-medium text-healthcare-critical hover:bg-healthcare-critical/10 dark:border-healthcare-critical/40 dark:text-healthcare-critical-dark dark:hover:bg-healthcare-critical/20'
-                        : 'inline-flex items-center gap-1 rounded-md border border-healthcare-border px-3 py-1.5 text-sm font-medium hover:bg-healthcare-hover dark:border-healthcare-border-dark dark:hover:bg-healthcare-hover-dark'}
-                  >
-                    <Icon className="h-4 w-4" /> {statusLabels[status]}
-                  </button>
-                );
-              })}
+            {onStatus && forward.map((status) => {
+              const positive = status === 'completed';
+              const Icon = positive ? CheckCircle2 : status === 'dispatched' ? Send : Play;
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => onStatus(request, status)}
+                  className={positive
+                    ? 'inline-flex items-center gap-1 rounded-md bg-healthcare-success px-3 py-1.5 text-sm font-medium text-white hover:bg-healthcare-success/90'
+                    : 'inline-flex items-center gap-1 rounded-md border border-healthcare-border px-3 py-1.5 text-sm font-medium hover:bg-healthcare-hover dark:border-healthcare-border-dark dark:hover:bg-healthcare-hover-dark'}
+                >
+                  <Icon className="h-4 w-4" /> {actionLabels[status]}
+                </button>
+              );
+            })}
             {onHandoff && request.permissions.can_handoff ? (
               <button
                 type="button"
@@ -165,6 +179,25 @@ export function TransportRequestRow({
               >
                 <CheckCircle2 className="h-4 w-4" /> Structured handoff
               </button>
+            ) : null}
+            {onStatus && stopping.length > 0 ? (
+              <details className="relative">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-md border border-healthcare-border px-3 py-1.5 text-sm font-medium text-healthcare-text-secondary hover:bg-healthcare-hover dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark dark:hover:bg-healthcare-hover-dark">
+                  Stop or escalate
+                </summary>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {stopping.map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      onClick={() => onStatus(request, status)}
+                      className={'inline-flex items-center gap-1 rounded-md border border-healthcare-critical/30 px-3 py-1.5 text-sm font-medium text-healthcare-critical hover:bg-healthcare-critical/10 dark:border-healthcare-critical/40 dark:text-healthcare-critical-dark dark:hover:bg-healthcare-critical/20'}
+                    >
+                      <XCircle className="h-4 w-4" /> {actionLabels[status]}
+                    </button>
+                  ))}
+                </div>
+              </details>
             ) : null}
           </div>
         )}
@@ -234,23 +267,35 @@ export function TransportRequestRow({
   );
 }
 
-export function EmptyTransportState({ onCreate }: { onCreate: () => void }) {
+/**
+ * An empty worklist. A sample request is offered only on a synthetic source:
+ * on a real feed an empty list is simply empty, never a cue to invent a move.
+ */
+export function EmptyTransportState({ onCreate }: { onCreate?: () => void }) {
   return (
     <div className="rounded-md border border-dashed border-healthcare-border p-6 text-center dark:border-healthcare-border-dark">
       <Clock3 className="mx-auto h-8 w-8 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark" />
       <h3 className="mt-3 text-lg/[22px] font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
         No active transport requests
       </h3>
-      <p className="mx-auto mt-1 max-w-xl text-sm/[18px] text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-        Create a request to exercise the command workflow: assign, dispatch, track movement, and complete the transport.
-      </p>
-      <button
-        type="button"
-        onClick={onCreate}
-        className="mt-4 rounded-md bg-healthcare-primary px-4 py-2 text-sm/[18px] font-semibold text-white hover:opacity-90"
-      >
-        Create sample request
-      </button>
+      {onCreate ? (
+        <>
+          <p className="mx-auto mt-1 max-w-xl text-sm/[18px] text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+            This is demonstration data. Create a sample request to try the workflow: assign, dispatch, track movement and complete.
+          </p>
+          <button
+            type="button"
+            onClick={onCreate}
+            className="mt-4 rounded-md border border-healthcare-border px-3 py-1.5 text-sm/[18px] font-medium hover:bg-healthcare-hover dark:border-healthcare-border-dark dark:hover:bg-healthcare-hover-dark"
+          >
+            Create sample request (demo)
+          </button>
+        </>
+      ) : (
+        <p className="mx-auto mt-1 max-w-xl text-sm/[18px] text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
+          New requests appear here as they are raised.
+        </p>
+      )}
     </div>
   );
 }
