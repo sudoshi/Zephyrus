@@ -347,6 +347,9 @@ export function NivoThemeProvider({ children, isDarkMode: propIsDarkMode }) {
  * above never reaches them. Charts get this through the themed exports in
  * `ui/charts/nivo`.
  */
+/** The app chart theme for a theme, for callers that already know which is active. */
+export const nivoThemeFor = (isDarkMode) => (isDarkMode ? nivoDarkTheme : nivoLightTheme);
+
 export function useNivoTheme() {
   const { isDarkMode } = useDarkMode();
   return isDarkMode ? nivoDarkTheme : nivoLightTheme;
