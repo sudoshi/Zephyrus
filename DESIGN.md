@@ -257,8 +257,10 @@ get smaller captions.
 **The Functional-Label Rule.** Uppercase tracked labels are data labels on
 tiles, columns and axes. They are not decorative eyebrows above sections.
 
-**One duration format.** `6 h 10 min`, `45 min`, `12 days`. Never seconds on
-an operational screen, never hours past 72.
+**One duration format.** `6 hr 10 min`, `45 min`, `12 days`. Never seconds on
+an operational screen, never hours past 72. The one exception is a value
+measured in seconds that is under a minute (`12 sec ago`). `lib/duration.ts`
+is the only place this is implemented.
 
 ## 5. Elevation
 

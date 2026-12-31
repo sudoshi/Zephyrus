@@ -157,7 +157,7 @@ describe('Staffing Office workforce roster', () => {
     expect(screen.queryByText('Active people: 2788')).not.toBeInTheDocument();
   });
 
-  it('renders fractional SLA minutes as hours, minutes, and seconds', () => {
+  it('renders fractional SLA minutes as hours and minutes', () => {
     vi.mocked(useStaffingOverview).mockReturnValue({
       data: {
         ...overview,
@@ -214,7 +214,7 @@ describe('Staffing Office workforce roster', () => {
 
     render(<StaffingOffice />);
 
-    expect(screen.getByText(/1 hr 1 min 31 sec remaining/)).toBeInTheDocument();
+    expect(screen.getByText(/1 hr 2 min remaining/)).toBeInTheDocument();
     expect(screen.queryByText(/61\.516666/)).not.toBeInTheDocument();
   });
 });
