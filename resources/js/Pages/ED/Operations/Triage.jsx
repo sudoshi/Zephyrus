@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Head } from '@inertiajs/react';
 import { Icon } from '@iconify/react';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
@@ -46,6 +46,8 @@ const TONE_BG = {
     success: 'bg-healthcare-success/15 dark:bg-healthcare-success-dark/20',
     info: 'bg-healthcare-info/15 dark:bg-healthcare-info-dark/20',
 };
+
+const IN_TREATMENT = 'In Treatment';
 
 const formatWait = (value) => {
     if (value === null || value === undefined || value === '') return formatDurationMinutes(null);
@@ -165,6 +167,17 @@ export default function Triage({
     };
     const doorToTriage = k.medianDoorToTriage;
 
+    // The board opens on the patients still waiting; those already with a
+    // provider are one click away.
+    const waiting = queue.filter((p) => p.status !== IN_TREATMENT);
+    const [view, setView] = useState(() => (waiting.length > 0 ? 'waiting' : 'all'));
+    const views = [
+        { key: 'waiting', label: 'Waiting', rows: waiting },
+        { key: 'treatment', label: 'In treatment', rows: queue.filter((p) => p.status === IN_TREATMENT) },
+        { key: 'all', label: 'All', rows: queue },
+    ];
+    const visible = views.find((v) => v.key === view)?.rows ?? queue;
+
     const kpiMetrics = [
         metric({
             key: 'in-queue', label: 'In Queue', value: Number(k.inQueue ?? 0), status: 'info',
@@ -211,14 +224,35 @@ export default function Triage({
 
                     <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
                         <Section title="Triage Queue" icon="heroicons:clipboard-document-list"
-                                 summary="Ordered by acuity, then longest wait"
-                                 className="lg:col-span-2">
+                                 summary={`${visible.length} of ${queue.length} patients · by acuity, then longest wait`}
+                                 className="lg:col-span-2"
+                                 actions={queue.length > 0 ? (
+                                     <div className="flex gap-2">
+                                         {views.map((v) => (
+                                             <button
+                                                 key={v.key}
+                                                 type="button"
+                                                 aria-pressed={view === v.key}
+                                                 onClick={() => setView(v.key)}
+                                                 className={`rounded-full border px-3 py-1 text-sm tabular-nums ${
+                                                     view === v.key
+                                                         ? 'border-healthcare-primary bg-healthcare-well text-healthcare-text-primary dark:border-healthcare-primary-dark dark:bg-healthcare-well-dark dark:text-healthcare-text-primary-dark'
+                                                         : 'border-healthcare-border text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark'
+                                                 }`}
+                                             >
+                                                 {v.label} ({v.rows.length})
+                                             </button>
+                                         ))}
+                                     </div>
+                                 ) : undefined}>
                             <Panel className="p-0">
                                 {queue.length === 0 ? (
                                     <EmptyState
                                         message="Triage queue is clear — no patients are currently waiting in the Emergency Department."
                                         icon="heroicons:check-badge"
                                     />
+                                ) : visible.length === 0 ? (
+                                    <EmptyState message="No patients in this view." icon="heroicons:check-badge" />
                                 ) : (
                                     <div className="overflow-x-auto">
                                         <table className="min-w-full divide-y divide-healthcare-border dark:divide-healthcare-border-dark">
@@ -230,7 +264,7 @@ export default function Triage({
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-healthcare-border dark:divide-healthcare-border-dark">
-                                                {queue.map((p) => (
+                                                {visible.map((p) => (
                                                     <tr
                                                         key={p.id}
                                                         className="transition-colors duration-150 hover:bg-healthcare-background dark:hover:bg-healthcare-background-dark"

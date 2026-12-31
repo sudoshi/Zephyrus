@@ -123,9 +123,9 @@ const ResourcePlanning = () => {
 
     return (
         <DashboardLayout>
-            <Head title="Resource Planning - ZephyrusOR" />
+            <Head title="OR Resource Planning" />
             <PageContentLayout
-                title="Resource Planning"
+                title="OR Resource Planning"
                 subtitle="Projected OR demand from recorded case history"
             >
                 <div className="flex flex-col gap-5">
