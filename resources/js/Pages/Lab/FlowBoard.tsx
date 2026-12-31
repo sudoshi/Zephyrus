@@ -7,6 +7,7 @@ import { useLabFlowBoard } from '@/features/lab/hooks';
 import { labFlowBoardSchema, type LabFlowBoard } from '@/features/lab/schemas';
 import BarrierAnnotationDrawer from './BarrierAnnotationDrawer';
 import { formatDurationMinutes } from '@/lib/duration';
+import { codeLabel } from '@/lib/codeLabel';
 
 const STATE_STYLE = {
   normal: 'border-healthcare-success/40 bg-healthcare-success/10 text-healthcare-success dark:text-healthcare-success-dark',
@@ -44,11 +45,11 @@ export default function FlowBoard({ flowBoard }: { flowBoard: LabFlowBoard }) {
   return <DashboardLayout><Head title="Laboratory Flow Board" /><PageContentLayout title="Laboratory Flow Board" subtitle="Current specimen flow, decision impact, callback safety, and pre-analytic quality from governed operational facts" headerContent={<SourceFreshnessBadge value={board.freshness} />}>
     <div className="space-y-4">
       <div role="status" className={`flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm ${STATE_STYLE[board.state]}`}><span>{board.stateMessage}</span><span className="tabular-nums">Generated {new Date(board.generatedAt).toLocaleTimeString()}</span></div>
-      <nav aria-label="Laboratory lenses" className="flex flex-wrap gap-2">{board.filterOptions.lenses.map((lens) => <Link key={lens} href={lensHref(board, lens)} preserveState className={`rounded-md border px-3 py-1.5 text-sm font-medium ${board.filters.lens === lens ? 'border-healthcare-primary bg-healthcare-primary text-white' : 'border-healthcare-border dark:border-healthcare-border-dark'}`}>{lens.replace('_', ' ')}</Link>)}</nav>
+      <nav aria-label="Laboratory lenses" className="flex flex-wrap gap-2">{board.filterOptions.lenses.map((lens) => <Link key={lens} href={lensHref(board, lens)} preserveState className={`rounded-md border px-3 py-1.5 text-sm font-medium ${board.filters.lens === lens ? 'border-healthcare-primary bg-healthcare-primary text-white' : 'border-healthcare-border dark:border-healthcare-border-dark'}`}>{codeLabel(lens)}</Link>)}</nav>
       <form method="get" action="/lab" aria-label="Laboratory filters" className="grid gap-3 rounded-lg border border-healthcare-border bg-healthcare-surface p-4 sm:grid-cols-2 xl:grid-cols-5 dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
         <input type="hidden" name="lens" value={board.filters.lens} />
         {board.filters.source ? <input type="hidden" name="source" value={board.filters.source} /> : null}
-        <label className="text-sm">Priority<select name="priority" defaultValue={board.filters.priority ?? ''} className="mt-1 block w-full rounded-md"><option value="">All priorities</option>{board.filterOptions.priorities.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label className="text-sm">Priority<select name="priority" defaultValue={board.filters.priority ?? ''} className="mt-1 block w-full rounded-md"><option value="">All priorities</option>{board.filterOptions.priorities.map((value) => <option key={value} value={value}>{codeLabel(value)}</option>)}</select></label>
         <label className="text-sm">Test family<select name="testFamily" defaultValue={board.filters.testFamily ?? ''} className="mt-1 block w-full rounded-md"><option value="">All test families</option>{board.filterOptions.testFamilies.map((value) => <option key={value} value={value}>{value.replace('_', ' ')}</option>)}</select></label>
         <label className="text-sm">Shift<select name="shift" defaultValue={board.filters.shift ?? ''} className="mt-1 block w-full rounded-md"><option value="">All shifts</option>{board.filterOptions.shifts.map((value) => <option key={value} value={value}>{value.replace('_', ' ')}</option>)}</select></label>
         <label className="text-sm">Unit<select name="unitId" defaultValue={board.filters.unitId ?? ''} className="mt-1 block w-full rounded-md"><option value="">All units</option>{board.filterOptions.units.map((unit) => <option key={unit.unitId} value={unit.unitId}>{unit.label}</option>)}</select></label>

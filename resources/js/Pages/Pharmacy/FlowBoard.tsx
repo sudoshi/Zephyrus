@@ -8,6 +8,7 @@ import { pharmacyFlowBoardSchema, type PharmacyFlowBoard, type PharmacySepsisTim
 import BarrierAnnotationDrawer from './BarrierAnnotationDrawer';
 import { QueueForecastPanel } from './ForecastPanels';
 import { formatDurationMinutes } from '@/lib/duration';
+import { codeLabel } from '@/lib/codeLabel';
 
 const STATE_STYLE = {
   normal: 'border-healthcare-success/40 bg-healthcare-success/10 text-healthcare-success dark:text-healthcare-success-dark',
@@ -116,16 +117,16 @@ export default function FlowBoard({ flowBoard }: { flowBoard: PharmacyFlowBoard 
     <div className="space-y-4">
       <div role="status" className={`flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm ${STATE_STYLE[board.state]}`}><span>{board.stateMessage}</span><span className="tabular-nums">Generated {new Date(board.generatedAt).toLocaleTimeString()}</span></div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <nav aria-label="Pharmacy lenses" className="flex flex-wrap gap-2">{board.filterOptions.lenses.map((lens) => <Link key={lens} href={lensHref(board, lens)} preserveState className={`rounded-md border px-3 py-1.5 text-sm font-medium ${board.filters.lens === lens ? 'border-healthcare-primary bg-healthcare-primary text-white' : 'border-healthcare-border dark:border-healthcare-border-dark'}`}>{lens.replaceAll('_', ' ')}</Link>)}</nav>
+        <nav aria-label="Pharmacy lenses" className="flex flex-wrap gap-2">{board.filterOptions.lenses.map((lens) => <Link key={lens} href={lensHref(board, lens)} preserveState className={`rounded-md border px-3 py-1.5 text-sm font-medium ${board.filters.lens === lens ? 'border-healthcare-primary bg-healthcare-primary text-white' : 'border-healthcare-border dark:border-healthcare-border-dark'}`}>{codeLabel(lens)}</Link>)}</nav>
         <Link href={forecastHref(board)} preserveState aria-pressed={board.filters.forecast} className={`rounded-md border px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-healthcare-info ${board.filters.forecast ? 'border-healthcare-info bg-healthcare-info text-white' : 'border-healthcare-border dark:border-healthcare-border-dark'}`}>{board.filters.forecast ? 'Hide planning forecast' : 'Show planning forecast'}</Link>
       </div>
       <form method="get" action="/pharmacy" aria-label="Pharmacy filters" className="grid gap-3 rounded-lg border border-healthcare-border bg-healthcare-surface p-4 sm:grid-cols-2 xl:grid-cols-5 dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
         <input type="hidden" name="lens" value={board.filters.lens} />
         {board.filters.source ? <input type="hidden" name="source" value={board.filters.source} /> : null}
         {board.filters.forecast ? <input type="hidden" name="forecast" value="1" /> : null}
-        <label className="text-sm">Priority clock<select name="clockClass" defaultValue={board.filters.clockClass ?? ''} className="mt-1 block w-full rounded-md"><option value="">All clock classes</option>{board.filterOptions.clockClasses.map((value) => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
-        <label className="text-sm">Preparation branch<select name="branch" defaultValue={board.filters.branch ?? ''} className="mt-1 block w-full rounded-md"><option value="">All branches</option>{board.filterOptions.branches.map((value) => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
-        <label className="text-sm">Status<select name="status" defaultValue={board.filters.status ?? ''} className="mt-1 block w-full rounded-md"><option value="">All statuses</option>{board.filterOptions.statuses.map((value) => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
+        <label className="text-sm">Priority clock<select name="clockClass" defaultValue={board.filters.clockClass ?? ''} className="mt-1 block w-full rounded-md"><option value="">All clock classes</option>{board.filterOptions.clockClasses.map((value) => <option key={value} value={value}>{codeLabel(value)}</option>)}</select></label>
+        <label className="text-sm">Preparation branch<select name="branch" defaultValue={board.filters.branch ?? ''} className="mt-1 block w-full rounded-md"><option value="">All branches</option>{board.filterOptions.branches.map((value) => <option key={value} value={value}>{codeLabel(value)}</option>)}</select></label>
+        <label className="text-sm">Status<select name="status" defaultValue={board.filters.status ?? ''} className="mt-1 block w-full rounded-md"><option value="">All statuses</option>{board.filterOptions.statuses.map((value) => <option key={value} value={value}>{codeLabel(value)}</option>)}</select></label>
         <label className="text-sm">Unit<select name="unitId" defaultValue={board.filters.unitId ?? ''} className="mt-1 block w-full rounded-md"><option value="">All units</option>{board.filterOptions.units.map((unit) => <option key={unit.unitId} value={unit.unitId}>{unit.label}</option>)}</select></label>
         <div className="flex items-end"><button type="submit" className="w-full rounded-md bg-healthcare-primary px-3 py-2 text-sm font-semibold text-white">Apply filters</button></div>
       </form>
