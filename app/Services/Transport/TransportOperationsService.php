@@ -5,6 +5,7 @@ namespace App\Services\Transport;
 use App\Models\Transport\TransportEvent;
 use App\Models\Transport\TransportRequest;
 use App\Models\User;
+use App\Services\Demo\FacilityTime;
 use App\Support\Api\JsonMap;
 use App\Support\Operations\DurationFormatter;
 use App\Support\Operations\SourceFreshness;
@@ -139,9 +140,11 @@ class TransportOperationsService
     public function overview(?User $actor = null): array
     {
         $active = TransportRequest::active()->get();
+        $start = now(FacilityTime::zone())->startOfDay();
         $completedToday = TransportEvent::query()
             ->where('event_type', 'transport.completed')
-            ->whereDate('occurred_at', Carbon::today())
+            ->where('occurred_at', '>=', $start->copy()->utc())
+            ->where('occurred_at', '<', $start->copy()->addDay()->utc())
             ->distinct('transport_request_id')
             ->count('transport_request_id');
         $atRisk = $active->filter(fn (TransportRequest $request) => $this->isAtRisk($request))->count();

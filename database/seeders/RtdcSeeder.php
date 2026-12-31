@@ -46,6 +46,14 @@ class RtdcSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->syncInventory();
+        $manifest = app(HospitalManifest::class);
+        $this->retireLegacyUnits($manifest);
+        app(CapabilityTagBackfiller::class)->backfillFromManifest();
+    }
+
+    public function syncInventory(): void
+    {
         $manifest = app(HospitalManifest::class);
         $units = $manifest->units();
 
@@ -66,34 +74,48 @@ class RtdcSeeder extends Seeder
                 ]
             );
 
-            for ($i = 1; $i <= $u['staffed_bed_count']; $i++) {
-                Bed::firstOrCreate(
-                    [
-                        'unit_id' => $unit->unit_id,
-                        'label' => sprintf('%s-%02d', $unit->abbreviation, $i),
-                    ],
-                    [
-                        'status' => 'available',
-                        'isolation_capable' => $i % 8 === 0,
-                    ]
-                );
+            $staffed = (int) $u['staffed_bed_count'];
+            $reserve = (int) ($manifest->facility()['reserve_beds'][$u['abbr']] ?? 0);
+            $beds = Bed::where('unit_id', $unit->unit_id);
+            $missing = $staffed + $reserve - (clone $beds)->where('is_deleted', false)->count();
+            // Some legacy seeds materialized daily ED throughput as live bays.
+            // Retire surplus free bays only, preserving treatment and turnover.
+            if ($u['type'] === 'ed' && $missing < 0) {
+                $surplus = (clone $beds)->where('is_deleted', false)->where('bed_type', 'standard')
+                    ->where('status', 'available')->orderByDesc('bed_id')->limit(-$missing)->pluck('bed_id');
+                if ($surplus->count() !== -$missing) {
+                    throw new \RuntimeException('Insufficient available bays to reconcile the ED roster.');
+                }
+                Bed::whereIn('bed_id', $surplus)->update(['is_deleted' => true]);
             }
-
-            // Adopted legacy units can carry more bed rows than the manifest staffs
-            // (BedTrackingService counts bed ROWS, not staffed_bed_count). Soft-trim
-            // the surplus, available beds only — never an occupied or dirty bed.
-            $live = Bed::where('unit_id', $unit->unit_id)->where('is_deleted', false)->count();
-            $surplus = $live - (int) $u['staffed_bed_count'];
-            if ($surplus > 0) {
-                Bed::where('unit_id', $unit->unit_id)
-                    ->where('is_deleted', false)
-                    ->where('status', 'available')
-                    ->orderByDesc('bed_id')
-                    ->limit($surplus)
-                    ->update(['is_deleted' => true]);
+            for ($i = 1; $missing > 0; $i++) {
+                $label = sprintf('%s-%02d', $unit->abbreviation, $i);
+                $bed = (clone $beds)->where('label', $label)->first();
+                if ($bed && (! $bed->is_deleted || $bed->status !== 'available')) {
+                    continue;
+                }
+                Bed::updateOrCreate(['unit_id' => $unit->unit_id, 'label' => $label], [
+                    'status' => 'available', 'is_deleted' => false, 'isolation_capable' => $i % 8 === 0,
+                ]);
+                $missing--;
+            }
+            // A reserve bed remains in the plant but cannot be assigned as available.
+            $live = (clone $beds)->where('is_deleted', false);
+            $needed = $reserve - (clone $live)->where('bed_type', 'reserve')->count();
+            if ($needed > 0) {
+                $ids = $live->where('bed_type', 'standard')->where('status', 'available')
+                    ->orderByDesc('bed_id')->limit($needed)->pluck('bed_id');
+                if ($ids->count() !== $needed) {
+                    throw new \RuntimeException("Insufficient free beds for {$unit->abbreviation} reserve");
+                }
+                Bed::whereIn('bed_id', $ids)->update(['bed_type' => 'reserve', 'status' => 'blocked']);
             }
         }
 
+    }
+
+    private function retireLegacyUnits(HospitalManifest $manifest): void
+    {
         // Soft-delete any pre-existing units that are NOT in the manifest roster
         // (legacy 'SD', the old single 'ICU', etc.) so the live app shows only the
         // Summit 25. Additive/non-destructive: flips is_deleted, never DROPs rows.
@@ -108,8 +130,5 @@ class RtdcSeeder extends Seeder
             ->update(['is_deleted' => true]);
         $this->reconcileLiveBeds();
 
-        // Seed default capability tags onto the freshly-created beds from each unit's
-        // acuity/service line. Non-destructive: beds already carrying tags are untouched.
-        app(CapabilityTagBackfiller::class)->backfillFromManifest();
     }
 }

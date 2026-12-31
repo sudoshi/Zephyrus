@@ -22,6 +22,8 @@ return [
         'region' => 'Mid-Atlantic',
         'type' => 'Level I Trauma Academic Medical Center',
         'licensed_beds' => 500,
+        'timezone' => 'America/New_York',
+        'reserve_beds' => ['5E' => 4, '5W' => 4, '6E' => 8],
         // P7: physical capacities the cockpit needs as denominators — the
         // manifest owns the building, the fact tables own the patients.
         'discharge_lounge_chairs' => 10,

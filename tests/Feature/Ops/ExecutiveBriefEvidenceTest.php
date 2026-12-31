@@ -68,7 +68,7 @@ final class ExecutiveBriefEvidenceTest extends TestCase
             'is_deleted' => false, 'created_at' => now(), 'updated_at' => now(),
         ], [1, 2]));
 
-        $this->assertSame(['available' => 7, 'netBeds' => 6, 'edBoarders' => 2], $this->briefCounts());
+        $this->assertSame(['available' => 4, 'netBeds' => 3, 'edBoarders' => 2], $this->briefCounts());
         $this->assertSame($this->cockpitCounts(), array_diff_key($this->briefCounts(), ['available' => true]));
     }
 
