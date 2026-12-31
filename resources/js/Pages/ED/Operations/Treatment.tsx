@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import { Icon } from '@iconify/react';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
@@ -16,7 +16,49 @@ import { formatDurationMinutes } from '@/lib/duration';
 
 // Maps a status tone token from TreatmentService into a healthcare-* class set.
 // Status is never communicated by color alone — every badge carries an icon + label.
-const STATUS_TONES = {
+type Tone = 'critical' | 'warning' | 'success' | 'info';
+
+interface ReadinessAxis {
+    label: string;
+    state: string;
+    pendingCount: number;
+    oldestAgeMinutes: number | null;
+    drillHref?: string | null;
+    freshness?: { status: string } | null;
+}
+
+interface TreatmentRow {
+    id: string | number;
+    room?: string | null;
+    chiefComplaint?: string | null;
+    esiLevel?: number | null;
+    treatmentMinutes?: number | string | null;
+    losMinutes?: number | string | null;
+    dispositionMinutes?: number | string | null;
+    status: string;
+    statusTone: string;
+    provider?: string | null;
+    nurse?: string | null;
+    pendingOrders?: string[] | null;
+    imaging?: ReadinessAxis | null;
+    lab?: ReadinessAxis | null;
+    medication?: ReadinessAxis | null;
+}
+
+interface TreatmentKpi {
+    value: number | string | null;
+    trend?: string;
+    context?: string;
+}
+
+interface TreatmentProps {
+    kpis?: Partial<Record<'inTreatment' | 'awaitingDisposition' | 'boarding' | 'medianTreatmentTime', TreatmentKpi>>;
+    board?: TreatmentRow[];
+    acuityMix?: Array<{ esi: string; count: number }>;
+    simulatedFields?: string[];
+}
+
+const STATUS_TONES: Record<Tone, { badge: string; icon: string }> = {
     critical: {
         badge: 'bg-healthcare-critical/15 text-healthcare-critical dark:text-healthcare-critical-dark',
         icon: 'heroicons:exclamation-triangle',
@@ -36,7 +78,7 @@ const STATUS_TONES = {
 };
 
 // ESI badge palette (data-driven acuity, not status) — paired with the "ESI n" label.
-const esiBadgeClass = (level) => {
+const esiBadgeClass = (level: number | null | undefined): string => {
     if (level == null) {
         return 'border border-healthcare-border text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark';
     }
@@ -49,15 +91,17 @@ const esiBadgeClass = (level) => {
     return 'bg-healthcare-success/15 text-healthcare-success dark:text-healthcare-success-dark';
 };
 
-const formatElapsed = (value) => {
+const formatElapsed = (value: number | string | null | undefined): string => {
     if (value === null || value === undefined || value === '') return formatDurationMinutes(null);
     const minutes = Number(value);
 
     return formatDurationMinutes(Number.isFinite(minutes) ? Math.max(0, minutes) : null);
 };
 
-const StatusBadge = ({ status, tone }) => {
-    const config = STATUS_TONES[tone] ?? STATUS_TONES.info;
+const isTone = (tone: string): tone is Tone => tone in STATUS_TONES;
+
+const StatusBadge = ({ status, tone }: { status: string; tone: string }) => {
+    const config = isTone(tone) ? STATUS_TONES[tone] : STATUS_TONES.info;
     return (
         <span
             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${config.badge}`}
@@ -69,21 +113,24 @@ const StatusBadge = ({ status, tone }) => {
 };
 
 // A stale readiness axis is unknown, not blocked, exactly as the chip shows it.
-const axisBlocked = (axis) => Boolean(axis) && axis.freshness?.status === 'fresh' && axis.state === 'blocked';
-const isBlocked = (row) => axisBlocked(row.imaging) || axisBlocked(row.lab) || axisBlocked(row.medication);
+const axisBlocked = (axis: ReadinessAxis | null | undefined): boolean => axis != null && axis.freshness?.status === 'fresh' && axis.state === 'blocked';
+const isBlocked = (row: TreatmentRow): boolean => axisBlocked(row.imaging) || axisBlocked(row.lab) || axisBlocked(row.medication);
 
-const ReadinessChip = ({ axis, countLabel }) => {
+const UNKNOWN_READINESS = { icon: 'heroicons:question-mark-circle', label: 'Unknown', classes: 'border-healthcare-border text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark' };
+
+const READINESS: Record<string, { icon: string; label: string; classes: string }> = {
+    blocked: { icon: 'heroicons:exclamation-triangle', label: 'Blocked', classes: 'border-healthcare-critical/40 text-healthcare-critical dark:text-healthcare-critical-dark' },
+    pending: { icon: 'heroicons:clock', label: 'Pending', classes: 'border-healthcare-warning/40 text-healthcare-warning dark:text-healthcare-warning-dark' },
+    ready: { icon: 'heroicons:check-circle', label: 'Ready', classes: 'border-healthcare-success/40 text-healthcare-success dark:text-healthcare-success-dark' },
+};
+
+const ReadinessChip = ({ axis, countLabel }: { axis: ReadinessAxis | null | undefined; countLabel: string }) => {
     if (!axis) return <span className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">Unavailable</span>;
 
     const stale = axis.freshness?.status !== 'fresh';
     const state = stale ? 'unknown' : axis.state;
-    const config = {
-        blocked: { icon: 'heroicons:exclamation-triangle', label: 'Blocked', classes: 'border-healthcare-critical/40 text-healthcare-critical dark:text-healthcare-critical-dark' },
-        pending: { icon: 'heroicons:clock', label: 'Pending', classes: 'border-healthcare-warning/40 text-healthcare-warning dark:text-healthcare-warning-dark' },
-        ready: { icon: 'heroicons:check-circle', label: 'Ready', classes: 'border-healthcare-success/40 text-healthcare-success dark:text-healthcare-success-dark' },
-        unknown: { icon: 'heroicons:question-mark-circle', label: 'Unknown', classes: 'border-healthcare-border text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark' },
-    }[state] ?? { icon: 'heroicons:question-mark-circle', label: 'Unknown', classes: 'border-healthcare-border text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark' };
-    const age = axis.oldestAgeMinutes === null ? 'age unavailable' : `${axis.oldestAgeMinutes} min oldest`;
+    const config = READINESS[state] ?? UNKNOWN_READINESS;
+    const age = axis.oldestAgeMinutes === null ? 'age unavailable' : `${formatDurationMinutes(axis.oldestAgeMinutes)} oldest`;
     const content = <><Icon icon={config.icon} className="h-3.5 w-3.5" aria-hidden="true" /><span>{axis.pendingCount} {countLabel} · {age}</span></>;
     const className = `inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium ${config.classes}`;
     const label = `Open ${axis.label}: ${config.label}. ${axis.pendingCount} pending, ${age}.`;
@@ -95,7 +142,7 @@ const NotRecorded = () => (
     <span className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Not recorded</span>
 );
 
-const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = [] }) => {
+const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = [] }: TreatmentProps) => {
     const rows = Array.isArray(board) ? board : [];
     const hasPatients = rows.length > 0;
 
@@ -113,21 +160,18 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = []
 
     // Disposition mix straight off the board rows — the overview line answers
     // "where is everyone in the pipeline" without scanning the table.
-    const statusCounts = rows.reduce((acc, r) => {
-        acc[r.status] = (acc[r.status] ?? 0) + 1;
-        return acc;
-    }, {});
+    const countWithStatus = (status: string): number => rows.filter((row) => row.status === status).length;
     const mixSummary = [
-        `${statusCounts['In Treatment'] ?? 0} in treatment`,
-        `${statusCounts['Boarding'] ?? 0} boarding`,
-        `${statusCounts['Transfer Pending'] ?? 0} transfer pending`,
-        `${statusCounts['Discharge Ready'] ?? 0} discharge ready`,
+        `${countWithStatus('In Treatment')} in treatment`,
+        `${countWithStatus('Boarding')} boarding`,
+        `${countWithStatus('Transfer Pending')} transfer pending`,
+        `${countWithStatus('Discharge Ready')} discharge ready`,
     ].join(' · ');
 
-    const inTreatment = kpis.inTreatment ?? { value: 0, trend: 'flat', context: '' };
-    const awaitingDisposition = kpis.awaitingDisposition ?? { value: 0, trend: 'flat', context: '' };
-    const boarding = kpis.boarding ?? { value: 0, trend: 'flat', context: '' };
-    const medianTreatment = kpis.medianTreatmentTime ?? { value: null, context: '' };
+    const inTreatment: TreatmentKpi = kpis.inTreatment ?? { value: 0, trend: 'flat', context: '' };
+    const awaitingDisposition: TreatmentKpi = kpis.awaitingDisposition ?? { value: 0, trend: 'flat', context: '' };
+    const boarding: TreatmentKpi = kpis.boarding ?? { value: 0, trend: 'flat', context: '' };
+    const medianTreatment: TreatmentKpi = kpis.medianTreatmentTime ?? { value: null, context: '' };
 
     const kpiMetrics = [
         metric({
@@ -137,13 +181,13 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = []
         }),
         metric({
             key: 'awaiting-disposition', label: 'Awaiting Disposition', value: Number(awaitingDisposition.value ?? 0),
-            status: (awaitingDisposition.value ?? 0) > 0 ? 'warning' : 'success', goodWhenDown: true,
+            status: Number(awaitingDisposition.value ?? 0) > 0 ? 'warning' : 'success', goodWhenDown: true,
             caption: awaitingDisposition.context || undefined,
             definition: 'Patients seen by a provider but not yet dispositioned (admit / discharge / transfer).',
         }),
         metric({
             key: 'boarding', label: 'Boarding', value: Number(boarding.value ?? 0),
-            status: (boarding.value ?? 0) > 0 ? 'critical' : 'success', goodWhenDown: true,
+            status: Number(boarding.value ?? 0) > 0 ? 'critical' : 'success', goodWhenDown: true,
             caption: boarding.context || undefined,
             definition: 'Admitted patients held in the ED awaiting an inpatient bed.',
         }),
@@ -162,7 +206,7 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = []
                 {
                     label: 'Patients in treatment',
                     data: (acuityMix ?? []).map((bucket) => bucket.count),
-                    backgroundColor: 'var(--info)',
+                    backgroundColor: 'rgb(var(--color-healthcare-info))',
                     borderRadius: 4,
                     barPercentage: 0.6,
                     categoryPercentage: 0.7,
@@ -186,6 +230,7 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = []
             <PageContentLayout
                 title="ED Treatment Board"
                 subtitle="Patients in active treatment — disposition tracking and care-team assignment"
+                headerContent={null}
             >
                 <div className="flex flex-col gap-5">
                     <SimulatedFieldsNote fields={simulatedFields} />
@@ -290,7 +335,7 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = []
                                                     </td>
                                                     <td
                                                         className={`px-4 py-3 text-right text-sm tabular-nums ${
-                                                            (patient.dispositionMinutes ?? 0) > 60
+                                                            Number(patient.dispositionMinutes ?? 0) > 60
                                                                 ? 'font-medium text-healthcare-warning dark:text-healthcare-warning-dark'
                                                                 : 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark'
                                                         }`}
