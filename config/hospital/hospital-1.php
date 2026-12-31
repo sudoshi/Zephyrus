@@ -22,6 +22,8 @@ return [
         'region' => 'Mid-Atlantic',
         'type' => 'Level I Trauma Academic Medical Center',
         'licensed_beds' => 500,
+        'timezone' => 'America/New_York',
+        'reserve_beds' => ['5E' => 4, '5W' => 4, '6E' => 8],
         // P7: physical capacities the cockpit needs as denominators — the
         // manifest owns the building, the fact tables own the patients.
         'discharge_lounge_chairs' => 10,
@@ -440,11 +442,8 @@ return [
             'service_line' => 'emergency',
             'acuity' => 'emergency',
             'type' => 'ed',
-            'staffed_bed_count' => 148,
-            // P7: physical ED treatment bays — the NEDOCS crowding denominator.
-            // Distinct from staffed_bed_count (which counts total daily-throughput
-            // capacity, not simultaneous physical spaces); NEDOCS is patients ÷
-            // beds-that-exist-right-now, so it needs the smaller physical number.
+            'staffed_bed_count' => 50,
+            'daily_throughput' => 148,
             'nedocs_bed_capacity' => 50,
             'nurse_ratio' => 4.0,
             'atlantic_careunit' => 'EMERGENCY',
@@ -1143,7 +1142,7 @@ return [
         ],
         [
             'abbr' => 'ED',
-            'staffed_beds' => 148,
+            'staffed_beds' => 50,
             'target_occupancy' => 0.0,
             'target_occupied' => 0,
         ],

@@ -250,6 +250,7 @@ class AnalyticsEngineApiTest extends TestCase
 
     public function test_predictive_endpoint_uses_rtdc_prediction_totals(): void
     {
+        $this->travelTo('2027-01-01T00:30:00Z');
         $user = User::factory()->create();
         $unitId = $this->insertUnit('ICU');
         $this->insertSnapshot($unitId, staffed: 10, occupied: 9, available: 1, blocked: 0);
@@ -381,7 +382,7 @@ class AnalyticsEngineApiTest extends TestCase
     ): void {
         DB::table('prod.rtdc_predictions')->insert([
             'unit_id' => $unitId,
-            'service_date' => Carbon::today()->toDateString(),
+            'service_date' => Carbon::today('America/New_York')->toDateString(),
             'horizon' => 'by_2pm',
             'discharges_definite' => 1,
             'discharges_probable' => 0,

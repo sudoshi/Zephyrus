@@ -3,8 +3,12 @@
 namespace Tests\Feature\Operations;
 
 use App\Models\User;
+use App\Services\Demo\Ancillary\AncillaryDemoScenarioService;
+use App\Services\Demo\Ancillary\PathologyDemoGenerator;
+use App\Services\Demo\DemoClock;
 use App\Services\Operations\CaseManagementService;
 use App\Services\Operations\RoomStatusService;
+use Database\Seeders\AncillaryReferenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -61,9 +65,9 @@ final class PerioperativeBoardSourceTest extends TestCase
 
     public function test_both_boards_agree_on_rooms_in_use_and_on_which_case_is_running_over(): void
     {
-        // 09:30 on the replayed day: room 1 is on time, room 2 has run over,
+        // 09:30 New York on the replayed day: room 1 is on time, room 2 has run over,
         // room 3 has finished, and room 1 has a later case waiting.
-        $this->travelTo('2026-12-23T09:30:00Z');
+        $this->travelTo('2026-12-23T14:30:00Z');
         $day = '2026-12-20';
         $at = '2026-12-20 18:00:00';
         $onTime = $this->caseOn($day, $at, room: 1, in: '08:00', out: '10:00', duration: 120);
@@ -94,6 +98,31 @@ final class PerioperativeBoardSourceTest extends TestCase
         $this->assertSame('11:00', $rooms[1]['nextCase']['startTime']);
         $this->assertSame([['name' => 'Dr Recorded', 'role' => 'Surgeon']], $rooms[1]['currentCase']['staff']);
         $this->assertSame([], $rooms[1]['currentCase']['resources']);
+    }
+
+    public function test_month_end_replay_uses_the_local_date_and_the_displayed_clock_for_both_boards(): void
+    {
+        $at = '2026-12-30 16:00:00';
+        $previous = $this->caseOn('2026-12-30', $at, room: 1, in: '10:00', out: '11:30', duration: 90);
+        $morning = $this->caseOn('2026-12-31', $at, room: 2, in: '08:45', out: '09:45', duration: 60, logged: false);
+        $midday = $this->caseOn('2026-12-31', $at, room: 3, in: '10:00', out: '11:30', duration: 90, logged: false);
+        $this->caseOn('2026-12-31', $at, room: 4, in: '13:00', out: '15:00', duration: 120);
+
+        foreach ([
+            ['2026-12-31T00:30:00Z', '2026-12-30', '10:30', 1, $previous],
+            ['2026-12-31T14:00:00Z', '2026-12-31', '09:00', 2, $morning],
+            ['2027-01-01T00:30:00Z', '2026-12-31', '10:30', 3, $midday],
+        ] as [$utc, $date, $time, $room, $case]) {
+            $this->travelTo($utc);
+            $rooms = app(RoomStatusService::class)->build();
+            $board = app(CaseManagementService::class)->getData();
+            $this->assertSame($date, $rooms['operatingDay'], $utc);
+            $this->assertSame($date, $board['operatingDay'], $utc);
+            $this->assertStringContainsString("{$date} {$time} America/New_York", $rooms['source']['label']);
+            $this->assertSame($rooms['source']['label'], $board['source']['label']);
+            $this->assertSame([$room], collect($rooms['rooms'])->whereNotNull('currentCase')->pluck('number')->all());
+            $this->assertSame([$case], collect($board['mockProcedures'])->where('phase', 'Procedure')->pluck('id')->all());
+        }
     }
 
     public function test_a_day_with_no_recorded_room_times_is_replayed_from_its_schedule(): void
@@ -137,6 +166,36 @@ final class PerioperativeBoardSourceTest extends TestCase
         $this->assertSame(['available', 'in_progress'], [$rooms[1]['status'], $rooms[2]['status']]);
         $this->assertSame([$kept], array_column($cases['mockProcedures'], 'id'));
         $this->assertSame(1, $cases['stats']['inProgress']);
+    }
+
+    public function test_overnight_and_frozen_pathology_exclude_the_cancelled_case_at_utc_midnight(): void
+    {
+        $this->travelTo('2027-01-01T00:30:00Z');
+        $this->seed(AncillaryReferenceSeeder::class);
+        $day = '2026-12-31';
+        $at = '2026-12-31 16:00:00';
+        $this->caseOn($day, $at, room: 1, in: '08:00', out: '09:00', duration: 60);
+        $cancelled = $this->caseOn($day, $at, room: 2, in: '10:00', out: '11:30', duration: 90, logged: false);
+        $later = $this->caseOn($day, $at, room: 3, in: '13:00', out: '14:00', duration: 60, logged: false);
+        DB::table('prod.case_statuses')->updateOrInsert(['status_id' => 5], ['name' => 'Cancelled', 'code' => 'CANC', 'is_deleted' => false]);
+        DB::table('prod.or_cases')->where('case_id', $cancelled)->update(['status_id' => 5]);
+
+        $rooms = app(RoomStatusService::class)->build();
+        $board = app(CaseManagementService::class)->getData();
+        $this->assertStringContainsString('2026-12-31 10:30', $rooms['source']['label']);
+        $this->assertSame(0, collect($rooms['rooms'])->whereNotNull('currentCase')->count());
+        $this->assertSame(0, array_sum(array_column($board['locations'], 'inUse')));
+        $this->assertSame(0, $board['stats']['inProgress'] + $board['stats']['delayed']);
+        $this->assertNotContains($cancelled, array_column($board['mockProcedures'], 'id'));
+        $this->assertContains($later, array_column($board['mockProcedures'], 'id'));
+
+        app(PathologyDemoGenerator::class)->refresh(new DemoClock, AncillaryDemoScenarioService::OWNER);
+        $frozen = DB::table('prod.ap_cases')->where('case_type', 'frozen_section')->pluck('case_id');
+        $this->assertCount(2, $frozen);
+        $linked = DB::table('prod.ap_cases')->where('demo_owner', AncillaryDemoScenarioService::OWNER)->pluck('case_id');
+        $this->assertCount(6, $linked);
+        $this->assertNotContains($cancelled, $linked);
+        $this->assertDatabaseHas('prod.or_cases', ['case_id' => $cancelled, 'status_id' => 5]);
     }
 
     public function test_the_case_page_receives_its_source(): void

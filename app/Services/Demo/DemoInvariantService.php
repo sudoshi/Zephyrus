@@ -3,6 +3,7 @@
 namespace App\Services\Demo;
 
 use App\Services\Demo\Ancillary\AncillaryDemoScenarioService;
+use App\Services\Rtdc\BedTrackingService;
 use App\Services\Rtdc\HouseCensusService;
 use Illuminate\Support\Facades\DB;
 
@@ -60,7 +61,7 @@ final class DemoInvariantService
     {
         $anchor = $clock->anchor()->toDateTimeString();
         $windowStart = $clock->windowStart()->toDateTimeString();
-        $anchorDate = $clock->anchor()->toDateString();
+        $anchorDate = $clock->anchor()->setTimezone(FacilityTime::zone())->toDateString();
         // The anchor is frozen at batch start, but the seeders write at live now(), which drifts
         // forward while a batch runs. A small grace on the "not in future" upper-bound checks
         // absorbs that batch duration — a genuinely-future row is hours/days ahead, far past this.
@@ -135,7 +136,7 @@ final class DemoInvariantService
                     count(b.bed_id) FILTER (WHERE b.status = 'available') AS available,
                     count(b.bed_id) FILTER (WHERE b.status IN ('blocked','dirty')) AS blocked
              FROM prod.units u
-             JOIN prod.beds b ON b.unit_id = u.unit_id AND b.is_deleted = false
+             JOIN prod.beds b ON b.unit_id = u.unit_id AND b.is_deleted = false AND b.bed_type <> 'reserve'
              WHERE u.is_deleted = false
              GROUP BY u.type"
         );
@@ -170,16 +171,56 @@ final class DemoInvariantService
         $out[] = $this->finding('capacity.inpatient_matches_licensed', 'capacity', 'warning',
             $licensed === 0 || $inpatientInventory === $licensed,
             "inpatient inventory {$inpatientInventory}", "licensed {$licensed}",
-            'physical inpatient beds should equal the licensed count');
+            'non-reserve inpatient beds should equal the licensed count');
 
         $out[] = $this->finding('capacity.bed_states_reconcile', 'capacity', 'critical',
             $reconcileOk, $reconcileOk ? 'all units reconcile' : 'a unit does not reconcile',
             'occupied + available + blocked = inventory', 'per-unit bed-state sum must equal inventory');
 
+        // ED Resources reads the latest census and counts cleaning from live
+        // dirty bays. Compare each state too, since offsetting errors can sum to capacity.
+        $edMismatches = $this->scalar(
+            "SELECT count(*) FROM prod.units u
+             LEFT JOIN prod.census_snapshots s ON s.unit_id = u.unit_id AND s.captured_at = (
+                 SELECT max(captured_at) FROM prod.census_snapshots WHERE unit_id = u.unit_id
+             )
+             CROSS JOIN LATERAL (
+                 SELECT count(*) FILTER (WHERE status = 'occupied') AS occupied,
+                        count(*) FILTER (WHERE status = 'available') AS available,
+                        count(*) FILTER (WHERE status = 'blocked') AS blocked,
+                        count(*) FILTER (WHERE status = 'dirty') AS cleaning
+                 FROM prod.beds WHERE unit_id = u.unit_id AND NOT is_deleted AND bed_type <> 'reserve'
+             ) live
+             WHERE u.type = 'ed' AND NOT u.is_deleted AND (
+                 s.census_snapshot_id IS NULL OR s.staffed_beds <> u.staffed_bed_count
+                 OR s.occupied + s.available + s.blocked + live.cleaning <> s.staffed_beds
+                 OR s.occupied <> live.occupied OR s.available <> live.available OR s.blocked <> live.blocked
+             )", []
+        );
+        $out[] = $this->finding('capacity.ed_snapshot_reconciles', 'capacity', 'critical',
+            $edMismatches === 0, "{$edMismatches} ED census mismatches", '0',
+            'The latest ED census must match live bays and occupied + available + blocked + cleaning must equal staffed.');
+
+        // Compare independent readers, including each unit so offsetting errors cannot cancel.
+        $tracking = app(BedTrackingService::class)->build();
+        $actual = array_column($tracking['unitCensus'], null, 'unitId');
+        $mismatches = 0;
+        foreach (app(HouseCensusService::class)->inpatientRows() as $row) {
+            $unit = $actual[$row->unit_id] ?? null;
+            if (! $unit || $unit['staffed'] !== (int) $row->staffed_beds ||
+                $unit['occupied'] !== (int) $row->occupied || $unit['available'] !== (int) $row->available ||
+                $unit['blocked'] !== (int) $row->blocked) {
+                $mismatches++;
+            }
+        }
+        $out[] = $this->finding('capacity.snapshot_board_parity', 'capacity', 'critical',
+            $mismatches === 0, "{$mismatches} divergent inpatient units", '0',
+            'Each staffed inpatient unit must agree with Bed Tracking before publication.');
+
         // Occupied inpatient beds vs active inpatient encounters.
         $activeEnc = $this->scalar(
             "SELECT count(*) FROM prod.encounters e JOIN prod.units u ON u.unit_id = e.unit_id
-             WHERE e.discharged_at IS NULL AND e.is_deleted = false AND u.type IN ($placeholders)",
+             WHERE e.discharged_at IS NULL AND e.is_deleted = false AND NOT u.is_deleted AND u.type IN ($placeholders)",
             $inpatientTypes
         );
         $diff = abs($activeEnc - $inpatientOccupied);
@@ -675,7 +716,7 @@ final class DemoInvariantService
             "SELECT u.type,
                     count(b.bed_id) AS inventory,
                     count(b.bed_id) FILTER (WHERE b.status = 'occupied') AS occupied
-             FROM prod.units u JOIN prod.beds b ON b.unit_id = u.unit_id AND b.is_deleted = false
+             FROM prod.units u JOIN prod.beds b ON b.unit_id = u.unit_id AND b.is_deleted = false AND b.bed_type <> 'reserve'
              WHERE u.is_deleted = false GROUP BY u.type"
         );
         $pcts = [];

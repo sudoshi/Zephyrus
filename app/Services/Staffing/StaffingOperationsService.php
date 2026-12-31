@@ -5,6 +5,7 @@ namespace App\Services\Staffing;
 use App\Models\Staffing\StaffingEvent;
 use App\Models\Staffing\StaffingPlan;
 use App\Models\Staffing\StaffingRequest;
+use App\Services\Demo\FacilityTime;
 use App\Support\Api\JsonMap;
 use App\Support\Operations\DurationFormatter;
 use App\Support\Operations\SourceFreshness;
@@ -243,7 +244,7 @@ class StaffingOperationsService
     {
         return StaffingPlan::query()
             ->where('is_deleted', false)
-            ->whereDate('shift_date', Carbon::today())
+            ->whereDate('shift_date', FacilityTime::today())
             ->orderBy('unit_label')
             ->orderBy('role')
             ->get();
@@ -351,6 +352,9 @@ class StaffingOperationsService
 
     public function serializeRequest(StaffingRequest $request): array
     {
+        $synthetic = $this->isSyntheticRequest($request);
+        $freshness = $this->requestFreshness($request, $synthetic);
+
         return [
             'staffing_request_id' => $request->staffing_request_id,
             'request_uuid' => $request->request_uuid,
@@ -377,11 +381,9 @@ class StaffingOperationsService
             'risk_flags' => $request->risk_flags ?? [],
             'resolution_payload' => JsonMap::from($request->resolution_payload),
             'metadata' => JsonMap::from($request->metadata),
-            'is_synthetic' => $this->isSyntheticRequest($request),
-            'freshness_status' => $request->shift_date?->isBefore(Carbon::today())
-                ? ($this->isSyntheticRequest($request) ? 'expired' : 'stale')
-                : 'current',
-            'sla' => $this->sla($request),
+            'is_synthetic' => $synthetic,
+            'freshness_status' => $freshness,
+            'sla' => $this->sla($request, $freshness === 'expired'),
             'fulfillment' => $this->canonical->summaryForRequest($request),
         ];
     }
@@ -714,9 +716,22 @@ class StaffingOperationsService
         return $request->needed_by->isPast() && in_array($request->status, self::ACTIVE_REQUEST_STATUSES, true);
     }
 
-    private function sla(StaffingRequest $request): array
+    private function requestFreshness(StaffingRequest $request, bool $synthetic): string
     {
-        if ($this->isSyntheticRequest($request) && $request->shift_date?->isBefore(Carbon::today())) {
+        if (! $synthetic) {
+            return $request->shift_date?->isBefore(Carbon::today()) ? 'stale' : 'current';
+        }
+
+        // Synthetic slots use the date on which the local shift began. A
+        // night request stays current until the morning handoff.
+        $date = $request->shift === 'night' ? FacilityTime::shift(now())[1] : FacilityTime::today();
+
+        return $request->shift_date !== null && $request->shift_date->toDateString() < $date ? 'expired' : 'current';
+    }
+
+    private function sla(StaffingRequest $request, bool $expired): array
+    {
+        if ($expired) {
             return [
                 'minutes_until_due' => null,
                 'at_risk' => false,
