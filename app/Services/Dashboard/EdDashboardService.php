@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Dashboard;
 
+use App\Services\Demo\FacilityTime;
+use App\Services\Ed\EdStaffingPlan;
 use App\Support\Hospital\HospitalManifest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -18,9 +20,6 @@ use Illuminate\Support\Facades\DB;
  */
 class EdDashboardService
 {
-    /** ED unit identifier (prod.units: "Emergency Department", type 'ed'). */
-    private const ED_UNIT_ID = 1;
-
     /** Hourly buckets rendered by the Wait Time Trends chart. */
     private const TREND_HOURS = [0, 4, 8, 12, 16, 20];
 
@@ -95,7 +94,7 @@ class EdDashboardService
     private function edCensus(): array
     {
         $row = DB::table('prod.census_snapshots')
-            ->where('unit_id', self::ED_UNIT_ID)
+            ->whereIn('unit_id', DB::table('prod.units')->select('unit_id')->where('type', 'ed')->where('is_deleted', false))
             ->orderByDesc('captured_at')
             ->first(['staffed_beds', 'occupied', 'available', 'blocked']);
 
@@ -215,7 +214,10 @@ class EdDashboardService
                  ) FILTER (WHERE disposition = 'admitted' AND departed_at IS NOT NULL) AS integer) AS los_adm,
                  CAST(percentile_cont(0.5) WITHIN GROUP (
                      ORDER BY EXTRACT(EPOCH FROM departed_at - arrived_at) / 60
-                 ) FILTER (WHERE disposition = 'discharged' AND departed_at IS NOT NULL) AS integer) AS los_disch
+                 ) FILTER (WHERE disposition = 'discharged' AND departed_at IS NOT NULL) AS integer) AS los_disch,
+                 CAST(percentile_cont(0.5) WITHIN GROUP (
+                     ORDER BY EXTRACT(EPOCH FROM departed_at - arrived_at) / 60
+                 ) FILTER (WHERE departed_at IS NOT NULL) AS integer) AS los_all
              FROM prod.ed_visits
              WHERE is_deleted = false
                AND arrived_at >= ?
@@ -243,7 +245,7 @@ class EdDashboardService
             'door_to_provider' => (int) ($medians->d2p ?? 0),
             'door_to_triage' => (int) ($medians->d2t ?? 0),
             'door_to_disposition' => (int) ($medians->d2disp ?? 0),
-            'door_to_departure' => max($losAdmitted, $losDischarged),
+            'door_to_departure' => (int) ($medians->los_all ?? 0),
             'los_admitted' => $losAdmitted,
             'los_discharged' => $losDischarged,
             'lwbs_pct' => $lwbsPct,
@@ -266,7 +268,7 @@ class EdDashboardService
     private function throughput(Carbon $now): array
     {
         $hourAgo = $now->copy()->subHour();
-        $startOfDay = $now->copy()->subDay();
+        $startOfDay = $now->copy()->setTimezone(FacilityTime::zone())->startOfDay()->utc();
 
         $today = DB::table('prod.ed_visits')
             ->where('is_deleted', false)
@@ -317,7 +319,7 @@ class EdDashboardService
     }
 
     // -----------------------------------------------------------------------
-    // Staffing (derived from live census; no ED staffing rows are seeded)
+    // Staffing (covering plan first, legacy numeric fallback for missing roles)
     // -----------------------------------------------------------------------
 
     /**
@@ -329,6 +331,9 @@ class EdDashboardService
      */
     private function staffing(array $active): array
     {
+        $plans = app(EdStaffingPlan::class);
+        $current = $plans->covering(now());
+        $upcoming = $plans->covering(now()->addHours(8));
         $census = max(1, (int) $active['count']);
 
         $phys = max(2, (int) ceil($census / 9));
@@ -344,14 +349,14 @@ class EdDashboardService
 
         return [
             'current' => [
-                'physicians' => ['scheduled' => $phys, 'present' => $physPresent, 'required' => $phys],
-                'nurses' => ['scheduled' => $nurses, 'present' => $nursePresent, 'required' => $nurses],
-                'techs' => ['scheduled' => $techs, 'present' => $techPresent, 'required' => $techs],
+                'physicians' => $current['provider'] ?? ['scheduled' => $phys, 'present' => $physPresent, 'required' => $phys],
+                'nurses' => $current['rn'] ?? ['scheduled' => $nurses, 'present' => $nursePresent, 'required' => $nurses],
+                'techs' => $current['tech'] ?? ['scheduled' => $techs, 'present' => $techPresent, 'required' => $techs],
             ],
             'nextShift' => [
-                'physicians' => ['scheduled' => $next($phys), 'required' => $next($phys)],
-                'nurses' => ['scheduled' => $next($nurses), 'required' => $next($nurses)],
-                'techs' => ['scheduled' => $next($techs), 'required' => $next($techs)],
+                'physicians' => isset($upcoming['provider']) ? array_intersect_key($upcoming['provider'], array_flip(['scheduled', 'required'])) : ['scheduled' => $next($phys), 'required' => $next($phys)],
+                'nurses' => isset($upcoming['rn']) ? array_intersect_key($upcoming['rn'], array_flip(['scheduled', 'required'])) : ['scheduled' => $next($nurses), 'required' => $next($nurses)],
+                'techs' => isset($upcoming['tech']) ? array_intersect_key($upcoming['tech'], array_flip(['scheduled', 'required'])) : ['scheduled' => $next($techs), 'required' => $next($techs)],
             ],
         ];
     }
@@ -449,7 +454,7 @@ class EdDashboardService
     private function resources(array $census, array $active): array
     {
         $bedRows = DB::table('prod.beds')
-            ->where('unit_id', self::ED_UNIT_ID)
+            ->whereIn('unit_id', DB::table('prod.units')->select('unit_id')->where('type', 'ed')->where('is_deleted', false))
             ->where('is_deleted', false)
             ->selectRaw('status, COUNT(*) AS cnt')
             ->groupBy('status')

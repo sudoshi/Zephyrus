@@ -2,6 +2,7 @@
 
 namespace App\Services\Rtdc;
 
+use App\Services\Demo\FacilityTime;
 use App\Services\Lab\AmReadiness\LabMorningReadinessService;
 use App\Support\Hospital\HospitalManifest;
 use Illuminate\Support\Carbon;
@@ -19,9 +20,6 @@ use Illuminate\Support\Facades\DB;
  */
 class ServiceHuddleService
 {
-    /** ED is an arrival surface, not an inpatient ward roster. */
-    private const EXCLUDED_UNIT_TYPE = 'ed';
-
     /** GMLOS fallback (days) per unit type when no live reference row exists. */
     private const DEFAULT_GMLOS = [
         'icu' => 5.8,
@@ -113,7 +111,7 @@ class ServiceHuddleService
             'patients' => $patients,
             'simulatedFields' => config('demo.enabled') ? ['service line', 'care team'] : [],
             'metrics' => [
-                'unitMetrics' => $this->unitMetrics($total),
+                'unitMetrics' => $this->unitMetrics(),
                 'careSetting' => [
                     'higherCareUnit' => $higherCareUnit,
                     'isolationCapableBed' => $isolationCapable,
@@ -157,9 +155,9 @@ class ServiceHuddleService
              WHERE e.status = 'active'
                AND e.is_deleted = false
                AND u.is_deleted = false
-               AND u.type <> ?
+               AND u.type IN ('icu','step_down','med_surg')
              ORDER BY u.name ASC, b.label ASC NULLS LAST, e.encounter_id ASC",
-            [self::EXCLUDED_UNIT_TYPE]
+            []
         );
     }
 
@@ -199,7 +197,8 @@ class ServiceHuddleService
         return (int) DB::table('prod.encounters')
             ->where('status', 'active')
             ->where('is_deleted', false)
-            ->whereDate('expected_discharge_date', Carbon::today())
+            ->whereIn('unit_id', DB::table('prod.units')->select('unit_id')->where('is_deleted', false)->whereIn('type', config('hospital.inpatient_unit_types')))
+            ->whereDate('expected_discharge_date', FacilityTime::today())
             ->count();
     }
 
@@ -286,20 +285,13 @@ class ServiceHuddleService
     /**
      * @return array{occupancy:int,availableBeds:int,pendingAdmissions:int,expectedDischarges:int}
      */
-    private function unitMetrics(int $rosterTotal): array
+    private function unitMetrics(): array
     {
-        $staffedBeds = (int) DB::table('prod.units')
-            ->where('is_deleted', false)
-            ->where('type', '<>', self::EXCLUDED_UNIT_TYPE)
-            ->sum('staffed_bed_count');
-
-        $occupancy = $staffedBeds > 0
-            ? (int) round($rosterTotal / $staffedBeds * 100)
-            : 0;
+        $house = app(HouseCensusService::class)->houseTotals();
 
         return [
-            'occupancy' => min(100, $occupancy),
-            'availableBeds' => max(0, $staffedBeds - $rosterTotal),
+            'occupancy' => $house['occupancyPct'],
+            'availableBeds' => $house['available'],
             'pendingAdmissions' => $this->pendingAdmissions(),
             'expectedDischarges' => $this->expectedDischargesToday(),
         ];

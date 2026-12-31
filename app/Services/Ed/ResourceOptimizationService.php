@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Ed;
 
+use App\Services\Demo\FacilityTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -22,9 +23,6 @@ use Illuminate\Support\Facades\DB;
  */
 class ResourceOptimizationService
 {
-    /** ED unit identifier (prod.units: "Emergency Department", type 'ed'). */
-    private const ED_UNIT_ID = 1;
-
     /** Forecast horizon in hours rendered by the required-vs-available chart. */
     private const HORIZON_HOURS = 8;
 
@@ -109,12 +107,12 @@ class ResourceOptimizationService
     private function staffedBeds(): ?int
     {
         $staffed = (int) DB::table('prod.census_snapshots')
-            ->where('unit_id', self::ED_UNIT_ID)
+            ->whereIn('unit_id', DB::table('prod.units')->select('unit_id')->where('type', 'ed')->where('is_deleted', false))
             ->orderByDesc('captured_at')
             ->value('staffed_beds');
 
         if ($staffed <= 0) {
-            $staffed = DB::table('prod.beds')->where('unit_id', self::ED_UNIT_ID)->where('is_deleted', false)->count();
+            $staffed = DB::table('prod.beds')->whereIn('unit_id', DB::table('prod.units')->select('unit_id')->where('type', 'ed')->where('is_deleted', false))->where('is_deleted', false)->count();
         }
 
         return $staffed > 0 ? $staffed : null;
@@ -236,7 +234,7 @@ class ResourceOptimizationService
             $weightedDemand = round($arrivalLoad * self::DWELL_FACTOR, 1);
 
             $required[] = [
-                'hour' => $slot->format('H:00'),
+                'hour' => $slot->copy()->setTimezone(FacilityTime::zone())->format('H:00'),
                 'predictedArrivals' => $predicted,
                 'weightedDemand' => $weightedDemand,
                 'requiredNurses' => (int) ceil($weightedDemand / self::NURSE_CAPACITY),

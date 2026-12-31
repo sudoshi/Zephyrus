@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Services\Demo\DistributionSampler;
+use App\Services\Demo\FacilityTime;
 use App\Services\Demo\OperationalDemoDataService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * Demo tuning — nudges the seeded `prod` schema into the compelling, plausible *live* state the
  * Summit Healthcare mobile demo needs, on top of whatever the base seeders produced:
  *
- *   1. ED bed inventory == staffed_bed_count (prune phantom "available" ED beds).
+ *   1. ED bay assignments from current treatment visits.
  *   2. Reconcile stray active encounters (occupied beds == active encounters, per unit).
  *   3. ~85% inpatient occupancy (mark beds occupied + create matching active encounters).
  *   4. Near-now transport / EVS / staffing SLAs (so nothing reads days-overdue).
@@ -40,10 +41,11 @@ class DemoTuningSeeder extends Seeder
     public function run(): void
     {
         $this->clampTemporalLeaks();
-        $this->fixEdBedInventory();
         $this->dischargeOrphanedEncounters();
         $this->reconcileStrayEncounters();
         $this->populateOccupancy();
+        $this->rollAdmissions();
+        $this->captureCensus();
         $this->refreshSlas();
         $this->staffingToday();
         $this->varyOrSurgeons();
@@ -62,17 +64,18 @@ class DemoTuningSeeder extends Seeder
         DB::update("
             UPDATE prod.encounters e
             SET status = 'discharged',
-                discharged_at = COALESCE(e.discharged_at, now() AT TIME ZONE 'UTC'),
+                discharged_at = COALESCE(e.discharged_at, ?::timestamp),
                 updated_at = now()
             FROM prod.units u
             WHERE u.unit_id = e.unit_id AND u.is_deleted = true
               AND e.status = 'active' AND e.is_deleted = false
-        ");
+              AND (e.created_by IN ('demo-tuning','seeder') OR e.patient_ref LIKE 'sim-%')
+        ", [now()]);
 
         DB::update("
             UPDATE prod.encounters SET
                 status = 'discharged',
-                discharged_at = COALESCE(discharged_at, now() AT TIME ZONE 'UTC'),
+                discharged_at = COALESCE(discharged_at, ?::timestamp),
                 updated_at = now()
             WHERE encounter_id IN (
                 SELECT e.encounter_id
@@ -81,57 +84,29 @@ class DemoTuningSeeder extends Seeder
                 JOIN LATERAL (
                     SELECT count(*) AS bed_count
                     FROM prod.beds b
-                    WHERE b.unit_id = u.unit_id AND b.is_deleted = false
+                    WHERE b.unit_id = u.unit_id AND b.is_deleted = false AND b.bed_type <> 'reserve'
                 ) beds ON true
                 WHERE e.status = 'active' AND e.is_deleted = false AND u.type <> 'ed'
+                  AND (e.created_by IN ('demo-tuning','seeder') OR e.patient_ref LIKE 'sim-%')
                   AND (
                     SELECT count(*) FROM prod.encounters e2
                     WHERE e2.unit_id = e.unit_id AND e2.status = 'active' AND e2.is_deleted = false
                       AND (e2.admitted_at, e2.encounter_id) >= (e.admitted_at, e.encounter_id)
                   ) > beds.bed_count
             )
-        ");
+        ", [now()]);
     }
 
-    /**
-     * 0. Correct seed-owned temporal leaks in the NON-scenario domains (encounters / census /
-     *    predictions — the scenario's own staffing+transport are owned by OperationalDemoDataService)
-     *    so the current snapshot is coherent (enforced by zephyrus:demo-validate):
-     *      - purge expired forecasts once today/tomorrow replacements exist;
-     *      - drop future-dated census "actuals" (a snapshot cannot be in the future);
-     *      - pull active encounters admitted in the future back to a plausible recent admit;
-     *      - repair expected_discharge_date rows that precede admission.
-     *    Idempotent (no-ops once clean).
-     */
+    /** Expire only synthetic forecasts. Invalid unowned observations fail validation. */
     private function clampTemporalLeaks(): void
     {
-        DB::delete("DELETE FROM prod.rtdc_predictions WHERE service_date < (now() AT TIME ZONE 'UTC')::date");
+        DB::table('prod.rtdc_predictions')->where('created_by', 'seeder')
+            ->whereDate('service_date', '<', FacilityTime::today())->delete();
 
-        DB::delete("DELETE FROM prod.census_snapshots WHERE captured_at > (now() AT TIME ZONE 'UTC')");
-
-        DB::update("
-            UPDATE prod.encounters
-            SET admitted_at = (now() AT TIME ZONE 'UTC') - (floor(random()*72)||' hours')::interval,
-                updated_at = now()
-            WHERE admitted_at > (now() AT TIME ZONE 'UTC') AND discharged_at IS NULL AND is_deleted = false
-        ");
-
-        DB::update("
-            UPDATE prod.encounters
-            SET expected_discharge_date = (admitted_at + ((2 + floor(random()*4))||' days')::interval)::date,
-                updated_at = now()
-            WHERE is_deleted = false AND expected_discharge_date IS NOT NULL AND expected_discharge_date < admitted_at::date
-        ");
-    }
-
-    /** 1. Prune phantom "available" ED beds so the ED bed rows match its staffed count. */
-    private function fixEdBedInventory(): void
-    {
-        DB::update("
-            UPDATE prod.beds SET is_deleted = true
-            WHERE unit_id IN (SELECT unit_id FROM prod.units WHERE type = 'ed')
-              AND status = 'available' AND is_deleted = false
-        ");
+        DB::update("UPDATE prod.encounters
+            SET expected_discharge_date = admitted_at::date + 2, updated_at = ?
+            WHERE is_deleted = false AND expected_discharge_date < admitted_at::date
+              AND (created_by IN ('demo-tuning','seeder') OR patient_ref LIKE 'sim-%')", [now()]);
     }
 
     /** 2. Mark one available bed occupied per unit that has more active encounters than beds. */
@@ -195,22 +170,81 @@ class DemoTuningSeeder extends Seeder
                        status, created_at, updated_at, created_by, modified_by, is_deleted)
                     VALUES
                       (?, ?, ?,
-                       (now() AT TIME ZONE 'UTC') - (floor(random()*6)||' days')::interval - (floor(random()*24)||' hours')::interval,
-                       ((now() AT TIME ZONE 'UTC') + (floor(random()*5)||' days')::interval)::date,
-                       ?, 'active', now(), now(), 'demo-tuning', 'demo-tuning', false)
-                ", [sprintf('sim-occ-%04d', $seq), $u->unit_id, $b->bed_id, $this->weightedTier(self::ACUITY[$u->type])]);
+                       ?, ?, ?, 'active', ?, ?, 'demo-tuning', 'demo-tuning', false)
+                ", [sprintf('sim-occ-%04d', $seq), $u->unit_id, $b->bed_id, now()->subDay(), FacilityTime::today(), $this->weightedTier(self::ACUITY[$u->type]), now(), now()]);
             }
         }
     }
 
-    /** 4. Refresh active EVS + transport SLAs to a near-now spread (UTC-aligned wall clock). */
+    private function rollAdmissions(): void
+    {
+        // Stable elapsed stays for synthetic encounters only. Home owns its own episode clock.
+        DB::update("UPDATE prod.encounters e
+            SET admitted_at = ?::timestamp - (24 + e.encounter_id % 144) * interval '1 hour',
+                expected_discharge_date = ?::date + (e.encounter_id % 5)::int,
+                updated_at = ?
+            FROM prod.units u
+            WHERE u.unit_id=e.unit_id AND NOT u.is_deleted AND NOT e.is_deleted
+              AND u.type IN ('icu','step_down','med_surg','ed') AND e.status='active'
+              AND (e.created_by IN ('demo-tuning','seeder') OR e.patient_ref LIKE 'sim-%')",
+            [now(), FacilityTime::today(), now()]);
+    }
+
+    private function assignEdBays(): void
+    {
+        $unit = DB::table('prod.units')->where('type', 'ed')->where('is_deleted', false)->value('unit_id');
+        if (! $unit) {
+            return;
+        }
+        // Preserve occupied legacy bays and turnover. Only release this scenario's assignments.
+        $beds = DB::table('prod.beds')->where('unit_id', $unit)->where('is_deleted', false);
+        (clone $beds)->where('modified_by', 'demo-ed-bay')->where('status', 'occupied')
+            ->update(['status' => 'available']);
+        $seen = DB::table('prod.ed_visits')->where('is_deleted', false)->where('patient_ref', 'like', 'sim-ed-%')
+            ->whereNull('departed_at')->whereNotNull('provider_seen_at')->where('provider_seen_at', '<=', now())->count();
+        $needed = max(0, $seen - (clone $beds)->where('status', 'occupied')->count());
+        $ids = (clone $beds)->where('status', 'available')->orderBy('bed_id')->limit($needed)->pluck('bed_id');
+        $beds->whereIn('bed_id', $ids)->update(['status' => 'occupied', 'modified_by' => 'demo-ed-bay']);
+    }
+
+    public function captureCensus(): void
+    {
+        // CommandCenterDemoSeeder can publish a census without running
+        // the rest of the tuning pass. Count the same bays on either path.
+        $this->assignEdBays();
+
+        // Keep the refresh second. Rounding down can let an older snapshot
+        // from this minute outrank the finalized bay assignments.
+        $cutoff = now()->startOfSecond();
+        $rows = DB::select("SELECT u.unit_id,u.type,u.staffed_bed_count,
+            count(*) FILTER (WHERE b.status='occupied') AS occupied,
+            count(*) FILTER (WHERE b.status='available') AS available,
+            count(*) FILTER (WHERE b.status='blocked') AS blocked
+            FROM prod.units u JOIN prod.beds b USING(unit_id)
+            WHERE NOT u.is_deleted AND NOT b.is_deleted AND b.bed_type <> 'reserve'
+              AND u.type IN ('icu','step_down','med_surg','ed')
+            GROUP BY u.unit_id,u.type,u.staffed_bed_count");
+        foreach ($rows as $row) {
+            $adjustment = match ($row->type) {
+                'icu' => 2, 'step_down' => 1, default => 0
+            };
+            DB::table('prod.census_snapshots')->updateOrInsert(
+                ['unit_id' => $row->unit_id, 'captured_at' => $cutoff],
+                ['staffed_beds' => $row->staffed_bed_count, 'occupied' => $row->occupied,
+                    'available' => $row->available, 'blocked' => $row->blocked,
+                    'acuity_adjusted_capacity' => min($row->staffed_bed_count, $row->occupied + $adjustment),
+                    'updated_at' => now(), 'created_at' => now()]);
+        }
+    }
+
     private function refreshSlas(): void
     {
+        $anchor = now()->toDateTimeString();
         DB::update("
             UPDATE prod.evs_requests
-            SET needed_at = (now() AT TIME ZONE 'UTC') + ((floor(random()*110) - 30)||' minutes')::interval
-            WHERE status NOT IN ('completed', 'canceled', 'failed')
-        ");
+            SET needed_at = ?::timestamp + ((evs_request_id % 110 - 30)||' minutes')::interval
+            WHERE requested_by = 'demo-seeder' AND status NOT IN ('completed', 'canceled', 'failed')
+        ", [$anchor]);
 
         // Transport deadlines otherwise drift to 100%-overdue: the rolling
         // refresh re-seeds via CommandCenterDemoSeeder — never
@@ -227,17 +261,17 @@ class DemoTuningSeeder extends Seeder
                 SELECT transport_request_id,
                        row_number() OVER (ORDER BY transport_request_id) AS rn
                 FROM prod.transport_requests
-                WHERE completed_at IS NULL
+                WHERE completed_at IS NULL AND requested_by IN (?,?) AND NOT is_deleted
             )
             UPDATE prod.transport_requests tr
             SET needed_at = CASE
                     WHEN ranked.rn % 5 = 0
-                        THEN (now() AT TIME ZONE 'UTC') - ((5 + (ranked.rn % 3) * 5)||' minutes')::interval
-                        ELSE (now() AT TIME ZONE 'UTC') + ((15 + (ranked.rn % 4) * 10)||' minutes')::interval
+                        THEN ?::timestamp - ((5 + (ranked.rn % 3) * 5)||' minutes')::interval
+                        ELSE ?::timestamp + ((15 + (ranked.rn % 4) * 10)||' minutes')::interval
                 END
             FROM ranked
             WHERE tr.transport_request_id = ranked.transport_request_id
-        ");
+        ", [OperationalDemoDataService::OWNER, OperationalDemoDataService::LEGACY_OWNER, $anchor, $anchor]);
     }
 
     /** 5. Keep only the scenario-owned staffing request targets near the current rehearsal window. */
@@ -245,9 +279,9 @@ class DemoTuningSeeder extends Seeder
     {
         DB::update("
             UPDATE prod.staffing_requests
-            SET needed_by = (now() AT TIME ZONE 'UTC') + ((floor(random()*180) - 30)||' minutes')::interval
+            SET needed_by = ?::timestamp + ((length(role)*17 % 180 - 30)||' minutes')::interval
             WHERE requested_by = ? AND status IN ('requested', 'open', 'sourcing', 'escalated')
-        ", [OperationalDemoDataService::OWNER]);
+        ", [now(), OperationalDemoDataService::OWNER]);
     }
 
     /** 6. Round-robin the four flagship attendings across the anchor day so the board varies. */

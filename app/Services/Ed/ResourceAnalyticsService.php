@@ -32,9 +32,6 @@ use Illuminate\Support\Facades\DB;
  */
 class ResourceAnalyticsService
 {
-    /** ED unit identifier (prod.units: "Emergency Department", type 'ed'). */
-    private const ED_UNIT_ID = 1;
-
     /** Trailing hourly buckets rendered by the utilization / throughput charts. */
     private const WINDOW_HOURS = 12;
 
@@ -83,7 +80,7 @@ class ResourceAnalyticsService
     private function capacity(Carbon $now): int
     {
         $row = DB::table('prod.census_snapshots')
-            ->where('unit_id', self::ED_UNIT_ID)
+            ->whereIn('unit_id', DB::table('prod.units')->select('unit_id')->where('type', 'ed')->where('is_deleted', false))
             ->where('captured_at', '<=', $now)
             ->orderByDesc('captured_at')
             ->first(['staffed_beds']);

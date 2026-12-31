@@ -172,7 +172,7 @@ class AgentToolRegistry
      */
     private function capacity(): array
     {
-        $rows = collect(Schema::hasTable('prod.census_snapshots') ? $this->census->latestPerUnit() : []);
+        $rows = collect(Schema::hasTable('prod.census_snapshots') ? $this->census->inpatientRows() : []);
 
         return [
             'staffed' => (int) $rows->sum('staffed_beds'),

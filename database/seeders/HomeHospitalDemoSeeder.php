@@ -14,6 +14,7 @@ use App\Models\Home\RpmEnrollment;
 use App\Models\Home\RpmKit;
 use App\Models\Home\RpmObservation;
 use App\Models\Unit;
+use App\Services\Demo\FacilityTime;
 use App\Services\Home\RpmAlertEvaluator;
 use Illuminate\Database\Seeder;
 use Ramsey\Uuid\Uuid;
@@ -443,13 +444,14 @@ class HomeHospitalDemoSeeder extends Seeder
         // all of "today's" slots are still in the future) — OCEL visit events
         // and CMS compliance never read empty. Tomorrow's RN visit keeps a live
         // countdown on the command grid even late in the day.
+        $day = now(FacilityTime::zone())->startOfDay();
         $visits = [
-            ['type' => 'rn', 'start' => now()->startOfDay()->subDay()->addHours(9), 'waiver' => true],
-            ['type' => 'community_paramedic', 'start' => now()->startOfDay()->subDay()->addHours(18), 'waiver' => true],
-            ['type' => 'rn', 'start' => now()->startOfDay()->addHours(9), 'waiver' => true],
-            ['type' => 'community_paramedic', 'start' => now()->startOfDay()->addHours(18), 'waiver' => true],
-            ['type' => 'md_np_tele', 'start' => now()->startOfDay()->addHours(11), 'waiver' => false],
-            ['type' => 'rn', 'start' => now()->startOfDay()->addDay()->addHours(9), 'waiver' => true],
+            ['type' => 'rn', 'start' => $day->copy()->subDay()->setTime(9, 0)->utc(), 'waiver' => true],
+            ['type' => 'community_paramedic', 'start' => $day->copy()->subDay()->setTime(18, 0)->utc(), 'waiver' => true],
+            ['type' => 'rn', 'start' => $day->copy()->setTime(9, 0)->utc(), 'waiver' => true],
+            ['type' => 'community_paramedic', 'start' => $day->copy()->setTime(18, 0)->utc(), 'waiver' => true],
+            ['type' => 'md_np_tele', 'start' => $day->copy()->setTime(11, 0)->utc(), 'waiver' => false],
+            ['type' => 'rn', 'start' => $day->copy()->addDay()->setTime(9, 0)->utc(), 'waiver' => true],
         ];
 
         $assignees = [
@@ -457,6 +459,11 @@ class HomeHospitalDemoSeeder extends Seeder
             'community_paramedic' => 'Paramedic J. Kowalski',
             'md_np_tele' => 'NP D. Ramirez',
         ];
+
+        HomeVisit::query()->where('home_episode_id', $episode->home_episode_id)
+            ->where('metadata->provenance', 'demo')->where('status', 'scheduled')
+            ->whereNotIn('scheduled_start', array_column($visits, 'start'))
+            ->update(['status' => 'cancelled']);
 
         foreach ($visits as $v) {
             $completed = $v['start']->lt(now()->subMinutes(45));
