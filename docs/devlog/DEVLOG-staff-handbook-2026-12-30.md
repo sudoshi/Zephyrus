@@ -53,18 +53,34 @@ Delivered the screen-independent documentation foundation per lead assignment (s
 - Documented **Ancillary Workspaces (#154)** (Blood Bank Readiness `"Needs action"` grouping with expandable `"Ready"` and `"No blood requirement"` lists; durations in hours and minutes across Lab/Radiology/Pharmacy; plain-word filter labels like `"STAT"`, `"First dose"`, `"ED"`, `"OR gate"`), **Error Pages (#152)** (themed self-contained 403/404/419/429/500/503 pages with direct return link), and **Chart Theme & 12px Floor (#153)**.
 - **Not yet verified interactively:** Live browser walkthroughs, seeded-data rendering, and screenshots remain held until the remaining domains merge; all entries are statically verified against merged code at `24cbde7e`.
 
+### Final Sync & Local Two-Theme Browser Verification Pass (2026-12-31 — `origin/main` `ec235cd6`)
+- Merged `origin/main` (`ec235cd6`, Phase 2 redesign complete through `#167`) cleanly into `docs/staff-handbook-foundation` (normal merge, no force-push).
+- Removed all `"screens pending redesign"` markers everywhere across `README.md`, `capability-reference.md`, and all 8 role handbooks; plainly labeled disabled-by-default features (`Off unless turned on`) and mobile-only EVS (`Mobile app only`).
+- Updated 6 `.jsx -> .tsx` page paths in `capability-reference.md` (`ED/Operations/{Triage,Treatment,Resources}.tsx`, `Predictions/{UtilizationForecast,DemandAnalysis,ResourcePlanning}.tsx`) and documented all newly merged changes (`#157`, `#158`, `#159`, `#160`, `#161`, `#162`, `#163`, `#164`) plus every remaining enabled staff page across all 8 plain-language role guides (`0` enabled staff pages left without a walkthrough).
+- Verified owner decisions across every file: durations drop seconds past a minute (`16 hr 23 min`), forecast shows `"Prediction Range"` (95% interval) instead of a confidence score, and branded printing is excluded from Phase 2.
+- **Local two-theme browser verification (non-production `zephyrus_dev` on `localhost:5432`, isolated worktree server `127.0.0.1:8091`, read-only clicks only, synthetic Summit data):**
+  - **Dark mode:** `98/99` enabled staff routes returned HTTP 200 with `0` uncaught JS page errors (including `/dashboard?display=wall`).
+  - **Light mode:** `97/97` enabled desktop staff routes returned HTTP 200 with light theme active and `0` uncaught JS page errors (wall display intentionally runs in dark mode).
+  - **Error page (404):** Confirmed `"Page not found"` + `"Go to the Command Center"` in both dark and light themes.
+  - **Read-only UI checks confirmed:** ED Triage (`Waiting / In treatment / All`), ED Treatment (`Needs action / No blocker / All`), Cockpit Thresholds & Roles & Capabilities (`On this page` + `Expand all / Collapse all`), Blood Bank Readiness (`Needs action / Ready / No blood requirement`), Case Management (`Not yet in room / In room / Out of room` + `Simulation`).
+  - **Explicitly unverified in browser:**
+    1. `/admin/branding` — statically code-verified, but returned HTTP 500 locally because migration `2026_12_30_000100_create_brand_profiles` is pending in local `zephyrus_dev` (left unmigrated to avoid mutating the local database).
+    2. Disabled-by-default features (`Home Hospital`, `Patient Message Inbox`, `Virtual Rounds`, `Patient-Flow Arena`, `Care Pathways`, `Eddy 2.0`), forced `/change-password`, `/register`, and parameterized detail routes (`/users/{id}/edit`, `/improvement/pdsa/{id}`, `/admin/system-health/{component}`) — statically verified in code only (`/patient-communications` confirmed HTTP 404).
+    3. 3D WebGL canvas rendering on `/rtdc/patient-flow-navigator` and `/ed/analytics/flow` — both loaded HTTP 200 with `0` page errors, but headless Chromium had no GPU WebGL context.
+    4. Screenshots — none committed yet (kept on hold pending owner review).
+
 ---
 
-## Per-Domain Phase 2 Walkthrough Tracker
+## Per-Domain Walkthrough & Browser Verification Summary
 
-| # | Domain | Phase 2 UI Merged? | Role Handbooks Updated | Screenshots & Browser Verification |
-|---:|---|---|---|---|
-| 1 | Cockpit | Merged (#141, #152) | All 8 role handbooks (Cockpit, Decision Queue, Error Pages) | Held until remaining domains merge; Executive Brief & Eddy dock `screens pending redesign` |
-| 2 | Capacity | Merged (#143) | Charge Nurse, Bed Manager, Perioperative Manager, Emergency Lead, Transport & Staffing, Ancillary Leads | Held until remaining domains merge; Bed Tracking, Flow 4D, Virtual Rounds, Forecasts & Trends `screens pending redesign` |
-| 3 | Perioperative | Merged (#145, #149, #151, #155) | Perioperative Manager, Bed Manager | Held until remaining domains merge; Demand Analysis, OR Resource Planning & Analytics `screens pending redesign` |
-| 4 | Emergency | Merged (#147) | Emergency Lead, Bed Manager | Held until remaining domains merge; Resource Management, Flow 4D, Predictions & Analytics `screens pending redesign` |
-| 5 | Transport and Staffing | Merged (#150) | Transport & Staffing, Charge Nurse, Bed Manager, Perioperative Manager, Emergency Lead, Executive | Held until remaining domains merge; Transport Analytics & Staffing Alignment `screens pending redesign` |
-| 6 | Ancillary | Merged (#154) | Ancillary Leads, Charge Nurse, Perioperative Manager, Emergency Lead | Held until remaining domains merge; Modality Utilization & Study TAT analytics `screens pending redesign` |
-| 7 | Home and Patient Messages | Pending | — | `screens pending redesign` |
-| 8 | Analysis and Improvement | Pending | — | `screens pending redesign` |
-| 9 | Administration | Partial (#140 Branding, #144 Admin Access) | Administrator | Held until remaining domains merge; remaining Admin screens `screens pending redesign` |
+| # | Domain | Walkthrough Coverage (`ec235cd6`) | Local Browser Verification (Dark & Light) |
+|---:|---|---|---|
+| 1 | Cockpit | All enabled pages documented; Eddy dock off unless turned on | Verified dark + light (wall mode dark; 404 verified dark + light; `/login` HTTP 200) |
+| 2 | Capacity | All enabled pages documented; Virtual Rounds off unless turned on | Verified dark + light (Flow 4D WebGL canvas unverified headless) |
+| 3 | Perioperative | All enabled pages documented (labelled time-of-day simulation; cancelled cases excluded) | Verified dark + light |
+| 4 | Emergency | All enabled pages documented (durations in hours & minutes) | Verified dark + light (ED Flow 4D WebGL canvas unverified headless) |
+| 5 | Transport and Staffing | All enabled pages documented | Verified dark + light |
+| 6 | Ancillary | All enabled pages documented; EVS mobile-only (Hummingbird) | Verified dark + light |
+| 7 | Home and Patient Messages | Off unless your hospital has turned it on | `/patient-communications` confirmed 404; feature-flagged screens statically verified |
+| 8 | Analysis and Improvement | All enabled pages documented; Arena & Care Pathways off unless turned on | Verified dark + light (parameterized PDSA detail statically verified) |
+| 9 | Administration | All enabled pages documented | Verified dark + light except `/admin/branding` (blocked locally by pending `brand_profiles` migration in `zephyrus_dev`) |
