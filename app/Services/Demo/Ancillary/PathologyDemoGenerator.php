@@ -4,6 +4,8 @@ namespace App\Services\Demo\Ancillary;
 
 use App\Models\Lab\AnatomicPathologyCase;
 use App\Services\Demo\DemoClock;
+use App\Services\Operations\PerioperativeClock;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
@@ -130,10 +132,26 @@ final class PathologyDemoGenerator extends AbstractAncillaryDemoGenerator
         while (count($ids) < 4) {
             $ids[] = $ids[count($ids) % count($ids)];
         }
-        $procedureStart = min(count($all) - 1, max(0, (int) ceil(count($all) * 0.30)));
-        $procedureEnd = min(count($all) - 1, max($procedureStart, (int) ceil(count($all) * 0.75) - 1));
-        $ids[] = $all[$procedureStart];
-        $ids[] = $all[min($procedureEnd, $procedureStart + 1)];
+        // The two intraoperative cases must be in the room at the perioperative
+        // clock, the same clock the case board reads, so an active frozen
+        // section is never attached to a case that has already left the room.
+        $rows = DB::table('prod.or_cases as c')
+            ->leftJoin('prod.or_logs as l', fn ($join) => $join->on('l.case_id', '=', 'c.case_id')->where('l.is_deleted', false))
+            ->where('c.is_deleted', false)->whereDate('c.surgery_date', $operatingDate)
+            ->orderBy('c.scheduled_start_time')->orderBy('c.case_id')
+            ->get(['c.case_id', 'c.scheduled_start_time', 'c.scheduled_duration', 'l.or_in_time', 'l.or_out_time', 'l.procedure_start_time']);
+        $periop = app(PerioperativeClock::class);
+        $rows = $periop->replay($rows);
+        $at = $periop->forDay(Carbon::parse($clock->anchor()), Carbon::parse($operatingDate)->startOfDay(), $rows);
+        $inRoom = $rows
+            ->filter(fn (object $row): bool => $periop->stateOf($row, $at)['phase'] === PerioperativeClock::PHASE_PROCEDURE)
+            ->pluck('case_id')->map(fn ($id): int => (int) $id)->values()->all();
+        if ($inRoom === []) {
+            // No recorded room times cover the clock: fall back to mid-list cases.
+            $inRoom = [$all[min(count($all) - 1, (int) ceil(count($all) * 0.30))]];
+        }
+        $ids[] = $inRoom[0];
+        $ids[] = $inRoom[1] ?? $inRoom[0];
 
         return $ids;
     }
