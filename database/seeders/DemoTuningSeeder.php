@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Services\Demo\DistributionSampler;
 use App\Services\Demo\FacilityTime;
 use App\Services\Demo\OperationalDemoDataService;
+use App\Support\Hospital\HospitalManifest;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -174,6 +175,16 @@ class DemoTuningSeeder extends Seeder
                 ", [sprintf('sim-occ-%04d', $seq), $u->unit_id, $b->bed_id, now()->subDay(), FacilityTime::today(), $this->weightedTier(self::ACUITY[$u->type]), now(), now()]);
             }
         }
+
+        // Lower-acuity general medicine cohort. Keep the high-acuity units
+        // under pressure without changing workload weights or placement rules.
+        $wards = collect(app(HospitalManifest::class)->inpatientUnits())
+            ->where('service_line', 'adult_med_surg')->pluck('abbr');
+        DB::table('prod.encounters')
+            ->whereIn('unit_id', DB::table('prod.units')->whereIn('abbreviation', $wards)
+                ->where('is_deleted', false)->select('unit_id'))
+            ->where('created_by', 'demo-tuning')->where('status', 'active')->where('is_deleted', false)
+            ->update(['acuity_tier' => DB::raw('CASE WHEN encounter_id % 4 = 0 THEN 2 ELSE 1 END')]);
     }
 
     private function rollAdmissions(): void

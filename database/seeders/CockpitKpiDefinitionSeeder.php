@@ -33,6 +33,12 @@ class CockpitKpiDefinitionSeeder extends Seeder
 
             $existing = MetricDefinition::query()->firstWhere('metric_key', $key);
 
+            if (filled($existing?->owner)) {
+                unset($attributes['owner']);
+            } elseif (config('hospital.default_facility') === 'SUMMIT_REGIONAL') {
+                $attributes['owner'] ??= $this->summitOwner($key);
+            }
+
             if ($existing === null) {
                 MetricDefinition::query()->create($attributes + [
                     'metric_key' => $key,
@@ -57,6 +63,40 @@ class CockpitKpiDefinitionSeeder extends Seeder
                 $existing->fill($attributes)->save();
             }
         }
+    }
+
+    // Operational desks follow MetricLineageService and the corresponding
+    // OperationsRecommendationService actions. Sector leads mirror the OKRs.
+    private function summitOwner(string $key): ?string
+    {
+        return match ($key) {
+            'rtdc.census', 'rtdc.occupancy', 'rtdc.icu_occupancy', 'rtdc.available', 'rtdc.blocked_beds' => 'House supervisor',
+            'rtdc.pending_admits' => 'Bed placement',
+            'rtdc.pending_dc', 'flow.dc_before_noon', 'flow.discharge_lounge' => 'Capacity management',
+            'rtdc.boarders', 'ed.boarders' => 'ED and capacity huddle',
+            'ed.nedocs', 'ed.in_dept', 'ed.waiting', 'ed.door_to_provider', 'ed.lwbs',
+            'ed.los_admit', 'ed.los_discharge', 'ed.ems_inbound', 'ed.diversion' => 'Emergency operations',
+            'periop.prime_util', 'periop.first_case_ontime', 'periop.turnover', 'periop.cases',
+            'periop.cancellations', 'periop.pacu_holds', 'periop.block_util' => 'Perioperative operations',
+            'staffing.open_shifts', 'staffing.overtime', 'staffing.agency', 'staffing.callouts',
+            'staffing.sitters', 'staffing.productivity' => 'Staffing office',
+            'flow.transport_queue', 'flow.transport_wait' => 'Transport dispatch',
+            'flow.bed_turnaround', 'flow.dirty_beds' => 'EVS dispatch',
+            'flow.bottlenecks_active', 'flow.bottleneck_patients', 'flow.worst_handoff_wait' => 'Process improvement team',
+            'flow.ancillary_rad_open_breaches', 'flow.ancillary_rad_oldest_unread', 'flow.ancillary_rad_scanners_down' => 'Radiology',
+            'flow.ancillary_lab_stat_compliance', 'flow.ancillary_lab_oldest_decision_pending', 'flow.ancillary_lab_critical_callbacks' => 'Laboratory',
+            'flow.ancillary_rx_verification_queue', 'flow.ancillary_rx_oldest_stat',
+            'flow.ancillary_rx_sepsis_at_risk', 'flow.ancillary_rx_shortage_stockouts' => 'Pharmacy',
+            'quality.sepsis_3hr', 'quality.sepsis_6hr', 'quality.sepsis_conformance' => 'CMO',
+            'quality.hand_hygiene', 'quality.falls_rate', 'quality.clabsi', 'quality.cauti', 'quality.cdiff',
+            'quality.ssi', 'quality.mrsa', 'quality.vap', 'quality.hapi' => 'Quality',
+            'service.oe_los', 'service.readmit_30d', 'service.avoidable_days' => 'Quality and throughput',
+            'financial.worked_per_uos' => 'CFO',
+            'home.census_occupancy', 'home.unacked_critical_vitals', 'home.escalation_response_p90',
+            'home.visit_compliance_today', 'home.device_offline_pct', 'home.rpm_adherence',
+            'home.escalation_rate_7d', 'home.referral_conversion_7d', 'home.avoided_bed_days_mtd' => 'Hospital@Home',
+            default => null,
+        };
     }
 
     /**
