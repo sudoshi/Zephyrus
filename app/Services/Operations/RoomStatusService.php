@@ -2,7 +2,6 @@
 
 namespace App\Services\Operations;
 
-use App\Support\Hospital\HospitalManifest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -22,32 +21,20 @@ use Illuminate\Support\Facades\DB;
  *    so Carbon::today() can disagree with the DB CURRENT_DATE the seeder uses.
  *    We therefore anchor the operative day on MAX(surgery_date) from or_cases —
  *    the most recent fully-seeded OR day — rather than the app's wall-clock date.
- *  - Simulated operative clock: the seeded demo day's cases run a fixed daytime
- *    span. We project the real time-of-day onto the anchor day so the board feels
- *    live, but clamp to a representative mid-operative time (10:30) when the real
- *    time falls outside operating hours, so the board never renders dead.
- *  - prod.case_staff and prod.case_safety_notes are not populated for the demo,
- *    so the staff/resources/notes/alerts sub-objects (which the modal renders)
- *    are synthesized deterministically from the case's real surgeon + case_id.
- *    Patient labels use the de-identified patient_id token (e.g. SIM4622) — never
- *    a real name.
+ *  - Simulated operative clock: PerioperativeClock, shared with Case Management
+ *    so both boards classify a case the same way.
+ *  - prod.case_staff and prod.case_safety_notes are not populated, so the only
+ *    person named for a case is its recorded surgeon. Patient labels use the
+ *    de-identified patient_id token (e.g. SIM4622), never a real name.
  */
 class RoomStatusService
 {
-    /** Off-hours fallback clock (mid-operative snapshot) on the anchor day. */
-    private const CLAMP_HOUR = 10;
-
-    private const CLAMP_MINUTE = 30;
-
     /** Max gap (minutes) before the next case that still counts as "turnover". */
     private const TURNOVER_WINDOW_MIN = 45;
 
-    /** Elapsed/scheduled ratio beyond which an in-progress case reads as delayed. */
-    private const DELAY_RATIO = 1.15;
-
     public function __construct(
-        private readonly HospitalManifest $manifest,
         private readonly PerioperativeBoardSource $source,
+        private readonly PerioperativeClock $clock,
     ) {}
 
     /**
@@ -78,8 +65,10 @@ class RoomStatusService
             return $this->payload([], $now, $day->toDateString());
         }
 
+        // LEFT JOIN: a case with no recorded room times is still on the day's
+        // list and is replayed from its schedule (PerioperativeClock::replay).
         $cases = DB::table('prod.or_cases as c')
-            ->join('prod.or_logs as l', function ($join) {
+            ->leftJoin('prod.or_logs as l', function ($join) {
                 $join->on('l.case_id', '=', 'c.case_id')->where('l.is_deleted', false);
             })
             ->join('prod.providers as p', 'p.provider_id', '=', 'c.primary_surgeon_id')
@@ -87,7 +76,7 @@ class RoomStatusService
             ->where('c.surgery_date', $anchorDate)
             ->where('c.is_deleted', false)
             ->orderBy('c.room_id')
-            ->orderBy('l.or_in_time')
+            ->orderBy('c.scheduled_start_time')
             ->get([
                 'c.case_id',
                 'c.room_id',
@@ -103,7 +92,10 @@ class RoomStatusService
                 'l.primary_procedure',
             ]);
 
-        $clock = $this->simulatedClock($now, $day, $cases);
+        $cases = $this->clock->replay($cases)
+            ->sortBy([['room_id', 'asc'], ['or_in_time', 'asc']])
+            ->values();
+        $clock = $this->clock->forDay($now, $day, $cases);
         $byRoom = $cases->groupBy('room_id');
 
         $out = [];
@@ -131,43 +123,6 @@ class RoomStatusService
     }
 
     /**
-     * Project the real time-of-day onto the anchor day, clamped into the
-     * operative span so the board never reads dead off-hours.
-     *
-     * @param  Collection<int,object>  $cases
-     */
-    private function simulatedClock(Carbon $now, Carbon $day, Collection $cases): Carbon
-    {
-        $clock = $day->copy()->setTime(
-            (int) $now->format('G'),
-            (int) $now->format('i'),
-            (int) $now->format('s')
-        );
-
-        $ins = $cases->pluck('or_in_time')->filter()->map(fn ($t) => Carbon::parse($t));
-        $outs = $cases->pluck('or_out_time')->filter()->map(fn ($t) => Carbon::parse($t));
-
-        $spanStart = $ins->min();
-        $spanEnd = $outs->max();
-
-        if ($spanStart === null || $spanEnd === null) {
-            return $clock;
-        }
-
-        // Keep at least one live case before the day fully winds down.
-        $busyEnd = $spanEnd->copy()->subMinutes(30);
-        if ($busyEnd->lessThanOrEqualTo($spanStart)) {
-            $busyEnd = $spanEnd->copy();
-        }
-
-        if ($clock->lessThan($spanStart) || $clock->greaterThan($busyEnd)) {
-            return $day->copy()->setTime(self::CLAMP_HOUR, self::CLAMP_MINUTE);
-        }
-
-        return $clock;
-    }
-
-    /**
      * @param  Collection<int,object>  $roomCases
      * @return array<string,mixed>
      */
@@ -191,15 +146,14 @@ class RoomStatusService
 
         $current = null;
         foreach ($roomCases as $c) {
-            if ($c->or_in_time !== null && $c->or_out_time !== null
-                && $clock->betweenIncluded(Carbon::parse($c->or_in_time), Carbon::parse($c->or_out_time))) {
+            if ($this->clock->stateOf($c, $clock)['phase'] === PerioperativeClock::PHASE_PROCEDURE) {
                 $current = $c;
                 break;
             }
         }
 
         if ($current !== null) {
-            return $this->withCurrentCase($base, $current, $clock);
+            return $this->withCurrentCase($base, $current, $clock, $this->nextCase($roomCases, $clock));
         }
 
         return $this->withoutCurrentCase($base, $roomCases, $clock);
@@ -209,32 +163,38 @@ class RoomStatusService
      * @param  array<string,mixed>  $base
      * @return array<string,mixed>
      */
-    private function withCurrentCase(array $base, object $current, Carbon $clock): array
+    private function withCurrentCase(array $base, object $current, Carbon $clock, ?object $next): array
     {
+        // A busy room still shows what follows, so a case running over can be
+        // read against the one it will hold up.
+        $base['nextCase'] = $next !== null ? [
+            'startTime' => $this->fmt($next->scheduled_start_time),
+            'procedure' => $this->procedureName($next),
+        ] : null;
+
         $start = Carbon::parse($current->scheduled_start_time);
         $dur = (int) $current->scheduled_duration;
-        $procStart = $current->procedure_start_time !== null
-            ? Carbon::parse($current->procedure_start_time)
-            : Carbon::parse($current->or_in_time);
-
-        $elapsed = max(0, (int) round($procStart->diffInMinutes($clock, false)));
+        $state = $this->clock->stateOf($current, $clock);
+        $elapsed = $state['elapsed'];
         $remaining = max(0, $dur - $elapsed);
-        $delayed = $dur > 0 && $elapsed > $dur * self::DELAY_RATIO;
+        $delayed = $state['delayed'];
 
         $base['status'] = $delayed ? 'delayed' : 'in_progress';
         $base['timeRemaining'] = $remaining;
         // P7: minutes past the scheduled duration, surfaced only when delayed.
-        $base['delayMin'] = $delayed ? max(0, $elapsed - $dur) : null;
+        $base['delayMin'] = $delayed ? $state['overrun'] : null;
         $base['currentCase'] = [
             'patient' => (string) $current->patient_id,
-            'procedure' => (string) $current->primary_procedure,
+            'procedure' => $this->procedureName($current),
             'provider' => (string) $current->surgeon,
             'startTime' => $this->fmt($current->scheduled_start_time),
             'expectedEndTime' => $start->copy()->addMinutes($dur)->format('H:i'),
             'expectedDuration' => $dur,
             'elapsed' => $elapsed,
-            'staff' => $this->staff($current),
-            'resources' => $this->resources(),
+            // Only the surgeon is recorded for a case (prod.case_staff is empty),
+            // so no anaesthetist, nurse or equipment is named here.
+            'staff' => [['name' => (string) $current->surgeon, 'role' => 'Surgeon']],
+            'resources' => [],
             'notes' => '',
             'alerts' => [],
         ];
@@ -253,13 +213,7 @@ class RoomStatusService
      */
     private function withoutCurrentCase(array $base, Collection $roomCases, Carbon $clock): array
     {
-        $next = null;
-        foreach ($roomCases as $c) {
-            if ($c->or_in_time !== null && Carbon::parse($c->or_in_time)->greaterThan($clock)) {
-                $next = $c;
-                break;
-            }
-        }
+        $next = $this->nextCase($roomCases, $clock);
 
         $lastDone = null;
         foreach ($roomCases as $c) {
@@ -276,54 +230,39 @@ class RoomStatusService
             }
             $base['nextCase'] = [
                 'startTime' => $this->fmt($next->scheduled_start_time),
-                'procedure' => (string) $next->primary_procedure,
+                'procedure' => $this->procedureName($next),
             ];
         }
 
         return $base;
     }
 
+    /**
+     * The first case in the room that has not entered it yet.
+     *
+     * @param  Collection<int,object>  $roomCases
+     */
+    private function nextCase(Collection $roomCases, Carbon $clock): ?object
+    {
+        foreach ($roomCases as $c) {
+            if ($c->or_in_time !== null && Carbon::parse($c->or_in_time)->greaterThan($clock)) {
+                return $c;
+            }
+        }
+
+        return null;
+    }
+
+    /** The recorded procedure name; a case not yet logged has none. */
+    private function procedureName(object $case): string
+    {
+        $name = trim((string) ($case->primary_procedure ?? ''));
+
+        return $name !== '' ? $name : 'Procedure not recorded';
+    }
+
     private function fmt(?string $ts): ?string
     {
         return $ts !== null ? Carbon::parse($ts)->format('H:i') : null;
-    }
-
-    /**
-     * Deterministic care-team roster (case_staff is unseeded for the demo). The
-     * surgeon is the real case surgeon; the rest are stable picks keyed on case_id.
-     *
-     * @return list<array{name:string,role:string}>
-     */
-    private function staff(object $c): array
-    {
-        $surgeon = (string) $c->surgeon;
-        $anesthesiologists = $this->manifest->providerNames('perioperative');
-        $nurses = $this->manifest->nurseNames();
-        $caseId = (int) $c->case_id;
-
-        $anes = $anesthesiologists === []
-            ? $surgeon
-            : $anesthesiologists[$caseId % count($anesthesiologists)];
-        $nurse = $nurses === []
-            ? $surgeon
-            : $nurses[$caseId % count($nurses)];
-
-        return [
-            ['name' => $surgeon, 'role' => 'Surgeon'],
-            ['name' => $anes, 'role' => 'Anesthesiologist'],
-            ['name' => $nurse, 'role' => 'Scrub Nurse'],
-        ];
-    }
-
-    /**
-     * @return list<array{name:string,status:string}>
-     */
-    private function resources(): array
-    {
-        return [
-            ['name' => 'OR Table', 'status' => 'in_progress'],
-            ['name' => 'Anesthesia Machine', 'status' => 'in_progress'],
-            ['name' => 'Surgical Tools', 'status' => 'in_progress'],
-        ];
     }
 }

@@ -85,6 +85,7 @@ interface EditProps {
     scope_options?: { organizations: ScopeOption[]; facilities: ScopeOption[] };
     redaction?: { piiVisible: boolean };
     sso_only?: boolean;
+    assignable_roles?: { value: string; label: string }[];
 }
 
 const inputClasses = 'mt-1 block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark bg-healthcare-surface dark:bg-healthcare-surface-dark text-healthcare-text-primary dark:text-healthcare-text-primary-dark focus:border-healthcare-info dark:focus:border-healthcare-info-dark focus:ring-healthcare-info dark:focus:ring-healthcare-info-dark transition-colors duration-300';
@@ -734,8 +735,11 @@ export default function Edit({
     access_scopes: accessScopes,
     scope_options: scopeOptions,
     sso_only: ssoOnly,
+    assignable_roles: assignableRoles,
 }: EditProps) {
     const canManagePrivileges = Boolean(auth?.can?.manage_privileges);
+    // The account's own role is always listed, so the picker never shows a role the account does not have.
+    const roles = assignableRoles ?? [{ value: user.role || 'user', label: user.role || 'user' }];
     const canManageIdentity = Boolean(auth?.can?.manage_identity);
     const identityLocked = Boolean(user.is_protected || user.identity_purged_at);
     const assignmentsLocked = identityLocked || !canManageIdentity;
@@ -880,14 +884,12 @@ export default function Edit({
                                         disabled={identityLocked || !canManagePrivileges}
                                         className={inputClasses}
                                     >
-                                        <option value="user">User</option>
-                                        <option value="admin">Admin</option>
-                                        <option value="superuser">Superuser</option>
+                                        {roles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                                     </select>
                                     <InputError message={errors.role} className="mt-2" />
                                     {!canManagePrivileges && (
                                         <p className="mt-1 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                                            Changing authorization roles requires the managePrivileges capability.
+                                            Only someone who can manage privileges can change a role.
                                         </p>
                                     )}
                                 </div>

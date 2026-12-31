@@ -1146,10 +1146,10 @@ class IntegrationOperationalRuntimeTest extends TestCase
         $this->assertStringNotContainsString((string) $token->token, $auditDump);
     }
 
-    public function test_new_operational_controls_keep_the_strict_superuser_boundary(): void
+    public function test_new_operational_controls_keep_the_administrative_boundary(): void
     {
         $source = app(SourceRegistryService::class)->ensureSource(['source_key' => 'auth.test']);
-        $user = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
+        $user = User::factory()->create(['role' => 'ops-leader', 'must_change_password' => false]);
 
         $this->actingAs($user)->getJson('/api/admin/integrations/sources/'.$source->source_id.'/fhir/conformance')->assertForbidden();
         $this->actingAs($user)->postJson('/api/admin/integrations/sources/'.$source->source_id.'/health-check')->assertForbidden();

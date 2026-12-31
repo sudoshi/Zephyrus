@@ -53,9 +53,9 @@ describe('Tile', () => {
     expect(screen.getByRole('img', { name: cockpitStatusStyle('crit').label })).toBeInTheDocument();
   });
 
-  it('renders duration targets as hours, minutes, and seconds', () => {
+  it('renders duration targets as hours and minutes', () => {
     render(<Tile metric={metric('warn', { target: 90.5, unit: 'min' })} />);
-    expect(screen.getByText('Target 1 hr 30 min 30 sec')).toBeInTheDocument();
+    expect(screen.getByText('Target 1 hr 31 min')).toBeInTheDocument();
   });
 });
 

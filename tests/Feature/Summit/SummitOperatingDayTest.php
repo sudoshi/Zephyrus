@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Summit;
 
+use App\Services\Operations\RoomStatusService;
 use Database\Seeders\CaseManagementSeeder;
 use Database\Seeders\CommandCenterDemoSeeder;
 use Database\Seeders\DemoTuningSeeder;
@@ -43,13 +44,23 @@ final class SummitOperatingDayTest extends TestCase
         $date = DB::table('prod.or_cases')->max('surgery_date');
         $this->assertSame('2026-12-30', $date);
         $this->assertBlockRecords($date);
+        // An earlier generation may not have recorded a later case yet.
+        $later = DB::table('prod.or_cases as c')->join('prod.rooms as r', 'r.room_id', 'c.room_id')
+            ->where('r.name', 'CV-OR-1')->where('c.surgery_date', $date)
+            ->orderByDesc('c.scheduled_start_time')->first(['c.case_id', 'c.scheduled_start_time']);
+        DB::table('prod.or_logs')->where('case_id', $later->case_id)->update(['is_deleted' => true]);
+        $board = app(RoomStatusService::class)->build();
+        $room = collect($board['rooms'])->firstWhere('suiteName', 'CV-OR-1');
+        $this->assertNotNull($room['currentCase']);
+        $this->assertSame(date('H:i', strtotime($later->scheduled_start_time)), $room['nextCase']['startTime']);
+
         $cases = DB::table('prod.or_cases as c')
             ->join('prod.rooms as r', 'r.room_id', 'c.room_id')
             ->join('prod.case_statuses as s', 's.status_id', 'c.status_id')
-            ->leftJoin('prod.or_logs as l', 'l.case_id', 'c.case_id')
+            ->leftJoin('prod.or_logs as l', fn ($join) => $join->on('l.case_id', '=', 'c.case_id')->where('l.is_deleted', false))
             ->where('c.surgery_date', $date)->where('c.is_deleted', false)
             ->orderBy('c.scheduled_start_time')
-            ->get(['r.name', 'c.primary_surgeon_id', 'c.scheduled_duration', 's.code', 'l.primary_procedure',
+            ->get(['r.name', 'c.scheduled_start_time', 'c.primary_surgeon_id', 'c.scheduled_duration', 's.code', 'l.primary_procedure',
                 'l.or_in_time', 'l.procedure_start_time', 'l.procedure_end_time', 'l.or_out_time']);
 
         $operating = $cases->where('code', '<>', 'CANC');
@@ -64,7 +75,14 @@ final class SummitOperatingDayTest extends TestCase
             $this->assertSame(1, $list->pluck('primary_surgeon_id')->unique()->count());
             $lastExit = null;
             foreach ($list as $case) {
-                $this->assertNotNull($case->or_in_time, $room);
+                if ($case->or_in_time === null) {
+                    $entry = strtotime($case->scheduled_start_time);
+                    $this->assertGreaterThan($clock, $entry, $room);
+                    $this->assertGreaterThan($lastExit ?? 0, $entry, $room);
+                    $lastExit = $entry + $case->scheduled_duration * 60;
+
+                    continue;
+                }
                 $entry = strtotime($case->or_in_time);
                 $start = strtotime($case->procedure_start_time);
                 $end = strtotime($case->procedure_end_time);
@@ -94,7 +112,7 @@ final class SummitOperatingDayTest extends TestCase
         $this->assertGreaterThanOrEqual(12, $busy);
         $this->assertSame($busy, $withNext);
 
-        $this->assertTrue($operating->filter(fn ($c) => str_starts_with($c->name, 'CV-OR-'))
+        $this->assertTrue($operating->whereNotNull('or_in_time')->filter(fn ($c) => str_starts_with($c->name, 'CV-OR-'))
             ->every(fn ($c) => str_contains($c->primary_procedure, 'Valve') || str_contains($c->primary_procedure, 'Bypass')));
         foreach (['Carpal Tunnel Release' => 45, 'Knee Arthroscopy' => 90] as $procedure => $limit) {
             $examples = $operating->where('primary_procedure', $procedure);
