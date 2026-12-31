@@ -134,13 +134,14 @@ class ApiAuthorizationTest extends TestCase
         $this->actingAs($fieldAdmin)->getJson('/api/deployment/service-lines')->assertOk();
         $this->actingAs($superuser)->getJson('/api/deployment/service-lines')->assertOk();
 
-        $this->actingAs($fieldAdmin)->getJson('/api/deployment/staffing/reference')->assertForbidden();
+        $this->actingAs($frontline)->getJson('/api/deployment/staffing/reference')->assertForbidden();
+        $this->actingAs($fieldAdmin)->getJson('/api/deployment/staffing/reference')->assertOk();
         $this->actingAs($superuser)->getJson('/api/deployment/staffing/reference')->assertOk();
 
         $this->actingAs($frontline)->getJson('/api/admin/integrations/health')->assertForbidden();
-        $this->actingAs($fieldAdmin)->getJson('/api/admin/integrations/health')->assertForbidden();
+        $this->actingAs($fieldAdmin)->getJson('/api/admin/integrations/health')->assertOk();
         $this->actingAs($superuser)->getJson('/api/admin/integrations/health')->assertOk();
-        $this->actingAs($fieldAdmin)->postJson('/api/admin/integrations/enterprise/fhir/capability-discovery', [
+        $this->actingAs($frontline)->postJson('/api/admin/integrations/enterprise/fhir/capability-discovery', [
             'source_key' => 'epic.fhir.sandbox',
         ])->assertForbidden();
         $this->actingAs($superuser)->postJson('/api/admin/integrations/enterprise/fhir/capability-discovery', [

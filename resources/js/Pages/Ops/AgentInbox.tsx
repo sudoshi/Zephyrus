@@ -4,6 +4,7 @@ import { MetricTile, normalizeTone, Panel, ToneBadge } from './components';
 import { useAgentDefinitions, useAgentInbox, useRunAgent } from '@/features/ops/hooks';
 import type { AgentDefinition } from '@/features/ops/types';
 import { Head, Link } from '@inertiajs/react';
+import { DecisionQueue } from '@/Components/decisions/DecisionQueue';
 import { Bot, CheckCircle2, ClipboardList, Inbox, Play, ShieldCheck } from 'lucide-react';
 
 const RUNNABLE = new Set(['capacity_commander', 'data_quality_agent', 'executive_briefing_agent']);
@@ -37,7 +38,7 @@ function AgentCard({ definition }: { definition: AgentDefinition }) {
             onClick={() => run.mutate(definition.key)}
             disabled={run.isPending}
             aria-label={`${run.isPending ? 'Running' : 'Run'} ${definition.label} agent`}
-            className="inline-flex items-center gap-1 rounded-md bg-healthcare-primary px-2.5 py-1 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+            className="inline-flex items-center gap-1 rounded-md bg-healthcare-primary px-2.5 py-1 text-xs font-semibold text-healthcare-on-fill hover:opacity-90 dark:bg-healthcare-primary-dark dark:text-healthcare-on-fill-dark disabled:opacity-60"
           >
             <Play className="size-3.5" /> {run.isPending ? 'Running' : 'Run'}
           </button>
@@ -85,13 +86,17 @@ export default function AgentInbox() {
   // tiles show an explicit non-number so "0 pending" always means a verified 0.
   const summaryUnknown = inbox.isPending || inbox.isError;
   const summaryValue = (value: number | undefined) => (summaryUnknown ? '—' : value ?? 0);
+  const approvals = inbox.data?.approvals ?? [];
+  // An action that is still waiting for its decision is counted once, above.
+  const awaiting = new Set(approvals.map((approval) => approval.action?.actionId));
+  const inProgress = (inbox.data?.actions ?? []).filter((action) => !awaiting.has(action.actionId));
 
   return (
     <DashboardLayout>
-      <Head title="Agent Inbox" />
+      <Head title="Decision Queue" />
       <PageContentLayout
-        title="Agent Inbox"
-        subtitle="Governed agent roster, run traces with evaluations and safety events, and the approval-gated action queue"
+        title="Decision Queue"
+        subtitle="Recommendations waiting for a human decision, what is already in progress, and the agents that draft them"
         headerContent={
           <Link href="/ops/executive-brief" className="inline-flex items-center gap-1.5 rounded-md border border-healthcare-border px-3 py-1.5 text-sm font-semibold text-healthcare-text-secondary hover:bg-healthcare-background dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark dark:hover:bg-white/5">
             <ClipboardList className="size-4" /> Executive brief
@@ -101,7 +106,7 @@ export default function AgentInbox() {
         <div className="space-y-4">
           {inbox.isError && (
             <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-healthcare-warning/40 bg-healthcare-warning/10 px-3 py-2 text-sm text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-              <span>The approval queue could not be loaded — counts below are unavailable, not zero.</span>
+              <span>The decision queue could not be loaded. The counts below are unavailable, not zero.</span>
               <button
                 type="button"
                 onClick={() => inbox.refetch()}
@@ -112,65 +117,37 @@ export default function AgentInbox() {
             </div>
           )}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <MetricTile label="Pending approvals" value={summaryValue(summary?.pendingApprovals)} tone={(summary?.pendingApprovals ?? 0) > 0 ? 'warning' : 'neutral'} />
-            <MetricTile label="Active actions" value={summaryValue(summary?.activeActions)} />
+            <MetricTile label="Waiting for a decision" value={summaryValue(summary?.pendingApprovals)} tone={(summary?.pendingApprovals ?? 0) > 0 ? 'warning' : 'neutral'} />
+            <MetricTile label="In progress" value={summaryUnknown ? '—' : inProgress.length} />
             <MetricTile label="Assigned" value={summaryValue(summary?.assignedActions)} />
             <MetricTile label="Overdue" value={summaryValue(summary?.overdueActions)} tone={(summary?.overdueActions ?? 0) > 0 ? 'critical' : 'neutral'} />
           </div>
 
-          <Panel title="Governed agents" icon={<Bot className="size-5 text-healthcare-primary" />}>
-            {definitions.isLoading ? (
-              <div className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Loading agents...</div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                {(definitions.data ?? []).map((definition) => (
-                  <AgentCard key={definition.key} definition={definition} />
-                ))}
-              </div>
-            )}
-          </Panel>
-
-          <Panel title="Pending approvals" icon={<ShieldCheck className="size-5 text-healthcare-primary" />}>
+          <Panel title="Waiting for a decision" icon={<ShieldCheck className="size-5 text-healthcare-primary dark:text-healthcare-primary-dark" />}>
             {summaryUnknown ? (
               <div className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                {inbox.isPending ? 'Loading approvals...' : 'Approvals unavailable — retry above.'}
+                {inbox.isPending ? 'Loading decisions...' : 'Decisions unavailable. Retry above.'}
               </div>
-            ) : (inbox.data?.approvals.length ?? 0) === 0 ? (
+            ) : approvals.length === 0 ? (
               <div className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                No pending approvals. Review and approve in the{' '}
-                <Link href="/analytics/opportunities" className="font-medium text-healthcare-primary">Opportunity Portfolio</Link>.
+                No decisions are waiting. New recommendations are drafted from the{' '}
+                <Link href="/analytics/opportunities" className="font-medium">Opportunity Portfolio</Link>.
               </div>
             ) : (
-              <ul className="space-y-2">
-                {(inbox.data?.approvals ?? []).map((approval) => (
-                  <li key={approval.approvalId} className="flex items-center justify-between gap-2 rounded-md border border-healthcare-border p-2.5 dark:border-healthcare-border-dark">
-                    <div>
-                      <span className="text-sm text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
-                        {approval.action?.recommendation?.title ?? approval.action?.type ?? 'Action'}
-                      </span>
-                      {approval.action?.ownerName && (
-                        <p className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Owner: {approval.action.ownerName}</p>
-                      )}
-                    </div>
-                    <ToneBadge tone={normalizeTone(approval.action?.recommendation?.riskLevel)}>
-                      {approval.action?.recommendation?.riskLevel ?? 'pending'}
-                    </ToneBadge>
-                  </li>
-                ))}
-              </ul>
+              <DecisionQueue approvals={approvals} />
             )}
           </Panel>
 
-          <Panel title="Active actions" icon={<Inbox className="size-5 text-healthcare-primary" />}>
+          <Panel title="Approved and in progress" icon={<Inbox className="size-5 text-healthcare-primary" />}>
             {summaryUnknown ? (
               <div className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                 {inbox.isPending ? 'Loading actions...' : 'Actions unavailable — retry above.'}
               </div>
-            ) : (inbox.data?.actions.length ?? 0) === 0 ? (
-              <div className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">No active actions.</div>
+            ) : inProgress.length === 0 ? (
+              <div className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Nothing is in progress.</div>
             ) : (
               <ul className="space-y-2">
-                {(inbox.data?.actions ?? []).map((action) => (
+                {inProgress.map((action) => (
                   <li key={action.actionId} className="flex items-center justify-between gap-2 rounded-md border border-healthcare-border p-2.5 dark:border-healthcare-border-dark">
                     <div className="flex items-center gap-2">
                       {action.status === 'completed' && <CheckCircle2 className="size-4 text-healthcare-success dark:text-healthcare-success-dark" />}
@@ -180,11 +157,22 @@ export default function AgentInbox() {
                     </div>
                     <div className="flex items-center gap-2">
                       {action.isOverdue && <ToneBadge tone="critical">overdue</ToneBadge>}
-                      <ToneBadge tone="neutral">{action.status}</ToneBadge>
+                      <ToneBadge tone="neutral">{action.status.replaceAll('_', ' ')}</ToneBadge>
                     </div>
                   </li>
                 ))}
               </ul>
+            )}
+          </Panel>
+          <Panel title="Governed agents" icon={<Bot className="size-5 text-healthcare-primary" />}>
+            {definitions.isLoading ? (
+              <div className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Loading agents...</div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                {(definitions.data ?? []).map((definition) => (
+                  <AgentCard key={definition.key} definition={definition} />
+                ))}
+              </div>
             )}
           </Panel>
         </div>

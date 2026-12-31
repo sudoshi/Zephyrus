@@ -132,7 +132,7 @@ export function EddyOpsToolsTab({ onRunPlaybook }: EddyOpsToolsTabProps = {}) {
             </select>
             <button
               type="submit"
-              className="ml-auto rounded-md bg-healthcare-primary px-3 py-1 text-xs font-medium text-white hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark"
+              className="ml-auto rounded-md bg-healthcare-primary px-3 py-1 text-xs font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark"
             >
               Add
             </button>
@@ -310,7 +310,7 @@ export function EddyOpsToolsTab({ onRunPlaybook }: EddyOpsToolsTabProps = {}) {
                           setConfirmPlaybookId(null);
                           onRunPlaybook(pb);
                         }}
-                        className="rounded bg-healthcare-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark"
+                        className="rounded bg-healthcare-primary px-2.5 py-1 text-xs font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark hover:bg-healthcare-primary-hover dark:bg-healthcare-primary-dark"
                       >
                         Confirm &amp; Run
                       </button>

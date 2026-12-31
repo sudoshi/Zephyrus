@@ -107,7 +107,7 @@ describe('getUserMenuItems', () => {
     const labels = getUserMenuItems({
       can: { view_enterprise_setup: true },
     }).map((i) => i.label);
-    expect(labels).toEqual(['Profile', 'Enterprise Setup', 'Logout']);
+    expect(labels).toEqual(['Profile', 'Enterprise Setup', 'Hospital Branding', 'Logout']);
   });
 
   it('marks Logout as an action, not a link', () => {

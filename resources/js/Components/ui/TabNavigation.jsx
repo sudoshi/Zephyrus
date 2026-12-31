@@ -18,7 +18,7 @@ const TabNavigation = ({ menuGroups, activeTab, onTabChange, className = '' }) =
     <button
       className={`flex items-center gap-2 px-4 py-2 rounded-t-lg ${
         activeTab === id
-          ? 'bg-healthcare-primary dark:bg-healthcare-primary-dark text-white'
+          ? 'bg-healthcare-primary dark:bg-healthcare-primary-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark'
           : 'bg-healthcare-background dark:bg-healthcare-background-dark text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark hover:bg-healthcare-border dark:hover:bg-healthcare-border-dark'
       }`}
       onClick={() => onTabChange(id)}

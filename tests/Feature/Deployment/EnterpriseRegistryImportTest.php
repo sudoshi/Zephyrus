@@ -103,13 +103,13 @@ final class EnterpriseRegistryImportTest extends TestCase
         $this->actingAs($frontline)->postJson('/admin/enterprise/import/preview', ['payload' => $payload])
             ->assertForbidden();
 
-        // 'admin' has viewEnterpriseSetup but NOT manageEnterpriseSetup — preview is
-        // read-gated (viewDeploymentConsole), so admin may preview but not commit.
-        $admin = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
-        $this->actingAs($admin)->postJson('/admin/enterprise/import/preview', ['payload' => $payload])
+        // An auditor has viewEnterpriseSetup but NOT manageEnterpriseSetup — preview is
+        // read-gated (viewDeploymentConsole), so an auditor may preview but not commit.
+        $auditor = User::factory()->create(['role' => 'auditor', 'must_change_password' => false]);
+        $this->actingAs($auditor)->postJson('/admin/enterprise/import/preview', ['payload' => $payload])
             ->assertOk();
-        $this->actingAs($admin)->withSession($this->stepUp())
-            ->postJson('/admin/enterprise/import/changes', ['payload' => $payload, 'change_reason' => 'admin should not commit imports'])
+        $this->actingAs($auditor)->withSession($this->stepUp())
+            ->postJson('/admin/enterprise/import/changes', ['payload' => $payload, 'change_reason' => 'auditor should not commit imports'])
             ->assertForbidden();
     }
 

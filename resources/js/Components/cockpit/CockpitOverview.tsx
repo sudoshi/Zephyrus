@@ -10,12 +10,13 @@
 // reads operations-first. Same information either way — arrangement, not
 // content, changes (PRODUCT.md: density with clarity).
 import type { ReactNode } from 'react';
-import type { CockpitAlert, CockpitDrillDomain, CockpitSnapshotSections } from '@/types/cockpit';
+import type { CockpitAlert, CockpitAttentionItem, CockpitDrillDomain, CockpitSnapshotSections } from '@/types/cockpit';
 import type { CommandRole } from '@/stores/commandCenterStore';
 import { statusLevels } from '@/types/commandCenter';
 import { statusStyle } from './statusStyle';
 import { CommandBar } from './CommandBar';
 import { AlertTicker } from './AlertTicker';
+import { AttentionList } from './AttentionList';
 import { CensusStrip } from './CensusStrip';
 import { DomainGrid } from './DomainGrid';
 import { OkrScorecard } from './OkrScorecard';
@@ -40,6 +41,10 @@ interface CockpitOverviewProps {
   inboxCount?: number;
   /** P6 WS-5: executive-role brief panel, slotted below the OKR scorecard. */
   briefPanel?: ReactNode;
+  /** Hands an attention item to Eddy to draft its catalog action. */
+  onAttentionDraft?: (item: CockpitAttentionItem) => void;
+  /** Pending decisions, shown beside the action list at the desk. */
+  decisionsPanel?: ReactNode;
 }
 
 function Legend({ asOf }: { asOf: string }) {
@@ -80,6 +85,8 @@ export function CockpitOverview({
   onOpenInbox,
   inboxCount,
   briefPanel,
+  onAttentionDraft,
+  decisionsPanel,
 }: CockpitOverviewProps) {
   const okrsFirst = role === 'executive';
   const deskDrill = wall ? undefined : onDrillChange;
@@ -109,7 +116,21 @@ export function CockpitOverview({
           CommandCenter) so it fires at every scope, not just the house overview.
           CommandBar still carries the subtle aging/stale cue for this surface. */}
 
-      <AlertTicker alerts={sections.alerts} onEngage={wall ? undefined : onAlertEngage} />
+      {sections.attention !== undefined ? (
+        // What needs action, why, who owns it and the next step come first.
+        <div className={!wall && decisionsPanel ? 'grid items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : undefined}>
+          <AttentionList
+            items={sections.attention}
+            wall={wall}
+            onDrill={deskDrill}
+            onDraft={wall ? undefined : onAttentionDraft}
+          />
+          {!wall && decisionsPanel}
+        </div>
+      ) : (
+        // A snapshot stored before the attention section existed.
+        <AlertTicker alerts={sections.alerts} onEngage={wall ? undefined : onAlertEngage} />
+      )}
       <CensusStrip census={sections.census} />
 
       {okrsFirst ? scorecard : grid}

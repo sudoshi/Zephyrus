@@ -1,128 +1,129 @@
 /* ============================================================
-   Acumenus Clinical Design System — Light Theme Tokens
-   Light-mode overrides for the CSS-variable token system.
+   Zephyrus design tokens — light theme, "Daylight Ceramic"
+   Applies whenever <html> lacks `.dark` (see useDarkMode and
+   tailwind darkMode:"class"). `:root:not(.dark)` outranks the bare
+   :root block in tokens-dark.css.
 
-   The dark theme (tokens-dark.css) defines every color token on
-   :root unconditionally, so without this file the CSS-variable
-   surfaces/text stay dark even when the `.dark` class is removed —
-   i.e. panel backgrounds never switch in light mode.
-
-   Dark mode is the default and is toggled by `.dark` on <html>
-   (see useDarkMode.ts + tailwind darkMode:"class"). Light mode is
-   therefore the *absence* of `.dark`, which we target with
-   `:root:not(.dark)`. That selector outranks the bare `:root`
-   declarations in tokens-dark.css, so these values win whenever
-   the document is not in dark mode, and lose (fail to match) the
-   moment `.dark` is present.
-
-   Values are aligned with the healthcare-* Tailwind palette
-   (white #FFFFFF surfaces, slate text, #E2E8F0 borders) so the
-   CSS-variable components render identically to the gold-standard
-   Perioperative dashboard in light mode.
+   Status and text inks are the deepened values from the Aurora
+   port. The original Medgnosis light status colours fail AA as
+   text and as chip text, so they are not used.
    ============================================================ */
 
 :root:not(.dark) {
   color-scheme: light;
 
-  /* Primary — Crimson reads well on white; keep brand, soften glows */
-  --primary:          #9B1B30;
-  --primary-light:    #B82D42;
-  --primary-dark:     #7A1525;
-  --primary-lighter:  #C13A50;
-  --primary-glow:     rgba(155, 27, 48, 0.18);
-  --primary-bg:       rgba(155, 27, 48, 0.08);
-  --primary-border:   rgba(155, 27, 48, 0.30);
+  --bg-canvas:           #e8edf3;
+  --bg-surface:          #f2f5f9;
+  --bg-surface-elevated: #f8fafd;
+  --bg-surface-hover:    #ffffff;
+  --bg-well:             #e3e9f1;
+  --bg-well-deep:        #dae2ec;
 
-  /* Accent — gold is illegible on white; darken for contrast */
-  --accent:           #A6791A;
-  --accent-dark:      #8A6415;
-  --accent-light:     #C9A227;
-  --accent-lighter:   #D4B340;
-  --accent-muted:     #8A6415;
-  --accent-pale:      rgba(166, 121, 26, 0.12);
-  --accent-bg:        rgba(166, 121, 26, 0.08);
-  --accent-glow:      rgba(166, 121, 26, 0.20);
-  --focus-ring:       0 0 0 3px rgba(37, 99, 235, 0.30);
+  --shadow-light:        rgba(255, 255, 255, 0.78);
+  --shadow-light-strong: rgba(255, 255, 255, 0.95);
+  --shadow-dark:         rgba(138, 156, 178, 0.28);
+  --shadow-dark-deep:    rgba(120, 140, 165, 0.38);
+  --neo-raised:
+    -2px -2px 6px var(--shadow-light),
+     3px  3px 8px var(--shadow-dark),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --neo-raised-sm:
+    -1px -1px 4px var(--shadow-light),
+     2px  2px 5px var(--shadow-dark),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --neo-raised-hover:
+    -3px -3px 9px var(--shadow-light-strong),
+     4px  5px 12px var(--shadow-dark-deep),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  --neo-inset:
+    inset  2px  2px 5px rgba(140, 158, 180, 0.30),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.72);
+  --neo-inset-deep:
+    inset  3px  3px 7px rgba(130, 150, 174, 0.36),
+    inset -2px -2px 6px rgba(255, 255, 255, 0.78);
 
-  /* Surfaces — light stack: off-white page → white cards → subtle elevation
-     (mirrors healthcare-background #F8FAFC / healthcare-surface #FFFFFF) */
-  --surface-darkest:   #EEF2F6;
-  --surface-base:      #F8FAFC;
-  --surface-raised:    #FFFFFF;
-  --surface-overlay:   #FFFFFF;
-  --surface-elevated:  #F1F5F9;
-  --surface-accent:    #E2E8F0;
-  --surface-highlight: #CBD5E1;
+  --text-primary:   #101d2e;
+  --text-secondary: #354c66;
+  --text-muted:     #435972;
+  --text-ghost:     #465c75;
+  --text-disabled:  #576b84;
 
-  --sidebar-bg:        #FFFFFF;
-  --sidebar-bg-light:  #F8FAFC;
+  --border-subtle:  #d8dee6;
+  --border-default: #ccd3db;
+  --border-medium:  #bfc8d2;
+  --border-control: #687e97;
+  --border-hover:   #9aa8b8;
 
-  /* Text — slate scale (mirrors healthcare-text-primary #1E293B) */
-  --text-primary:   #1E293B;
-  --text-secondary: #475569;
-  --text-muted:     #64748B;
-  --text-ghost:     #94A3B8;
-  --text-disabled:  #CBD5E1;
+  --primary:        #006397;
+  --primary-hover:  #004c79;
+  --primary-light:  #0284c7;
+  --primary-lighter:#38bdf8;
+  --primary-dark:   #004c79;
+  --on-primary:     #ffffff;
+  --primary-bg:     rgba(0, 99, 151, 0.09);
+  --primary-border: rgba(0, 99, 151, 0.30);
+  --primary-glow:   rgba(0, 99, 151, 0.18);
+  --focus:          #005896;
 
-  /* Semantic — healthcare light hexes (full-saturation reads on white) */
-  --critical:        #DC2626;
-  --critical-dark:   #B91C1C;
-  --critical-light:  #EF4444;
-  --critical-bg:     rgba(220, 38, 38, 0.10);
-  --critical-border: rgba(220, 38, 38, 0.30);
-  --critical-glow:   rgba(220, 38, 38, 0.18);
+  /* Hospital brand accent for this theme; see tokens-dark.css for its boundary. */
+  --brand-accent:   var(--brand-accent-light, var(--primary));
 
-  --warning:         #D97706;
-  --warning-dark:    #B45309;
-  --warning-light:   #F59E0B;
-  --warning-bg:      rgba(217, 119, 6, 0.10);
-  --warning-border:  rgba(217, 119, 6, 0.30);
-  --warning-glow:    rgba(217, 119, 6, 0.18);
+  --accent:         #6236ab;
+  --accent-dark:    #4c2889;
+  --accent-light:   #7c3aed;
+  --accent-lighter: #a78bfa;
+  --accent-muted:   #4c2889;
+  --accent-pale:    rgba(98, 54, 171, 0.12);
+  --accent-bg:      rgba(98, 54, 171, 0.09);
+  --accent-glow:    rgba(98, 54, 171, 0.20);
 
-  --success:         #059669;
-  --success-dark:    #047857;
-  --success-light:   #10B981;
-  --success-bg:      rgba(5, 150, 105, 0.10);
-  --success-border:  rgba(5, 150, 105, 0.30);
-  --success-glow:    rgba(5, 150, 105, 0.18);
+  --critical:        #a50f39;
+  --critical-dark:   #820a2c;
+  --critical-light:  #c81e4a;
+  --critical-bg:     rgba(165, 15, 57, 0.09);
+  --critical-border: rgba(165, 15, 57, 0.66);
+  --critical-glow:   rgba(165, 15, 57, 0.18);
 
-  --info:            #0284C7;
-  --info-dark:       #0369A1;
-  --info-light:      #0EA5E9;
-  --info-bg:         rgba(2, 132, 199, 0.10);
-  --info-border:     rgba(2, 132, 199, 0.30);
-  --info-glow:       rgba(2, 132, 199, 0.18);
+  --warning:         #774100;
+  --warning-dark:    #5c3200;
+  --warning-light:   #9a5500;
+  --warning-bg:      rgba(119, 65, 0, 0.09);
+  --warning-border:  rgba(119, 65, 0, 0.66);
+  --warning-glow:    rgba(119, 65, 0, 0.18);
 
-  /* Borders — light gray (mirrors healthcare-border #E2E8F0) */
-  --border-default: #E2E8F0;
-  --border-subtle:  rgba(226, 232, 240, 0.70);
-  --border-hover:   #94A3B8;
-  --border-focus:   #2563EB;
-  --border-active:  #9B1B30;
+  --success:         #00583f;
+  --success-dark:    #004331;
+  --success-light:   #00734f;
+  --success-bg:      rgba(0, 88, 63, 0.09);
+  --success-border:  rgba(0, 88, 63, 0.66);
+  --success-glow:    rgba(0, 88, 63, 0.18);
 
-  /* Glassmorphism — invert: dark sheen over light surfaces */
-  --glass-00: rgba(15, 23, 42, 0.01);
-  --glass-01: rgba(15, 23, 42, 0.02);
-  --glass-02: rgba(15, 23, 42, 0.04);
-  --glass-03: rgba(15, 23, 42, 0.06);
-  --glass-04: rgba(15, 23, 42, 0.08);
-  --glass-05: rgba(15, 23, 42, 0.10);
-  --glass-dark-00: rgba(0, 0, 0, 0.04);
-  --glass-dark-01: rgba(0, 0, 0, 0.08);
-  --glass-dark-02: rgba(0, 0, 0, 0.12);
+  --info:            #005683;
+  --info-dark:       #004163;
+  --info-light:      #006fa8;
+  --info-bg:         rgba(0, 86, 131, 0.09);
+  --info-border:     rgba(0, 86, 131, 0.66);
+  --info-glow:       rgba(0, 86, 131, 0.18);
 
-  /* Gradients — subtle light sheen (replaces white-on-white no-op) */
-  --gradient-panel:        linear-gradient(135deg, rgba(255,255,255,0.60) 0%, rgba(255,255,255,0) 100%);
-  --gradient-panel-raised: linear-gradient(135deg, rgba(255,255,255,0.80) 0%, rgba(255,255,255,0.10) 100%);
-  --gradient-panel-inset:  linear-gradient(135deg, rgba(15,23,42,0.05) 0%, rgba(15,23,42,0.01) 100%);
+  --surface-highlight: #cfdeef;
+  --scrim:             rgb(16 29 46 / 0.42);
 
-  /* Shadows — soft neutral shadows for light surfaces (dark uses heavy black) */
-  --shadow-xs:       0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow-sm:       0 1px 3px rgba(15, 23, 42, 0.10);
-  --shadow-md:       0 4px 12px rgba(15, 23, 42, 0.10);
-  --shadow-lg:       0 8px 24px rgba(15, 23, 42, 0.12);
-  --shadow-xl:       0 16px 48px rgba(15, 23, 42, 0.14);
-  --shadow-2xl:      0 24px 64px rgba(15, 23, 42, 0.16);
-  --shadow-inset:    inset 0 1px 3px rgba(15, 23, 42, 0.08);
-  --shadow-inset-lg: inset 0 2px 6px rgba(15, 23, 42, 0.10);
+  --chart-1: #005683;
+  --chart-2: #6236ab;
+  --chart-3: #0e6679;
+  --chart-4: #883704;
+  --chart-5: #00583f;
+  --chart-6: #774100;
+  --chart-7: #9d174d;
+}
+
+/* More contrast on request: hairlines become control-weight edges and the
+   quietest text steps up one level. */
+@media (prefers-contrast: more) {
+  :root, :root:not(.dark) {
+    --border-default: var(--border-control);
+    --border-subtle:  var(--border-control);
+    --text-muted:     var(--text-secondary);
+    --text-ghost:     var(--text-secondary);
+  }
 }

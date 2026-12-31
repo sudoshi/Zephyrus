@@ -85,6 +85,7 @@ interface EditProps {
     scope_options?: { organizations: ScopeOption[]; facilities: ScopeOption[] };
     redaction?: { piiVisible: boolean };
     sso_only?: boolean;
+    assignable_roles?: { value: string; label: string }[];
 }
 
 const inputClasses = 'mt-1 block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark bg-healthcare-surface dark:bg-healthcare-surface-dark text-healthcare-text-primary dark:text-healthcare-text-primary-dark focus:border-healthcare-info dark:focus:border-healthcare-info-dark focus:ring-healthcare-info dark:focus:ring-healthcare-info-dark transition-colors duration-300';
@@ -584,7 +585,7 @@ function AccessScopePanel({ user, scopes, options, disabled }: {
                                 disabled={grantForm.processing
                                     || grantForm.data.grant_reason.trim().length < 10
                                     || (grantForm.data.organization_id === '' && grantForm.data.facility_id === '')}
-                                className="rounded-md bg-healthcare-info px-3 py-2 text-sm font-semibold text-white disabled:opacity-50 dark:bg-healthcare-info-dark"
+                                className="rounded-md bg-healthcare-info px-3 py-2 text-sm font-semibold text-healthcare-on-fill dark:text-healthcare-on-fill-dark disabled:opacity-50 dark:bg-healthcare-info-dark"
                             >
                                 Grant scope
                             </button>
@@ -714,7 +715,7 @@ function CapabilityPanel({ user, authorization, disabled }: {
                         <button
                             type="submit"
                             disabled={grantForm.processing || grantForm.data.capability === ''}
-                            className="rounded-md bg-healthcare-info px-3 py-2 text-sm font-semibold text-white disabled:opacity-50 dark:bg-healthcare-info-dark"
+                            className="rounded-md bg-healthcare-info px-3 py-2 text-sm font-semibold text-healthcare-on-fill dark:text-healthcare-on-fill-dark disabled:opacity-50 dark:bg-healthcare-info-dark"
                         >
                             Grant capability
                         </button>
@@ -734,8 +735,11 @@ export default function Edit({
     access_scopes: accessScopes,
     scope_options: scopeOptions,
     sso_only: ssoOnly,
+    assignable_roles: assignableRoles,
 }: EditProps) {
     const canManagePrivileges = Boolean(auth?.can?.manage_privileges);
+    // The account's own role is always listed, so the picker never shows a role the account does not have.
+    const roles = assignableRoles ?? [{ value: user.role || 'user', label: user.role || 'user' }];
     const canManageIdentity = Boolean(auth?.can?.manage_identity);
     const identityLocked = Boolean(user.is_protected || user.identity_purged_at);
     const assignmentsLocked = identityLocked || !canManageIdentity;
@@ -880,14 +884,12 @@ export default function Edit({
                                         disabled={identityLocked || !canManagePrivileges}
                                         className={inputClasses}
                                     >
-                                        <option value="user">User</option>
-                                        <option value="admin">Admin</option>
-                                        <option value="superuser">Superuser</option>
+                                        {roles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                                     </select>
                                     <InputError message={errors.role} className="mt-2" />
                                     {!canManagePrivileges && (
                                         <p className="mt-1 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                                            Changing authorization roles requires the managePrivileges capability.
+                                            Only someone who can manage privileges can change a role.
                                         </p>
                                     )}
                                 </div>
@@ -933,7 +935,7 @@ export default function Edit({
                                     <button
                                         type="submit"
                                         disabled={processing || Boolean(user.identity_purged_at)}
-                                        className="inline-flex items-center px-4 py-2 bg-healthcare-info dark:bg-healthcare-info-dark text-white rounded-md hover:bg-healthcare-info-dark dark:hover:bg-healthcare-info transition-colors duration-300 disabled:opacity-50"
+                                        className="inline-flex items-center px-4 py-2 bg-healthcare-info dark:bg-healthcare-info-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark rounded-md hover:bg-healthcare-info-dark dark:hover:bg-healthcare-info transition-colors duration-300 disabled:opacity-50"
                                     >
                                         Update User
                                     </button>

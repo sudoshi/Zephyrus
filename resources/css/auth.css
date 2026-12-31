@@ -221,6 +221,12 @@
 
 .za-mobile-lockup { display: none; }
 
+/* Hospital identity above the form: the logo keeps its own colours and the
+   line under it is the only place the brand accent appears on sign-in. */
+.za-hospital { display: flex; align-items: center; min-height: 2.25rem; margin-bottom: 1.4rem; padding-bottom: 1.1rem; border-bottom: 2px solid var(--brand-accent-dark, var(--hair)); }
+.za-hospital img { display: block; height: 2.25rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center; }
+.za-hospital span { font-size: 0.95rem; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .za-form-head { margin-bottom: 1.8rem; }
 .za-form-head h1 { font-size: 1.55rem; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 0.4rem; }
 .za-form-head p { font-size: 0.92rem; color: var(--muted); line-height: 1.5; }

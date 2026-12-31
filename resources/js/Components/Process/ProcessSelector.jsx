@@ -209,7 +209,7 @@ const ProcessSelector = ({
                                         onClick={() => applyPreset(key)}
                                         className={`px-4 py-2 rounded-md shadow-sm flex items-center gap-2 transition-colors ${
                                             selectedPreset === key
-                                                ? 'bg-healthcare-primary dark:bg-healthcare-primary-dark text-white border-healthcare-primary-dark'
+                                                ? 'bg-healthcare-primary dark:bg-healthcare-primary-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark border-healthcare-primary-dark'
                                                 : 'bg-healthcare-surface dark:bg-healthcare-surface-dark border border-healthcare-border dark:border-healthcare-border-dark hover:bg-healthcare-surface-hover dark:hover:bg-healthcare-surface-hover-dark'
                                         }`}
                                     >
@@ -241,7 +241,7 @@ const ProcessSelector = ({
                                             onClick={toggleProcessMiningSettings}
                                             className={`px-4 py-2 border rounded-md shadow-sm flex items-center gap-2 transition-colors ${
                                                 showProcessMiningSettings 
-                                                    ? 'bg-healthcare-primary dark:bg-healthcare-primary-dark text-white border-healthcare-primary-dark' 
+                                                    ? 'bg-healthcare-primary dark:bg-healthcare-primary-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark border-healthcare-primary-dark' 
                                                     : 'bg-healthcare-surface dark:bg-healthcare-surface-dark border-healthcare-border dark:border-healthcare-border-dark hover:bg-healthcare-surface-hover dark:hover:bg-healthcare-surface-hover-dark'
                                             }`}
                                         >
@@ -271,7 +271,7 @@ const ProcessSelector = ({
                                             onClick={() => onToggleComparison(!showComparison)}
                                             className={`px-4 py-2 border rounded-md shadow-sm flex items-center gap-2 transition-colors ${
                                                 showComparison 
-                                                    ? 'bg-healthcare-primary dark:bg-healthcare-primary-dark text-white border-healthcare-primary-dark' 
+                                                    ? 'bg-healthcare-primary dark:bg-healthcare-primary-dark text-healthcare-on-fill dark:text-healthcare-on-fill-dark border-healthcare-primary-dark' 
                                                     : 'bg-healthcare-surface dark:bg-healthcare-surface-dark border-healthcare-border dark:border-healthcare-border-dark hover:bg-healthcare-surface-hover dark:hover:bg-healthcare-surface-hover-dark'
                                             }`}
                                         >

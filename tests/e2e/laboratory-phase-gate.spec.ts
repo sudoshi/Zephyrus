@@ -237,6 +237,9 @@ test('Perioperative, RTDC, and Cockpit compact joins reconcile to owned Laborato
 
   await page.goto('/operations/cases', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Case Management', level: 1 })).toBeVisible({ timeout: 60_000 });
+  // The page opens on the cases in a room, which changes with the time of
+  // day. The joins are asserted across every case.
+  await page.getByRole('button', { name: /^All \(\d+\)$/ }).click();
   await expect(page.getByText(/Blood Bank (ready|gated|readiness unknown|· no requirement)/).first()).toBeVisible();
   await expect(page.getByText('Frozen section', { exact: false }).first()).toBeVisible();
   await expectContainedAndPrivate(page, 'perioperative-compact-joins');

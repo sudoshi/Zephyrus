@@ -22,7 +22,7 @@ export default function CaseManagement({ procedures, specialties, locations, sta
       <PageContentLayout
         title="Case Management"
         subtitle={operatingDay
-          ? `Simulation · Seeded operating day ${formatOperatingDay(operatingDay)}. Phases, delays and progress are simulated.`
+          ? `Simulation · Seeded operating day ${formatOperatingDay(operatingDay)}, replayed against the time of day`
           : 'Simulation · Surgical cases for the latest seeded operating day'}
       >
         <div className="flex flex-col gap-5">

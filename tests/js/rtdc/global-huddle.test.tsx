@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import axios from 'axios';
 import GlobalHuddle from '@/Pages/RTDC/GlobalHuddle';
@@ -41,13 +41,31 @@ describe('GlobalHuddle (live bed meeting)', () => {
     expect(screen.getByText('ICU')).toBeInTheDocument();
   });
 
+  it('lists short units first and shows the discharges that make each row add up', async () => {
+    mocked.get.mockResolvedValue({
+      data: { data: { net_bed_need: 0, total_positive_bed_need: 1, units: [
+        { unit_id: 2, unit_name: 'ICU', bed_need: -2, capacity_now: 4, demand_expected: 2 },
+        // 3 open + 3 discharges counted against 7 admissions = short 1
+        { unit_id: 1, unit_name: '5 East', bed_need: 1, capacity_now: 3, demand_expected: 7 },
+      ] } },
+    });
+
+    renderWithClient(<GlobalHuddle />);
+
+    const rows = await screen.findAllByRole('row');
+    expect(rows[1]).toHaveTextContent('5 East');
+    expect(rows[1]).toHaveTextContent('Short 1');
+    expect(within(rows[1]).getAllByRole('cell').map((c) => c.textContent)).toEqual(['3', '3', '7', 'Short 1']);
+    expect(rows[2]).toHaveTextContent('2 spare');
+  });
+
   it('does not call an empty roll-up good capacity', async () => {
     mocked.get.mockResolvedValue({ data: { data: { net_bed_need: 0, total_positive_bed_need: 0, units: [] } } });
 
     renderWithClient(<GlobalHuddle />);
 
     expect(await screen.findAllByText('No unit predictions recorded for today')).not.toHaveLength(0);
-    expect(screen.queryByText('Capacity meets expected demand')).not.toBeInTheDocument();
+    expect(screen.queryByText('Open beds and expected discharges cover expected admissions')).not.toBeInTheDocument();
   });
 
   it('claims neither a value nor good capacity while loading', () => {
@@ -55,7 +73,7 @@ describe('GlobalHuddle (live bed meeting)', () => {
 
     renderWithClient(<GlobalHuddle />);
 
-    expect(screen.queryByText('Capacity meets expected demand')).not.toBeInTheDocument();
+    expect(screen.queryByText('Open beds and expected discharges cover expected admissions')).not.toBeInTheDocument();
     expect(screen.getAllByText('Loading unit predictions')).not.toHaveLength(0);
   });
 
@@ -65,7 +83,7 @@ describe('GlobalHuddle (live bed meeting)', () => {
     renderWithClient(<GlobalHuddle />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Unit predictions did not load');
-    expect(screen.queryByText('Capacity meets expected demand')).not.toBeInTheDocument();
+    expect(screen.queryByText('Open beds and expected discharges cover expected admissions')).not.toBeInTheDocument();
     expect(screen.queryByText('No unit predictions recorded for today')).not.toBeInTheDocument();
 
     const calls = mocked.get.mock.calls.length;
@@ -85,6 +103,6 @@ describe('GlobalHuddle (live bed meeting)', () => {
 
     expect(await screen.findByText('Not computed')).toBeInTheDocument();
     expect(screen.getAllByText('1 of 2 units not computed yet')).not.toHaveLength(0);
-    expect(screen.queryByText('Capacity meets expected demand')).not.toBeInTheDocument();
+    expect(screen.queryByText('Open beds and expected discharges cover expected admissions')).not.toBeInTheDocument();
   });
 });

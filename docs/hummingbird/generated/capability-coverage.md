@@ -9,7 +9,7 @@
 ## Inventory summary
 
 - Capabilities: 52
-- Navigation routes with a single ledger owner: 101
+- Navigation routes with a single ledger owner: 102
 - Staff mobile/auth operations with a single ledger owner: 60
 - Patient API operations with a single ledger owner: 25
 - Implementation states: `complete` 1, `not_applicable` 11, `partial` 22, `planned` 18
@@ -21,7 +21,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `administration` | `administration.access` — Users, access reviews, roles, and identity providers | `not_applicable` | `DESKTOP_ONLY` | `governance_p0` | Administration Product | Identity Platform | `/admin`<br>`/admin/user-audit`<br>`/admin/access-reviews`<br>`/admin/roles-capabilities`<br>`/admin/auth-providers`<br>`/users` | — | — | — | — |
 | `administration` | `administration.cockpit_thresholds` — Cockpit threshold administration | `not_applicable` | `DESKTOP_ONLY` | `governance_p0` | Command Center Product | Web Platform | `/admin/cockpit/thresholds` | — | — | — | — |
-| `administration` | `administration.enterprise_setup` — Enterprise and deployment setup | `not_applicable` | `DESKTOP_ONLY` | `governance_p0` | Deployment Product | Platform Operations | `/admin/enterprise-setup` | — | — | — | — |
+| `administration` | `administration.enterprise_setup` — Enterprise and deployment setup | `not_applicable` | `DESKTOP_ONLY` | `governance_p0` | Deployment Product | Platform Operations | `/admin/enterprise-setup`<br>`/admin/branding` | — | — | — | — |
 | `administration` | `administration.system_health` — System health | `planned` | `NOTIFY` | `staff_p3` | Administration Product | Platform Operations | `/admin/system-health` | — | — | — | — |
 | `analytics` | `analytics.arena` — Patient-Flow Arena and conformance analysis | `not_applicable` | `DESKTOP_ONLY` | `governance_p0` | Process Intelligence Product | Arena Platform | `/analytics/arena` | — | — | — | — |
 | `analytics` | `analytics.data_quality` — Data-quality exceptions | `planned` | `NOTIFY` | `staff_p2` | Data Governance Product | Hummingbird Platform | `/analytics/data-quality` | — | — | — | — |

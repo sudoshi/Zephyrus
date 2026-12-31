@@ -1,7 +1,7 @@
 // resources/js/Components/arena/OcdfgMap.tsx
 //
 // Renders the object-centric DFG with reactflow + dagre, in the canon: activity
-// nodes are Surface-treated cards (Figtree, tabular-nums), arcs are coloured by
+// nodes are Surface-treated cards (tabular-nums), arcs are coloured by
 // object type (a sanctioned categorical data-viz palette), width ∝ frequency.
 // Read-only — the Study observes the discovered process, it does not edit it.
 import { useMemo } from 'react';

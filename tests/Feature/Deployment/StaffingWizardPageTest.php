@@ -22,9 +22,9 @@ class StaffingWizardPageTest extends TestCase
         $this->get('/staffing/administration')->assertRedirect('/login');
     }
 
-    public function test_frontline_and_plain_admin_are_forbidden(): void
+    public function test_frontline_and_executive_are_forbidden(): void
     {
-        foreach (['user', 'admin', 'executive'] as $role) {
+        foreach (['user', 'executive'] as $role) {
             $user = User::factory()->create(['role' => $role, 'must_change_password' => false]);
             $this->actingAs($user)->get('/staffing/administration')->assertForbidden();
         }
@@ -32,7 +32,7 @@ class StaffingWizardPageTest extends TestCase
 
     public function test_config_roles_render_the_wizard(): void
     {
-        foreach (['superuser', 'ops-leader', 'super-admin'] as $role) {
+        foreach (['superuser', 'admin', 'ops-leader', 'super-admin'] as $role) {
             $user = User::factory()->create(['role' => $role, 'must_change_password' => false]);
 
             $this->actingAs($user)
@@ -50,7 +50,7 @@ class StaffingWizardPageTest extends TestCase
             ->get('/deployment/staffing')
             ->assertRedirect('/staffing/administration');
 
-        $admin = User::factory()->create(['role' => 'admin', 'must_change_password' => false]);
-        $this->actingAs($admin)->get('/deployment/staffing')->assertForbidden();
+        $executive = User::factory()->create(['role' => 'executive', 'must_change_password' => false]);
+        $this->actingAs($executive)->get('/deployment/staffing')->assertForbidden();
     }
 }

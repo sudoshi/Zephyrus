@@ -144,6 +144,30 @@ export const cockpitAlertSchema = z.object({
 });
 export type CockpitAlert = z.infer<typeof cockpitAlertSchema>;
 
+// One thing on the cockpit that is outside its band. The server ranks the
+// list (breaches first) and records the owner; a null owner means none is
+// recorded, and the client says so rather than guessing.
+export const cockpitAttentionItemSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  status: z.enum(['warn', 'crit']),
+  display: z.string(),
+  detail: z.string().nullable(),
+  target: z.string().nullable(),
+  owner: z.string().nullable(),
+  domain: z.string().nullable(),
+  paged: z.boolean(),
+  provenance: z.literal('demo').optional(),
+  // Present once the matching alert has opened.
+  alertId: z.number().optional(),
+  alertText: z.string().optional(),
+  openedAt: z.string().optional(),
+  acknowledgedBy: z.string().optional(),
+  action: z.string().optional(),
+  actionLabel: z.string().optional(),
+});
+export type CockpitAttentionItem = z.infer<typeof cockpitAttentionItemSchema>;
+
 export const okrCardSchema = cockpitMetricValueSchema.extend({
   objective: z.string().nullable(),
   keyResult: z.string(),
@@ -210,6 +234,8 @@ export const cockpitSnapshotSectionsSchema = z.object({
   capacityStatus: capacityStatusSchema,
   census: z.array(cockpitMetricValueSchema),
   alerts: z.array(cockpitAlertSchema),
+  // Optional: a snapshot stored before this section existed still parses.
+  attention: z.array(cockpitAttentionItemSchema).optional(),
   okrs: z.array(okrCardSchema),
   domains: z.record(z.string(), cockpitDomainSchema),
   // Optional + nullable: a snapshot built before this field, or one whose

@@ -30,7 +30,12 @@ class HeuristicBedAssignmentOptimizer implements BedAssignmentOptimizer
 
     public function recommend(BedRequest $request): RankedRecommendations
     {
-        $beds = Bed::available()->with('unit')->get();
+        // Retired units are left out entirely rather than listed as exclusions:
+        // they are not candidates a placement lead should have to read past.
+        $beds = Bed::available()
+            ->whereHas('unit', fn ($unit) => $unit->where('is_deleted', false))
+            ->with('unit')
+            ->get();
         $recommendations = [];
         $excluded = [];
 

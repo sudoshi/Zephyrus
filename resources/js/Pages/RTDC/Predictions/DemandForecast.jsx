@@ -188,7 +188,7 @@ export default function DemandForecast({
                         onClick={() => setActiveHorizon(h.horizon)}
                         className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-200 ${
                             active
-                                ? 'bg-healthcare-primary text-white dark:bg-healthcare-primary-dark'
+                                ? 'bg-healthcare-primary text-healthcare-on-fill dark:text-healthcare-on-fill-dark dark:bg-healthcare-primary-dark'
                                 : 'text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark hover:text-healthcare-text-primary dark:hover:text-healthcare-text-primary-dark'
                         }`}
                     >
@@ -278,7 +278,7 @@ export default function DemandForecast({
                                                 <td className="px-2 py-2 text-right tabular-nums text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                                                     <div>{u.expectedDischarges}</div>
                                                     {(u.dischargesDefinite ?? 0) + (u.dischargesProbable ?? 0) + (u.dischargesPossible ?? 0) > 0 && (
-                                                        <div className="text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">
+                                                        <div className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">
                                                             {u.dischargesDefinite ?? 0} def · {u.dischargesProbable ?? 0} prob · {u.dischargesPossible ?? 0} poss
                                                         </div>
                                                     )}

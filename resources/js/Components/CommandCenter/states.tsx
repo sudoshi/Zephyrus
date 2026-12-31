@@ -47,7 +47,7 @@ export function CommandCenterError({ detail, onRetry }: { detail?: string; onRet
         <button
           type="button"
           onClick={onRetry}
-          className="rounded-md bg-healthcare-primary px-4 py-2 text-sm font-medium text-white transition-colors duration-300 hover:bg-healthcare-primary/90 dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary-dark/90"
+          className="rounded-md bg-healthcare-primary px-4 py-2 text-sm font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark transition-colors duration-300 hover:bg-healthcare-primary/90 dark:bg-healthcare-primary-dark dark:hover:bg-healthcare-primary-dark/90"
         >
           Retry
         </button>

@@ -157,7 +157,7 @@ const EDDashboard = ({
                                             <span className="text-sm tabular-nums text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
                                                 {data.count} patients
                                             </span>
-                                            <span className="text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">
+                                            <span className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">
                                                 Target: {formatTargetTime(data.targetTime)}
                                             </span>
                                         </div>
@@ -251,7 +251,7 @@ const EDDashboard = ({
                                                 >
                                                     {current.present} of {current.required} present{short ? ' — short' : ''}
                                                 </span>
-                                                <span className="text-xs tabular-nums text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">
+                                                <span className="text-xs tabular-nums text-healthcare-text-muted dark:text-healthcare-text-muted-dark">
                                                     Next shift: {next.scheduled} of {next.required}
                                                 </span>
                                             </div>

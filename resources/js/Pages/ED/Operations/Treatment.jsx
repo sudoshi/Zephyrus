@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import { Icon } from '@iconify/react';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
@@ -68,8 +68,12 @@ const StatusBadge = ({ status, tone }) => {
     );
 };
 
+// A stale readiness axis is unknown, not blocked, exactly as the chip shows it.
+const axisBlocked = (axis) => Boolean(axis) && axis.freshness?.status === 'fresh' && axis.state === 'blocked';
+const isBlocked = (row) => axisBlocked(row.imaging) || axisBlocked(row.lab) || axisBlocked(row.medication);
+
 const ReadinessChip = ({ axis, countLabel }) => {
-    if (!axis) return <span className="text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">Unavailable</span>;
+    if (!axis) return <span className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">Unavailable</span>;
 
     const stale = axis.freshness?.status !== 'fresh';
     const state = stale ? 'unknown' : axis.state;
@@ -94,6 +98,18 @@ const NotRecorded = () => (
 const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = [] }) => {
     const rows = Array.isArray(board) ? board : [];
     const hasPatients = rows.length > 0;
+
+    // The board opens on the patients someone has to act on: a disposition is
+    // set (boarding, admit, transfer, discharge) or imaging, lab or medication
+    // is blocking the next step. Everyone else is one click away.
+    const needsAction = rows.filter((r) => r.status !== 'In Treatment' || isBlocked(r));
+    const [view, setView] = useState(() => (needsAction.length > 0 ? 'action' : 'all'));
+    const views = [
+        { key: 'action', label: 'Needs action', rows: needsAction },
+        { key: 'other', label: 'No blocker', rows: rows.filter((r) => !needsAction.includes(r)) },
+        { key: 'all', label: 'All', rows },
+    ];
+    const visible = views.find((v) => v.key === view)?.rows ?? rows;
 
     // Disposition mix straight off the board rows — the overview line answers
     // "where is everyone in the pipeline" without scanning the table.
@@ -194,9 +210,30 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = []
                     <Section title="Active Treatment Board" icon="heroicons:clipboard-document-list"
                              summary={hasPatients
                                  ? `${rows.length} patient${rows.length === 1 ? '' : 's'} with a provider, not yet departed`
-                                 : 'Live patients with a provider, not yet departed'}>
+                                 : 'Live patients with a provider, not yet departed'}
+                             actions={hasPatients ? (
+                                 <div className="flex gap-2">
+                                     {views.map((v) => (
+                                         <button
+                                             key={v.key}
+                                             type="button"
+                                             aria-pressed={view === v.key}
+                                             onClick={() => setView(v.key)}
+                                             className={`rounded-full border px-3 py-1 text-sm tabular-nums ${
+                                                 view === v.key
+                                                     ? 'border-healthcare-primary bg-healthcare-well text-healthcare-text-primary dark:border-healthcare-primary-dark dark:bg-healthcare-well-dark dark:text-healthcare-text-primary-dark'
+                                                     : 'border-healthcare-border text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark'
+                                             }`}
+                                         >
+                                             {v.label} ({v.rows.length})
+                                         </button>
+                                     ))}
+                                 </div>
+                             ) : undefined}>
                         <Panel className="p-0">
-                            {hasPatients ? (
+                            {hasPatients && visible.length === 0 ? (
+                                <EmptyState message="No patients in this view." icon="heroicons:check-badge" />
+                            ) : hasPatients ? (
                                 <div className="overflow-x-auto">
                                     <table className="min-w-full divide-y divide-healthcare-border dark:divide-healthcare-border-dark">
                                         <thead>
@@ -222,7 +259,7 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = []
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-healthcare-border dark:divide-healthcare-border-dark">
-                                            {rows.map((patient) => (
+                                            {visible.map((patient) => (
                                                 <tr
                                                     key={patient.id}
                                                     className="transition-colors duration-200 hover:bg-healthcare-background dark:hover:bg-healthcare-background-dark"
@@ -291,7 +328,7 @@ const Treatment = ({ kpis = {}, board = [], acuityMix = [], simulatedFields = []
                                                                 ))}
                                                             </div>
                                                         ) : (
-                                                            <span className="text-xs text-healthcare-text-tertiary dark:text-healthcare-text-tertiary-dark">
+                                                            <span className="text-xs text-healthcare-text-muted dark:text-healthcare-text-muted-dark">
                                                                 None
                                                             </span>
                                                         )}
