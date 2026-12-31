@@ -73,7 +73,7 @@ class PatientFlowRebaseSyntheticCommand extends Command
 
         $interval = "{$shiftSeconds} seconds";
 
-        DB::transaction(function () use ($interval): void {
+        DB::transaction(function () use ($interval, $shiftSeconds): void {
             // Every timestamp family that participates in the replay story.
             $updated = DB::update('UPDATE flow_core.flow_events
                 SET occurred_at = occurred_at + ?::interval,
@@ -85,8 +85,21 @@ class PatientFlowRebaseSyntheticCommand extends Command
                     ended_at = ended_at + ?::interval', [$interval, $interval]);
             $this->line("  flow_core.encounters: {$updated} rows");
 
-            $updated = DB::update('UPDATE flow_core.occupancy_snapshots
-                SET snapshot_at = snapshot_at + ?::interval', [$interval]);
+            // The (snapshot_at, facility_space_id) key is checked row by row.
+            // Vacate each destination first, moving all spaces at a given time
+            // together. Keep hourly capture from inserting a key mid-shift.
+            DB::statement('LOCK TABLE flow_core.occupancy_snapshots IN SHARE ROW EXCLUSIVE MODE');
+            $times = DB::table('flow_core.occupancy_snapshots')
+                ->distinct()
+                ->orderBy('snapshot_at', $shiftSeconds > 0 ? 'desc' : 'asc')
+                ->pluck('snapshot_at');
+
+            $updated = 0;
+            foreach ($times as $time) {
+                $updated += DB::update('UPDATE flow_core.occupancy_snapshots
+                    SET snapshot_at = snapshot_at + ?::interval
+                    WHERE snapshot_at = ?', [$interval, $time]);
+            }
             $this->line("  flow_core.occupancy_snapshots: {$updated} rows");
         });
 
