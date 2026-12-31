@@ -1,6 +1,9 @@
+import { Fragment } from 'react';
 import { Head } from '@inertiajs/react';
 import { CheckCircle2, Globe2, KeyRound, LockKeyhole, ShieldCheck, UsersRound } from 'lucide-react';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
+import { ExpandAllButton, GroupToggleRow, PageJumpList } from '@/Components/Admin/CollapsibleGroups';
+import { useDisclosureSet } from '@/hooks/useDisclosureSet';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import {
  AdminMetricStrip,
@@ -82,6 +85,18 @@ export default function RolesCapabilities({
  { label: 'Unclassified', value: counts.unclassifiedCapabilities, tone: counts.unclassifiedCapabilities > 0 ? 'critical' : 'default' },
  ];
 
+ // Both tables are long. A role's capabilities and each policy domain start
+ // closed and say how much they hold.
+ const roleDetails = useDisclosureSet(roles.map((role) => role.role));
+ const domains = [...new Set(capabilities.map((capability) => capability.domain))];
+ const domainDetails = useDisclosureSet(domains);
+ const jumpItems = [
+ { id: 'your-access', label: 'Your access' },
+ { id: 'role-profiles', label: 'Role profiles' },
+ { id: 'capability-catalog', label: 'Capability catalog' },
+ { id: 'normalization-rules', label: 'Normalization rules' },
+ ];
+
  return (
  <DashboardLayout>
  <Head title="Roles & Capabilities" />
@@ -90,10 +105,12 @@ export default function RolesCapabilities({
  subtitle="Read-only projection of the canonical authorization policy and your effective access"
  headerContent={null}
  >
+ <div className="xl:grid xl:grid-cols-[11rem_minmax(0,1fr)] xl:gap-6">
+ <PageJumpList items={jumpItems} />
  <div className="space-y-5">
  <AdminMetricStrip metrics={metrics} />
 
- <div className="grid gap-3 lg:grid-cols-2">
+ <div id="your-access" className="grid scroll-mt-24 gap-3 lg:grid-cols-2">
  <section className="rounded-md border border-healthcare-border bg-healthcare-surface p-4 shadow-sm dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
  <div className="flex items-start gap-3">
  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-healthcare-info/10 text-healthcare-info dark:text-healthcare-info-dark">
@@ -134,8 +151,9 @@ export default function RolesCapabilities({
  </section>
  </div>
 
- <section>
+ <section id="role-profiles" className="scroll-mt-24">
  <AdminSectionHeading title="Canonical role profiles" description="A role grants only the capabilities listed in the server policy; unknown roles grant nothing" />
+ <div className="mb-2 flex justify-end"><ExpandAllButton groups={roleDetails} noun="roles" /></div>
  <div className="overflow-x-auto rounded-md border border-healthcare-border bg-healthcare-surface shadow-sm dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
  <table className="min-w-full divide-y divide-healthcare-border text-sm dark:divide-healthcare-border-dark">
  <thead className="bg-healthcare-surface-secondary dark:bg-healthcare-surface-hover-dark">
@@ -146,21 +164,31 @@ export default function RolesCapabilities({
  <tbody className="divide-y divide-healthcare-border dark:divide-healthcare-border-dark">
  {roles.map((role) => (
  <tr key={role.role}>
- <td className="whitespace-nowrap px-3 py-2 align-top">
- <p className="font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">{role.label}</p>
- <code className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{role.role}</code>
+ <td className="whitespace-nowrap px-3 py-3 align-top">
+ <span className="font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">{role.label}</span>
+ <code className="ml-2 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{role.role}</code>
  </td>
- <td className="whitespace-nowrap px-3 py-2 align-top">
+ <td className="whitespace-nowrap px-3 py-3 align-top">
  <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ${role.globalScope ? 'bg-healthcare-warning/10 text-healthcare-warning dark:text-healthcare-warning-dark' : 'bg-healthcare-surface-secondary text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark dark:bg-healthcare-surface-hover-dark'}`}>
  {role.globalScope ? <Globe2 className="h-3.5 w-3.5" aria-hidden="true" /> : <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />}
  {role.globalScope ? 'Global scope' : 'Scope evaluated'}
  </span>
  </td>
- <td className="min-w-[36rem] px-3 py-2 align-top">
- <div className="flex flex-wrap gap-1.5">
+ <td className="min-w-[36rem] px-3 py-0 align-top">
+ <button
+ type="button"
+ aria-expanded={roleDetails.isOpen(role.role)}
+ onClick={() => roleDetails.toggle(role.role)}
+ className="text-sm font-medium tabular-nums text-healthcare-primary hover:underline dark:text-healthcare-primary-dark"
+ >
+ {roleDetails.isOpen(role.role) ? 'Hide' : 'Show'} {role.capabilityCount} {role.capabilityCount === 1 ? 'capability' : 'capabilities'}
+ <span className="sr-only"> for {role.label}</span>
+ </button>
+ {roleDetails.isOpen(role.role) ? (
+ <div className="flex flex-wrap gap-1.5 pb-3">
  {role.capabilities.map((capability) => <code key={capability} className="rounded bg-healthcare-surface-secondary px-1.5 py-0.5 text-xs text-healthcare-text-primary dark:bg-healthcare-surface-hover-dark dark:text-healthcare-text-primary-dark">{capability}</code>)}
  </div>
- <p className="mt-1 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{role.capabilityCount} {role.capabilityCount === 1 ? 'capability' : 'capabilities'}</p>
+ ) : null}
  </td>
  </tr>
  ))}
@@ -169,7 +197,8 @@ export default function RolesCapabilities({
  </div>
  </section>
 
- <section>
+ <section id="capability-catalog" className="scroll-mt-24">
+ <div className="float-right mt-1"><ExpandAllButton groups={domainDetails} noun="domains" /></div>
  <AdminSectionHeading title="Capability catalog" description="Stable application contracts, their policy domains, scope posture, and configured role assignments" />
  <div className="overflow-x-auto rounded-md border border-healthcare-border bg-healthcare-surface shadow-sm dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
  <table className="min-w-full divide-y divide-healthcare-border text-sm dark:divide-healthcare-border-dark">
@@ -177,20 +206,30 @@ export default function RolesCapabilities({
  <tr>{['Capability', 'Domain', 'Scope mode', 'Assigned roles'].map((label) => <th key={label} scope="col" className="px-3 py-2 text-left text-xs font-medium uppercase text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{label}</th>)}</tr>
  </thead>
  <tbody className="divide-y divide-healthcare-border dark:divide-healthcare-border-dark">
- {capabilities.map((capability) => (
+ {domains.map((domain) => {
+ const rows = capabilities.filter((capability) => capability.domain === domain);
+ const open = domainDetails.isOpen(domain);
+
+ return (
+ <Fragment key={domain}>
+ <GroupToggleRow label={domain} summary={`${rows.length} ${rows.length === 1 ? 'capability' : 'capabilities'}`} open={open} onToggle={() => domainDetails.toggle(domain)} colSpan={4} />
+ {open ? rows.map((capability) => (
  <tr key={capability.capability}>
  <td className="whitespace-nowrap px-3 py-2"><p className="font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">{capability.label}</p><code className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{capability.capability}</code></td>
  <td className="whitespace-nowrap px-3 py-2 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{capability.domain}</td>
  <td className="whitespace-nowrap px-3 py-2"><ScopeBadge mode={capability.scopeMode} /></td>
  <td className="min-w-72 px-3 py-2 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{capability.assignedRoles.map(humanize).join(', ') || 'No role profile; direct capability only'}</td>
  </tr>
- ))}
+ )) : null}
+ </Fragment>
+ );
+ })}
  </tbody>
  </table>
  </div>
  </section>
 
- <section>
+ <section id="normalization-rules" className="scroll-mt-24">
  <AdminSectionHeading title="Normalization rules" description="Compatibility aliases converge before capability evaluation" />
  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
  {aliases.map(({ alias, canonical }) => (
@@ -207,6 +246,7 @@ export default function RolesCapabilities({
  </div>
  </div>
  </section>
+ </div>
  </div>
  </PageContentLayout>
  </DashboardLayout>
