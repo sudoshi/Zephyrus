@@ -3,6 +3,7 @@
 namespace App\Services\Analytics;
 
 use App\Services\Cockpit\StatusEngine;
+use App\Services\Demo\FacilityTime;
 use App\Services\Ops\InterventionAttributionService;
 use App\Services\Ops\OperationsRecommendationService;
 use App\Services\Ops\OperationsSimulationService;
@@ -369,6 +370,7 @@ class OperationsAnalyticsService
         $edBoarding = (int) DB::table('prod.ed_visits')
             ->where('disposition', 'admitted')
             ->whereNull('bed_assigned_at')
+            ->whereNull('departed_at')
             ->where('is_deleted', false)
             ->count();
         $activeTransport = $this->activeTransportQuery()->count();
@@ -380,7 +382,7 @@ class OperationsAnalyticsService
             ->count();
         $openBarriers = $this->openBarrierCount();
         $orToday = (int) DB::table('prod.or_cases')
-            ->whereDate('surgery_date', Carbon::today())
+            ->whereDate('surgery_date', FacilityTime::today())
             ->where('is_deleted', false)
             ->count();
         $netBeds = $capacity['available'] - $pendingAdmits;
@@ -413,7 +415,7 @@ class OperationsAnalyticsService
 
     private function predictionSummary(): array
     {
-        $today = Carbon::today()->toDateString();
+        $today = FacilityTime::today();
         $row = DB::table('prod.rtdc_predictions')
             ->whereDate('service_date', $today)
             ->where('is_deleted', false)
@@ -439,6 +441,7 @@ class OperationsAnalyticsService
         $boardingPressure = min(10, (int) DB::table('prod.ed_visits')
             ->where('disposition', 'admitted')
             ->whereNull('bed_assigned_at')
+            ->whereNull('departed_at')
             ->where('is_deleted', false)
             ->count());
         $surgeProbability = min(95, $livePressure + $needPressure + $boardingPressure);
@@ -708,7 +711,7 @@ class OperationsAnalyticsService
     private function todayCount(string $table, string $dateColumn): int
     {
         return (int) DB::table($table)
-            ->whereDate($dateColumn, Carbon::today())
+            ->whereDate($dateColumn, FacilityTime::today())
             ->where('is_deleted', false)
             ->count();
     }

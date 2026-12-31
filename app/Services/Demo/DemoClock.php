@@ -37,11 +37,11 @@ final class DemoClock
      */
     public function __construct(CarbonImmutable|string|null $anchor = null, int $windowHours = 48)
     {
-        $this->anchor = match (true) {
+        $this->anchor = (match (true) {
             $anchor instanceof CarbonImmutable => $anchor,
             $anchor === null, $anchor === '', $anchor === 'now' => CarbonImmutable::now(),
             default => CarbonImmutable::parse($anchor),
-        };
+        })->utc();
         $this->windowHours = max(2, $windowHours);
     }
 

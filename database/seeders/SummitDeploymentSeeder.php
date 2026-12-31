@@ -76,6 +76,8 @@ class SummitDeploymentSeeder extends Seeder
                 'city' => $facility['city'] ?? null,
                 'type' => $facility['type'] ?? null,
                 'tagline' => $facility['tagline'] ?? null,
+                'timezone' => $facility['timezone'] ?? null,
+                'reserve_beds' => $facility['reserve_beds'] ?? null,
                 'discharge_lounge_chairs' => $facility['discharge_lounge_chairs'] ?? null,
             ],
         ]];

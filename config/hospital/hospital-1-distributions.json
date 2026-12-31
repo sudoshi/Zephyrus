@@ -272,10 +272,11 @@
       "abbr": "ED",
       "floor": 1,
       "serviceLine": "emergency",
-      "beds": 148,
+      "beds": 50,
+      "dailyThroughput": 148,
       "acuity": "emergency",
       "atlanticCareunit": "EMERGENCY",
-      "note": "Floor-1 ED program = 148 positions (TRIAGE 8, TRAUMA 8, RESUS 6, ADULT 48, PED 12, BHSAFE 8, FAST 16, OBS 24, AII 6, DECON 12); not part of the 500 licensed inpatient beds."
+      "note": "50 simultaneous ED bays with daily throughput of 148. Excluded from licensed inpatient beds."
     },
     {
       "cadCode": "PERIOP",

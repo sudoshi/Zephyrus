@@ -72,7 +72,8 @@ class CaseManagementService
     /** @return array<string,mixed> */
     public function getData(): array
     {
-        $anchor = $this->activeDate();
+        $now = $this->source->localTime();
+        $anchor = $this->source->operatingDay($now);
 
         if ($anchor === null) {
             return [
@@ -91,7 +92,7 @@ class CaseManagementService
             ];
         }
 
-        $procedures = $this->procedures($anchor);
+        [$procedures, $clock] = $this->procedures($anchor, $now);
         $gates = $this->bloodBank->forCases(array_column($procedures, 'id'));
         $activeProcedureCaseIds = array_column(array_filter(
             $procedures,
@@ -110,25 +111,17 @@ class CaseManagementService
             'locations' => $this->locations($anchor, $procedures),
             'stats' => $this->stats($procedures),
             'operatingDay' => $anchor,
-            'source' => $this->source->forOperatingDay($anchor),
+            'source' => $this->source->forOperatingDay($anchor, $clock),
         ];
-    }
-
-    /**
-     * Most recent operating day present in the data, or null when empty.
-     */
-    private function activeDate(): ?string
-    {
-        return $this->bloodBank->activeOperatingDate();
     }
 
     /**
      * The active OR board: every case on the anchor day, joined to its lookups,
      * with its state at the shared perioperative clock.
      *
-     * @return list<array<string,mixed>>
+     * @return array{list<array<string,mixed>>,Carbon}
      */
-    private function procedures(string $anchor): array
+    private function procedures(string $anchor, Carbon $now): array
     {
         $rows = DB::select(
             'SELECT oc.case_id,
@@ -166,7 +159,7 @@ class CaseManagementService
         // The same clock and case-state rule as Room Status, so the two boards
         // agree on which rooms are in use and which cases are running late.
         $rows = $this->clock->replay($rows)->all();
-        $clock = $this->clock->forDay(Carbon::now(), Carbon::parse($anchor)->startOfDay(), collect($rows));
+        $clock = $this->clock->forDay($now, Carbon::parse($anchor)->startOfDay(), collect($rows));
 
         $procedures = [];
 
@@ -212,7 +205,7 @@ class CaseManagementService
             ];
         }
 
-        return $procedures;
+        return [$procedures, $clock];
     }
 
     /**

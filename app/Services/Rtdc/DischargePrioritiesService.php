@@ -197,7 +197,7 @@ class DischargePrioritiesService
              WHERE e.status = 'active'
                AND e.is_deleted = false
                AND u.is_deleted = false
-               AND u.type <> 'ed'
+               AND u.type IN ('icu','step_down','med_surg')
              ORDER BY e.encounter_id"
         );
     }
