@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Charge nurses, bedside nurses, hospitalists, intensivists, case managers, and discharge coordinators.  
 **Scope:** Staff desktop web application and unit wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(draft PR #141; screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
+**Status:** **Cockpit, Decision Queue, and Capacity Huddles / Discharge Priorities** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -18,7 +18,7 @@ Unit clinical leaders and inpatient care teams use Zephyrus to run unit and serv
 
 ## Ready Now: Cockpit and Decision Queue
 
-*Documented from draft PR #141; screenshots will be added once merged.*
+*Screenshots held until remaining domains merge. Elapsed times past one minute show hours and minutes only (for example, "16 hr 23 min", never seconds).*
 
 ### Working the Cockpit ("Needs action now")
 1. Open **Cockpit** from the top bar. The screen opens with **Needs action now**, a ranked list of measures outside their target band (most serious first).
@@ -38,6 +38,27 @@ Unit clinical leaders and inpatient care teams use Zephyrus to run unit and serv
 
 ---
 
+## Ready Now: Capacity Huddles and Discharge Priorities
+
+### Running the Unit Huddle
+1. Open **Unit Huddle** under **Workspaces > Capacity**. If you cover more than one unit, choose your unit from the **Unit** selector at the top.
+2. Complete **Step 1: expected discharges by 2 pm** by filling in every discharge count (including zeros), then select **"Save capacity"**.
+3. Complete **Step 2: expected admissions by 2 pm** by entering expected demand by source (Emergency, Operating Room, Transfer, and Direct), then select **"Save demand"**.
+4. Once both steps are saved, select **"Step 3: Compute bed-need"** in the right-hand panel to update your unit's bed need alongside live census and reliability.
+5. Under **Barriers to discharge**, review each open barrier's category, owner (or **"Not recorded"**), and time open (shown in hours and minutes), and select **"Mark resolved"** when cleared.
+
+### Running the Service Huddle
+1. Open **Service Huddle** under **Workspaces > Capacity** to review **Unit Metrics**, **Care Setting**, and **Workload** (Critical, Guarded, and Stable tiers).
+2. Under **Units and Departments**, filter by unit or service beside the heading to scan room, encounter, stay, workload, and care-team assignments.
+3. If your hospital displays the **Lab readiness forecast — planning aid (synthetic)** card below the table, treat it strictly as a planning aid separate from observed readiness.
+
+### Working Discharge Priorities
+1. Open **Discharge Priorities** under **Workspaces > Capacity**. Note the subtitle: this ranking is estimated from length of stay, open barriers, and acuity — it is **not a clinical assessment**.
+2. Filter by **Hospital**, **Service**, or **Unit**. The board opens automatically on the most urgent tier that has patients (**Priority 1** through **Priority 4**); select any tier card to switch.
+3. Review each patient's stay against expected stay, readiness label (*Well past expected stay*, *Past expected stay*, or *Not yet ready*), unit capacity, discharge risk, and any clickable ancillary readiness checks, discharge transport status, or unit staffing links.
+
+---
+
 ## Tasks by Domain
 
 ### 1. Cockpit
@@ -46,8 +67,8 @@ Unit clinical leaders and inpatient care teams use Zephyrus to run unit and serv
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
 | **Sign in & manage your account** *(Sign In, Change Password, User Profile in user menu)* | How do I sign in, update a required password, or review my account profile? | Your staff sign-in. Single sign-on is off unless your hospital has turned it on. | `screens pending redesign` |
-| **Monitor your unit on the Command Cockpit & wall display** *(Cockpit)* | What is my unit's current occupancy, alert level, and what needs action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
-| **Review & decide drafted actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are there drafted barrier flags or flow actions waiting for human sign-off? | Your staff sign-in (human approval rules apply in the web session). Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Monitor your unit on the Command Cockpit & wall display** *(Cockpit)* | What is my unit's current occupancy, alert level, and what needs action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (screenshots held)` |
+| **Review & decide drafted actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are there drafted barrier flags or flow actions waiting for human sign-off? | Your staff sign-in (human approval rules apply in the web session). Uses live hospital records. | `Walkthrough ready (screenshots held)` |
 | **Ask Eddy for a unit briefing or draft** *(Eddy dock in the top bar)* | Can Eddy summarize unit discharge blockers or draft a barrier/transport recommendation? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity
@@ -55,13 +76,14 @@ Unit clinical leaders and inpatient care teams use Zephyrus to run unit and serv
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Run the Unit Huddle** *(Unit Huddle — Workspaces > Capacity)* | Which patients on my unit are expected to discharge today, and which barriers need escalation? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
-| **Run the Service Huddle** *(Service Huddle — Workspaces > Capacity)* | Across our medical or surgical service line, which discharges are on track or blocked? | Your staff sign-in. Uses live hospital records (optional simulated planning aids are labeled on screen). | `screens pending redesign` |
+| **Run the Unit Huddle** *(Unit Huddle — Workspaces > Capacity)* | Which patients on my unit are expected to discharge by 2 pm, what is our bed need, and which barriers can be resolved? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (screenshots held)` |
+| **Run the Service Huddle** *(Service Huddle — Workspaces > Capacity)* | Across our medical or surgical service line, which discharges are on track or blocked? | Your staff sign-in. Uses live hospital records (optional synthetic lab readiness forecast is labeled on screen). | `Walkthrough ready (screenshots held)` |
 | **Track unit beds & incoming transfers** *(Bed Tracking — Workspaces > Capacity)* | Which beds on my unit are occupied, dirty, reserved, or ready for admissions? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 | **Inspect patient flow bottlenecks** *(Patient Flow 4D — Workspaces > Capacity)* | Where are incoming or discharging patients stalling across hospital stages? | Your staff sign-in (patient-level views require flow-lens access). Live records plus simulated ambient signals; conformance and care-pathway overlays are off unless your hospital has turned them on. | `screens pending redesign` |
 | **Coordinate Interdisciplinary Virtual Rounds** *(Virtual Rounds — Workspaces > Capacity)* | What is our bedside rounding order, estimated arrival time, and team input checklist? | Your staff sign-in. Uses live hospital records. Off unless your hospital has turned it on. | `screens pending redesign` |
 | **Check unit ancillary waits** *(Ancillary Services — Workspaces > Capacity)* | Which imaging, lab, or pharmacy turnaround delays are holding up unit discharges? | Your staff sign-in. Uses live unit lists with simulated per-unit wait-time estimates. | `screens pending redesign` |
-| **Prioritize discharges & review stay-risk indicators** *(Discharge Priorities and Risk Assessment — Workspaces > Capacity)* | Which patients should be prioritized for discharge, and who shows elevated extended-stay operational risk? | Your staff sign-in. Uses live hospital records. Risk Assessment is an operational planning proxy, not a validated clinical readmission score. | `screens pending redesign` |
+| **Prioritize discharges** *(Discharge Priorities — Workspaces > Capacity)* | Which patients should be prioritized for discharge across Priority 1–4 tiers, and what ancillary or transport items remain open? | Your staff sign-in. Uses live hospital records. Estimated operational ranking, not a clinical assessment. | `Walkthrough ready (screenshots held)` |
+| **Review stay-risk indicators** *(Risk Assessment — Workspaces > Capacity)* | Which patients show elevated extended-stay operational risk? | Your staff sign-in. Uses live hospital records. Risk Assessment is an operational planning proxy, not a validated clinical readmission score. | `screens pending redesign` |
 
 ### 5. Transport and Staffing
 *Technical details: [Capability Reference §5](../capability-reference.md#5-transport-and-staffing)*

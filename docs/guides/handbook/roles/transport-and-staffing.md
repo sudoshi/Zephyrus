@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Transport dispatchers, transfer center coordinators, transport operations leads, and staffing office coordinators.  
 **Scope:** Staff desktop web application and dispatch or staffing-office wall displays. Transporter mobile workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(draft PR #141; screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
+**Status:** **Cockpit, Decision Queue, and Hospital Bed Meeting (Global Huddle)** walkthroughs ready below *(screenshots held until remaining domains merge)*; Transport, Staffing, and remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -19,7 +19,7 @@ This guide supports two closely linked logistics teams:
 
 ## Ready Now: Cockpit and Decision Queue
 
-*Documented from draft PR #141; screenshots will be added once merged.*
+*Screenshots held until remaining domains merge. Elapsed times past one minute show hours and minutes only (for example, "16 hr 23 min", never seconds).*
 
 ### Working the Cockpit ("Needs action now")
 1. Open **Cockpit** from the top bar. It opens with **Needs action now**, a ranked list of measures outside their target band (most serious first).
@@ -35,6 +35,9 @@ This guide supports two closely linked logistics teams:
 2. Each waiting item lists **risk in words**, **owner**, and **waiting time**.
 3. Select **"Review and decide"** to view the supporting evidence, then choose **"Approve"** or **"Reject"** (with an optional reason).
 
+### Checking House-Wide Demand at the Hospital Bed Meeting
+- Open **Global Huddle** (*Hospital Bed Meeting*) under **Workspaces > Capacity** to see the **Unit bed need** table (units short of beds appear first, with open beds now, expected discharges, expected admissions, and bed need by 2 pm) so transport and float staffing can prepare for peak turn windows.
+
 ---
 
 ## Tasks by Domain
@@ -44,8 +47,8 @@ This guide supports two closely linked logistics teams:
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Monitor flow & staffing alerts on the Cockpit & wall display** *(Cockpit — including Flow and Staffing detail)* | Are transport backlogs or shift staffing gaps triggering alerts that need action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
-| **Review & decide drafted dispatch & huddle actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are there drafted transport dispatch or staffing huddle actions waiting for human sign-off? | Your staff sign-in (human web approval rules apply). Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Monitor flow & staffing alerts on the Cockpit & wall display** *(Cockpit — including Flow and Staffing detail)* | Are transport backlogs or shift staffing gaps triggering alerts that need action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (screenshots held)` |
+| **Review & decide drafted dispatch & huddle actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are there drafted transport dispatch or staffing huddle actions waiting for human sign-off? | Your staff sign-in (human web approval rules apply). Uses live hospital records. | `Walkthrough ready (screenshots held)` |
 | **Ask Eddy for a queue or coverage summary** *(Eddy dock in the top bar)* | Can Eddy summarize transport backlogs or shift deficits and draft a recommendation? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity
@@ -53,7 +56,8 @@ This guide supports two closely linked logistics teams:
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Align transport & staffing with the Global Huddle** *(Global Huddle, Bed Tracking, and Resource Planning — Workspaces > Capacity)* | Which planned discharges, incoming admissions, and unit openings will drive peak transport and float demand today? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Align with the Hospital Bed Meeting (Global Huddle)** *(Global Huddle — Workspaces > Capacity)* | Which units are short of beds by 2 pm and expecting the highest discharge and admission volume? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (screenshots held)` |
+| **Check Bed Tracking & Resource Planning** *(Bed Tracking and Resource Planning — Workspaces > Capacity)* | Which individual beds are turning over and what multi-day capacity demand is forecast? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 ### 5. Transport and Staffing
 *Technical details: [Capability Reference §5](../capability-reference.md#5-transport-and-staffing)*

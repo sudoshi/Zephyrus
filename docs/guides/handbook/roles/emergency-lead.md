@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Emergency Department charge nurses, triage nurses, and emergency physicians.  
 **Scope:** Staff desktop web application and ED charge wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(draft PR #141; screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
+**Status:** **Cockpit, Decision Queue, Capacity (Bed Placement & Global Huddle), and Emergency (Triage & Treatment)** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -18,7 +18,7 @@ Emergency Department leaders use Zephyrus to track live crowding (NEDOCS), triag
 
 ## Ready Now: Cockpit and Decision Queue
 
-*Documented from draft PR #141; screenshots will be added once merged.*
+*Screenshots held until remaining domains merge. Elapsed times past one minute show hours and minutes only (for example, "16 hr 23 min", never seconds).*
 
 ### Working the Cockpit ("Needs action now")
 1. Open **Cockpit** from the top bar. It opens with **Needs action now**, a ranked list of measures outside their target band (most serious first).
@@ -36,6 +36,23 @@ Emergency Department leaders use Zephyrus to track live crowding (NEDOCS), triag
 
 ---
 
+## Ready Now: Emergency (Triage and Treatment)
+
+### Working the ED Triage Board
+1. Open **Triage** under **Workspaces > Emergency**.
+2. The **Triage Queue** opens directly on **"Waiting"** (patients not yet with a provider), ordered by acuity (ESI) and then longest wait time (shown in hours and minutes, never seconds past a minute — for example, *"16 hr 23 min"*).
+3. Use the counted filter buttons at the top of the queue — **"Waiting"**, **"In treatment"**, and **"All"** — to check patients already with a provider or the full department list.
+
+### Working the ED Treatment Board
+1. Open **Treatment** under **Workspaces > Emergency**.
+2. The **Active Treatment Board** opens directly on **"Needs action"** — patients who already have a disposition set (boarding, admit decision, transfer, or discharge ready) or who have a fresh imaging, laboratory, or medication readiness blocker.
+3. Use the counted filter buttons — **"Needs action"**, **"No blocker"**, and **"All"** — to check everyone else in treatment with one click.
+
+### Coordinating Downstream Beds (Capacity)
+- Open **Bed Placement** or **Global Huddle** (*Hospital Bed Meeting*) under **Workspaces > Capacity** to see longest-waiting ED bed requests, ranked safe beds, and which inpatient units are short of beds by 2 pm.
+
+---
+
 ## Tasks by Domain
 
 ### 1. Cockpit
@@ -43,9 +60,9 @@ Emergency Department leaders use Zephyrus to track live crowding (NEDOCS), triag
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Monitor the Cockpit & wall display** *(Cockpit — including Emergency detail)* | What is our live NEDOCS crowding level, boarding pressure, and what needs action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Monitor the Cockpit & wall display** *(Cockpit — including Emergency detail)* | What is our live NEDOCS crowding level, boarding pressure, and what needs action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (screenshots held)` |
 | **Read the shift Executive Brief** *(Executive Brief — Study > Overview)* | What house-wide pressures and recommendations are active for this shift? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
-| **Review & decide pending actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are there pending surge or bed-placement recommendations needing ED leadership review? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Review & decide pending actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are there pending surge or bed-placement recommendations needing ED leadership review? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (screenshots held)` |
 | **Ask Eddy for an ED shift briefing or surge draft** *(Eddy dock in the top bar)* | Can Eddy summarize current ED bottlenecks or draft a surge-plan recommendation? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity
@@ -53,15 +70,16 @@ Emergency Department leaders use Zephyrus to track live crowding (NEDOCS), triag
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Check house-wide bed availability & Global Huddle plan** *(Bed Tracking, Bed Placement, and Global Huddle — Workspaces > Capacity)* | When will clean inpatient beds open for current ED boarders? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Check Bed Placement & Hospital Bed Meeting** *(Bed Placement and Global Huddle — Workspaces > Capacity)* | How long have ED boarders been waiting for a bed, what safe beds are available, and which units are short by 2 pm? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (screenshots held)` |
+| **Check unit-level Bed Tracking** *(Bed Tracking — Workspaces > Capacity)* | Which individual inpatient beds are currently clean, dirty, or reserved? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 ### 4. Emergency
 *Technical details: [Capability Reference §4](../capability-reference.md#4-emergency)*
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Manage the ED Triage Board** *(Triage — Workspaces > Emergency)* | Who is waiting to be seen, what is the ESI 1–5 mix, and what is our current NEDOCS crowding band? | Your staff sign-in. Uses live hospital records (in rehearsal mode, unrecorded operational fields carry a clear demo notice). | `screens pending redesign` |
-| **Track ED Treatment areas** *(Treatment — Workspaces > Emergency)* | Which active treatment bays are waiting on disposition, consults, labs, or imaging? | Your staff sign-in. Uses live hospital records (rehearsal mode labels any demo fields). | `screens pending redesign` |
+| **Manage the ED Triage Board** *(Triage — Workspaces > Emergency)* | Who is still waiting to be seen (ordered by acuity then longest wait), and what is our current NEDOCS crowding band? | Your staff sign-in. Uses live hospital records (in rehearsal mode, unrecorded operational fields carry a clear demo notice). Opens on "Waiting" with counted views for Waiting, In treatment, and All. | `Walkthrough ready (screenshots held)` |
+| **Track ED Treatment areas** *(Treatment — Workspaces > Emergency)* | Which active treatment patients need action (disposition set or fresh imaging/lab/medication blocker)? | Your staff sign-in. Uses live hospital records (rehearsal mode labels any demo fields). Opens on "Needs action" with counted views for Needs action, No blocker, and All. | `Walkthrough ready (screenshots held)` |
 | **Monitor ED Resource Management** *(Resource Management — Workspaces > Emergency)* | How are ED bays, trauma rooms, and staffing aligned to current patient load? | Your staff sign-in. Uses live hospital records (rehearsal mode labels any demo fields). | `screens pending redesign` |
 | **Inspect ED Patient Flow** *(Patient Flow — Workspaces > Emergency)* | Where are ED patients stalling between arrival, triage, rooming, disposition, and admission? | Your staff sign-in (patient-level views require flow-lens access). Live records plus simulated ambient signals; conformance and care-pathway overlays are off unless your hospital has turned them on. | `screens pending redesign` |
 | **Review ED arrival, acuity & resource forecasts** *(Arrival, Acuity, and Resource Optimization — Workspaces > Emergency)* | What arrival volume and acuity mix are expected over the next shift, and how should bays or staff flex? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |

@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Hospital executives (COO, CNO, CMO, VP of Operations) and read-only operational observers.  
 **Scope:** Staff desktop web application and executive wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(draft PR #141; screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
+**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -18,7 +18,7 @@ Hospital executives and read-only observers work primarily at the **Cockpit** an
 
 ## Ready Now: Cockpit and Decision Queue
 
-*Documented from draft PR #141; screenshots will be added once merged.*
+*Screenshots held until remaining domains merge. Elapsed times past one minute show hours and minutes only (for example, "16 hr 23 min", never seconds).*
 
 ### Reading the Cockpit ("Needs action now") & Wall Display
 1. Open **Cockpit** from the top bar. It opens with **Needs action now**, a ranked list of every measure outside its target band (most serious first).
@@ -40,9 +40,9 @@ Hospital executives and read-only observers work primarily at the **Cockpit** an
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Monitor the Command Cockpit & wall display** *(Cockpit, including domain drill-downs and wall-display mode)* | How is the hospital performing today, and what needs action now across capacity, ED, perioperative, flow, and quality? | Your staff sign-in. Uses live hospital records (rehearsal environments and early rollouts label any demo sparklines or scorecards). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Monitor the Command Cockpit & wall display** *(Cockpit, including domain drill-downs and wall-display mode)* | How is the hospital performing today, and what needs action now across capacity, ED, perioperative, flow, and quality? | Your staff sign-in. Uses live hospital records (rehearsal environments and early rollouts label any demo sparklines or scorecards). Wall display shows the same list with no controls. | `Walkthrough ready (screenshots held)` |
 | **Read the Executive Brief** *(Executive Brief — Study > Overview)* | What are the top operational risks, drivers, and recommended actions for leadership today? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
-| **Inspect & decide governance drafts** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Which operational or AI-assisted recommendations are waiting for a decision, and what evidence backs them? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Inspect & decide governance drafts** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Which operational or AI-assisted recommendations are waiting for a decision, and what evidence backs them? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (screenshots held)` |
 | **Ask Eddy for an executive briefing** *(Eddy dock in the top bar)* | Can Eddy summarize today's house-wide operational posture? | Your staff sign-in. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity

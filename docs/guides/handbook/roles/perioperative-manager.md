@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Perioperative managers, operating room board runners, and operating room nurses.  
 **Scope:** Staff desktop web application and surgical suite wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(draft PR #141; screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
+**Status:** **Cockpit, Decision Queue, Capacity Huddles, and Perioperative (Room Status, Case Management, Block Schedule)** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -17,7 +17,7 @@ Perioperative leaders and OR nursing coordinators use Zephyrus to run live opera
 
 ## Ready Now: Cockpit and Decision Queue
 
-*Documented from draft PR #141; screenshots will be added once merged.*
+*Screenshots held until remaining domains merge. Elapsed times past one minute show hours and minutes only (for example, "16 hr 23 min", never seconds).*
 
 ### Working the Cockpit ("Needs action now")
 1. Open **Cockpit** from the top bar. It opens with **Needs action now**, a ranked list of measures outside their target band (most serious first).
@@ -35,6 +35,30 @@ Perioperative leaders and OR nursing coordinators use Zephyrus to run live opera
 
 ---
 
+## Ready Now: Perioperative (Room Status, Case Management, and Block Schedule)
+
+> **Important note on timing:** Both **Room Status** and **Case Management** are a **labelled simulation replayed against the time of day**. They read one shared clock from the seeded operating day so both boards always agree on which rooms are in use, each case's phase, and any overrun. When a scheduled case has no recorded room times yet, both boards replay it from its scheduled start time and duration, and **Room Status** shows **"Procedure not recorded"** for that case.
+
+### Running Room Status
+1. Open **Room Status** under **Workspaces > Perioperative**. Use the **Room status** selector (*All statuses*, *In progress*, *Running over*, *Turnover*, *Open*) to focus the list, or select **Refresh** to pull the latest snapshot.
+2. Check **Rooms now** for counts of rooms *In use*, *Running over* (more than 15% past scheduled duration), *In turnover* (next case due within 45 min), and *Open*.
+3. Scan rooms in priority order:
+   - **Running over** first, then **In progress**: each row shows the suite name, procedure (or **"Procedure not recorded"**), surgeon, progress bar with elapsed and scheduled durations (in hours and minutes, never seconds past a minute), and the **next case** queued in that room.
+   - **Open rooms** last: rooms in turnover or waiting for a later case appear first, and rooms with no more cases are grouped into a single **"No later case today"** line.
+4. Use **Surgical deep dives** in the header when you want retrospective OR utilization trends.
+
+### Tracking Cases in Case Management
+1. Open **Case Management** under **Workspaces > Perioperative** (shares the same simulated time-of-day clock as Room Status).
+2. **Cases today** opens directly on **"In room"** cases when rooms are active. Use the counted phase buttons — **"Not yet in room"**, **"In room"**, **"Out of room"**, and **"All"** — to switch views.
+
+### Reviewing Block Schedule
+1. Open **Block Schedule** under **Workspaces > Perioperative**.
+2. Check **Block time** summary tiles (*Total blocks*, *Utilization*, *Below 70% used*, *90% or more used* — these count recorded utilization rather than block releases or requests).
+3. Start with **"Blocks to review"**, which ranks block holders with recorded days below 70% used (most low days first).
+4. Scroll to the **Block calendar**, where each room with a single consistent holder names that holder once on the row; future days read **"Upcoming"** and missing historical days read **"Not recorded"**.
+
+---
+
 ## Tasks by Domain
 
 ### 1. Cockpit
@@ -42,9 +66,9 @@ Perioperative leaders and OR nursing coordinators use Zephyrus to run live opera
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Monitor the Cockpit & wall display** *(Cockpit — including Perioperative detail)* | How is the OR suite tracking against today's targets, and what needs action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Monitor the Cockpit & wall display** *(Cockpit — including Perioperative detail)* | How is the OR suite tracking against today's targets, and what needs action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (screenshots held)` |
 | **Read the shift Executive Brief** *(Executive Brief — Study > Overview)* | What are the top hospital-wide risks and drivers affecting surgical flow today? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
-| **Review & decide pending actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are there perioperative recommendations or cross-department flow drafts waiting for approval? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Review & decide pending actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are there perioperative recommendations or cross-department flow drafts waiting for approval? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (screenshots held)` |
 | **Ask Eddy for an OR summary or draft** *(Eddy dock in the top bar)* | Can Eddy summarize today's room delays, turnover outliers, or PACU bed holds? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity
@@ -52,17 +76,18 @@ Perioperative leaders and OR nursing coordinators use Zephyrus to run live opera
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Check downstream inpatient & ICU beds** *(Bed Tracking, Global Huddle, and Service Huddle — Workspaces > Capacity)* | Will surgical admissions have clean inpatient or ICU beds ready when cases exit PACU? | Your staff sign-in. Uses live hospital records (Service Huddle includes optional labeled simulated planning aids). | `screens pending redesign` |
+| **Check Hospital Bed Meeting & Service Huddle** *(Global Huddle and Service Huddle — Workspaces > Capacity)* | Which receiving units are short of beds by 2 pm, and how are surgical service discharges progressing? | Your staff sign-in. Uses live hospital records (Service Huddle includes an optional labeled synthetic lab readiness planning aid). | `Walkthrough ready (screenshots held)` |
+| **Check unit bed availability** *(Bed Tracking — Workspaces > Capacity)* | Which individual inpatient or ICU beds are currently clean or pending turnover? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 ### 3. Perioperative
 *Technical details: [Capability Reference §3](../capability-reference.md#3-perioperative)*
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Run the live OR Room Status board** *(Room Status — Workspaces > Perioperative)* | Which operating rooms are in surgery, turning over, delayed, or idle right now? | Your staff sign-in. Uses live case data with a simulated daytime operative clock and demo care-team roster (a live OR clock is planned). | `screens pending redesign` |
-| **Manage the surgical Block Schedule** *(Block Schedule — Workspaces > Perioperative)* | Which surgical services hold today's and upcoming OR blocks, and where can unused block time be released? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
-| **Manage surgical cases & add-ons** *(Case Management — Workspaces > Perioperative)* | How do I review, update, or coordinate scheduled and add-on surgical cases? | Your staff sign-in; creating or editing cases needs the operating room case editing permission. Uses live hospital records. | `screens pending redesign` |
-| **Forecast OR utilization, demand & resources** *(Utilization Forecast, Demand Analysis, and Resource Planning — Workspaces > Perioperative)* | What surgical volume, room utilization, and staffing demand are projected over the coming window? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Run the OR Room Status board** *(Room Status — Workspaces > Perioperative)* | Which operating rooms are running over, in progress, in turnover, or open right now, and what is the next case? | Your staff sign-in. **Labelled simulation replayed against the time of day** (shares one clock with Case Management); scheduled cases with no recorded room times replay from the schedule and display "Procedure not recorded". | `Walkthrough ready (screenshots held)` |
+| **Review the surgical Block Schedule** *(Block Schedule — Workspaces > Perioperative)* | Which block holders have days below 70% used, and how are upcoming blocks allocated by room? | Your staff sign-in. Uses live hospital records (future blocks read "Upcoming"; unrecorded historical blocks read "Not recorded"). | `Walkthrough ready (screenshots held)` |
+| **Track & manage surgical cases** *(Case Management — Workspaces > Perioperative)* | Which cases are Not yet in room, In room, or Out of room today? | Your staff sign-in; editing cases needs the operating room case editing permission. **Labelled simulation replayed against the time of day** on the same shared clock as Room Status; cases without recorded room times replay from their schedule. | `Walkthrough ready (screenshots held)` |
+| **Forecast OR utilization, demand & resources** *(Utilization Forecast, Demand Analysis, and OR Resource Planning — Workspaces > Perioperative)* | What surgical volume, room utilization, and staffing demand are projected over the coming window? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 | **Review block, OR & prime-time utilization** *(Block Utilization, OR Utilization, and Primetime Utilization — Study > Analytics)* | Which surgical services consistently under- or over-utilize allocated block and prime-time hours? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 | **Analyze room-running & turnover times** *(Room Running and Turnover Times — Study > Analytics)* | What are our median versus mean room turnover times and late room-running patterns? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 

@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Bed managers, house supervisors, capacity leads, and operations leaders.  
 **Scope:** Staff desktop web application and command-center wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(draft PR #141; screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
+**Status:** **Cockpit, Decision Queue, Capacity (Bed Placement, Huddles, Discharge Priorities), Perioperative boards, and Emergency Triage/Treatment** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -18,7 +18,7 @@ Bed managers, house supervisors, and capacity leads coordinate house-wide patien
 
 ## Ready Now: Cockpit and Decision Queue
 
-*Documented from draft PR #141; screenshots will be added once merged.*
+*Screenshots held until remaining domains merge. Elapsed times past one minute show hours and minutes only (for example, "16 hr 23 min", never seconds).*
 
 ### Working the Cockpit ("Needs action now")
 1. Open **Cockpit** from the top bar. It opens with **Needs action now**, a ranked list of every house-wide measure outside its target band (most serious first).
@@ -38,6 +38,31 @@ Bed managers, house supervisors, and capacity leads coordinate house-wide patien
 
 ---
 
+## Ready Now: Capacity (Bed Placement, Huddles, and Discharge Priorities)
+
+### Assigning Safe Beds in Bed Placement
+1. Open **Bed Placement** under **Workspaces > Capacity**. The left panel lists **Waiting for a bed** with the longest waits first (showing source — Emergency department, Transfer in, Direct admission, or After surgery — wait time in hours and minutes, required unit type, acuity tier, isolation, and service).
+2. Select a waiting patient to load **Safe beds** on the right. Up to four ranked safe beds appear first (the top match is labeled **"Best fit"** with its fit score, safety checks met or not met, and plain-language fit factors such as *Right unit type*, *Nursing capacity for this acuity*, *Unit has room*, and *Keeps isolation rooms free*).
+3. Nothing is assigned automatically. Select **"Assign this bed"** on the bed you choose (picking a bed other than the top fit records an override), or select **"Show more of the N other safe beds"** to view additional options.
+4. If no listed bed works, select **"None of these fit"**, enter an optional reason, and select **"Record"** — the patient remains in the waiting list. Expand **"N open beds ruled out"** at the bottom to see why other open beds did not qualify.
+
+### Leading the Hospital Bed Meeting (Global Huddle)
+1. Open **Global Huddle** under **Workspaces > Capacity** (titled **Hospital Bed Meeting**).
+2. Review **System roll-up** (**Net Bed Need** and **Beds short across units** by 2 pm). Until units complete their Unit Huddle steps, incomplete units are called out rather than showing an all-clear.
+3. If your hospital has Hospital-at-Home turned on, check **Home decant** for home-eligible patients and open virtual-ward slots.
+4. Work down the **Unit bed need** table, which lists units **short of beds first** with open beds now, expected discharges, expected admissions, and bed need by 2 pm (*Short N*, *N spare*, *Balanced*, or *Not computed*).
+
+### Checking Unit Huddles, Service Huddle & Discharge Priorities
+- **Unit Huddle:** Confirm each unit completed **Step 1** (expected discharges by 2 pm), **Step 2** (expected admissions by 2 pm), and **"Step 3: Compute bed-need"**, and review open barriers (use **"Mark resolved"** when cleared).
+- **Service Huddle:** Filter **Units and Departments** by unit or service to inspect active encounters and workload; treat any **Lab readiness forecast — planning aid (synthetic)** card as a planning estimate only.
+- **Discharge Priorities:** Opens on the most urgent non-empty **Priority 1–4** tier (estimated from length of stay, open barriers, and acuity — not a clinical assessment) with Hospital/Service/Unit filters, clickable ancillary readiness checks, and links to discharge transport and staffing.
+
+### Checking Downstream Perioperative & Emergency Boards
+- **Perioperative Room Status & Case Management** *(Workspaces > Perioperative)*: Both boards are a **labelled simulation replayed against the time of day**, sharing one clock. **Room Status** groups rooms into **Running over**, **In progress**, and **Open rooms**; **Case Management** opens on **In room** cases with phase filters **Not yet in room / In room / Out of room / All**. Cases with no recorded room times replay from their schedule and show **"Procedure not recorded"** on Room Status.
+- **Emergency Triage & Treatment** *(Workspaces > Emergency)*: **Triage** opens on **"Waiting"** (with counted views for *Waiting*, *In treatment*, and *All*); **Treatment** opens on **"Needs action"** (patients with a disposition set or a fresh imaging, lab, or medication blocker, with counted views for *Needs action*, *No blocker*, and *All*).
+
+---
+
 ## Tasks by Domain
 
 ### 1. Cockpit
@@ -45,9 +70,9 @@ Bed managers, house supervisors, and capacity leads coordinate house-wide patien
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Monitor the Command Cockpit & wall display** *(Cockpit, including capacity, emergency, and flow drill-downs)* | Where is hospital capacity tightest right now, and what needs action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo sparklines or scorecards). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Monitor the Command Cockpit & wall display** *(Cockpit, including capacity, emergency, and flow drill-downs)* | Where is hospital capacity tightest right now, and what needs action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo sparklines or scorecards). Wall display shows the same list with no controls. | `Walkthrough ready (screenshots held)` |
 | **Read the Executive Brief** *(Executive Brief — Study > Overview)* | What are the top house-wide throughput risks, drivers, and active recommendations for this shift? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
-| **Review & decide drafted operational actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Which proposed bed placements, barrier escalations, or surge plans are waiting for human approval? | Your staff sign-in (human web approval governance applies). Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Review & decide drafted operational actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Which proposed bed placements, barrier escalations, or surge plans are waiting for human approval? | Your staff sign-in (human web approval governance applies). Uses live hospital records. | `Walkthrough ready (screenshots held)` |
 | **Use Eddy for huddle prep & flow drafts** *(Eddy dock in the top bar)* | Can Eddy summarize cross-unit bottlenecks and draft a bed-placement or surge-plan recommendation? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity
@@ -55,12 +80,13 @@ Bed managers, house supervisors, and capacity leads coordinate house-wide patien
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Lead the Global Huddle** *(Global Huddle — Workspaces > Capacity)* | Does today's predicted bed supply cover ED, surgical, and transfer demand, and what is our red-stretch plan? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
-| **Assign & balance bed placements** *(Bed Placement — Workspaces > Capacity)* | Which pending admissions match available beds by level of care, isolation need, and unit acuity? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Lead the Hospital Bed Meeting (Global Huddle)** *(Global Huddle — Workspaces > Capacity)* | Which units will be short of beds by 2 pm, and does predicted bed supply cover demand? | Your staff sign-in. Uses live hospital records (Home decant appears only if Hospital-at-Home is turned on). | `Walkthrough ready (screenshots held)` |
+| **Assign & balance bed placements** *(Bed Placement — Workspaces > Capacity)* | Which pending admissions match safe open beds by unit type, acuity, and isolation need? | Your staff sign-in. Uses live hospital records. Nothing is assigned automatically. | `Walkthrough ready (screenshots held)` |
 | **Monitor house-wide Bed Tracking** *(Bed Tracking — Workspaces > Capacity)* | Which beds are occupied, pending discharge, dirty, or blocked across all units? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 | **Inspect cross-unit Patient Flow** *(Patient Flow 4D — Workspaces > Capacity)* | Where are patient cohorts accumulating between ED, PACU, telemetry, ICU, and discharge? | Your staff sign-in (patient-level views require flow-lens access). Live records plus simulated ambient signals; conformance and care-pathway overlays are off unless your hospital has turned them on. | `screens pending redesign` |
-| **Check Unit & Service Huddle rollups** *(Unit Huddle and Service Huddle — Workspaces > Capacity)* | Which units or services still have unresolved discharge barriers ahead of the Global Huddle? | Your staff sign-in. Uses live hospital records (Service Huddle includes optional labeled simulated planning aids). | `screens pending redesign` |
-| **Review capacity, resource, discharge & stay-risk forecasts** *(Demand Forecast, Resource Planning, Discharge Priorities, and Risk Assessment — Workspaces > Capacity)* | What is the 24-to-72-hour admission/discharge gap, and where will bed or staffing bottlenecks emerge? | Your staff sign-in. Uses live hospital records. Risk Assessment is an operational proxy, not a validated clinical readmission score. | `screens pending redesign` |
+| **Check Unit & Service Huddle rollups** *(Unit Huddle and Service Huddle — Workspaces > Capacity)* | Which units or services still have uncomputed bed needs or unresolved discharge barriers ahead of the bed meeting? | Your staff sign-in. Uses live hospital records (Service Huddle includes an optional labeled synthetic lab readiness planning aid). | `Walkthrough ready (screenshots held)` |
+| **Review Discharge Priorities** *(Discharge Priorities — Workspaces > Capacity)* | Which patients across Priority 1–4 tiers can relieve tight units, and what barriers remain? | Your staff sign-in. Uses live hospital records. Estimated operational ranking, not a clinical assessment. | `Walkthrough ready (screenshots held)` |
+| **Review capacity, resource & stay-risk forecasts** *(Demand Forecast, Resource Planning, and Risk Assessment — Workspaces > Capacity)* | What is the 24-to-72-hour admission/discharge gap, and where will bed or staffing bottlenecks emerge? | Your staff sign-in. Uses live hospital records. Risk Assessment is an operational proxy, not a validated clinical readmission score. | `screens pending redesign` |
 | **Check house-wide ancillary waits** *(Ancillary Services — Workspaces > Capacity)* | Are imaging, lab, or pharmacy turnaround delays holding up bed releases? | Your staff sign-in. Uses live unit lists with simulated per-unit wait-time estimates. | `screens pending redesign` |
 | **Review historical capacity trends** *(RTDC Utilization, RTDC Performance, RTDC Resource Analytics, and RTDC Trends — Study > Analytics)* | How have occupancy, census, and discharge-before-noon trended over recent weeks? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
@@ -69,14 +95,16 @@ Bed managers, house supervisors, and capacity leads coordinate house-wide patien
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Check surgical inpatient bed demand** *(Room Status, Case Management, and Demand Analysis — Workspaces > Perioperative)* | How many scheduled OR cases today will need inpatient or ICU beds after PACU? | Your staff sign-in. Uses live surgical records; Room Status currently runs on a simulated daytime operative clock with a demo care-team roster. | `screens pending redesign` |
+| **Check surgical suite activity** *(Room Status and Case Management — Workspaces > Perioperative)* | Which operating rooms are running over or finishing soon and feeding PACU/inpatient demand? | Your staff sign-in. Both boards are a **labelled simulation replayed against the time of day** on one shared clock; scheduled cases without recorded room times replay from the schedule and show "Procedure not recorded" on Room Status. | `Walkthrough ready (screenshots held)` |
+| **Check surgical demand forecast** *(Demand Analysis — Workspaces > Perioperative)* | What surgical volume is projected over the upcoming schedule? | Your staff sign-in. Uses live surgical records. | `screens pending redesign` |
 
 ### 4. Emergency
 *Technical details: [Capability Reference §4](../capability-reference.md#4-emergency)*
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Monitor ED boarding & crowding** *(Triage, Resource Management, and Patient Flow — Workspaces > Emergency)* | How many ED boarders are waiting for inpatient beds, and what is the current crowding level? | Your staff sign-in. Uses live hospital records (rehearsal environments label demo fields; Patient Flow includes simulated ambient signals). | `screens pending redesign` |
+| **Monitor ED waiting & disposition queues** *(Triage and Treatment — Workspaces > Emergency)* | Who is still waiting in triage, and which treatment patients need action (boarding, admit, transfer, discharge, or ancillary blocker)? | Your staff sign-in. Uses live hospital records (rehearsal environments label demo fields). | `Walkthrough ready (screenshots held)` |
+| **Monitor ED resources & patient flow** *(Resource Management and Patient Flow — Workspaces > Emergency)* | How are ED bays loaded and where are cohorts stalling across stages? | Your staff sign-in. Uses live hospital records (Patient Flow includes simulated ambient signals). | `screens pending redesign` |
 | **Check near-term ED arrival & acuity forecasts** *(Arrival and Acuity — Workspaces > Emergency)* | Is an afternoon or evening arrival surge expected to raise inpatient bed demand? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 ### 5. Transport and Staffing

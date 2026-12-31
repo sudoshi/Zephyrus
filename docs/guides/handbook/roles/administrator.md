@@ -2,7 +2,7 @@
 
 **Who this guide is for:** System administrators, identity administrators, privilege administrators, facility administrators, cockpit policy stewards, AI governance stewards, compliance auditors, integration administrators/operators/approvers, data stewards, and care-pathway governance reviewers.  
 **Scope:** Staff desktop web administration, access governance, hospital branding, enterprise topology, AI governance, care-pathway governance, and the integration control plane.  
-**Status:** **Hospital Branding** *(draft PR #140)* and **Cockpit & Decision Queue** *(draft PR #141)* documented below *(screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
+**Status:** **Hospital Branding**, **User Management role assignment & Administrator scope**, and **Cockpit & Decision Queue** documented below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -12,7 +12,7 @@
 Zephyrus divides administrative authority into focused least-privilege roles so no single account has to hold every sensitive control:
 
 - **Identity, Privileges & Audit:** Separates day-to-day user lifecycle management from direct privilege grants and account purges, and keeps compliance auditing read-only. High-risk privilege and policy changes require step-up verification and two-person approval.
-- **Enterprise & Facility Setup:** Manages organization/facility topology, staffing roster alignment, and **Hospital Branding**.
+- **Enterprise & Facility Setup:** Manages organization/facility topology, staffing roster alignment, and **Hospital Branding**. The standard **Administrator** role now includes enterprise setup (including roster import and Hospital Branding), the full integration control plane, and data stewardship/protection alongside administration, identity, cockpit policy, and AI governance.
 - **Cockpit & AI Policy Stewards:** Govern Cockpit alert thresholds and AI provider/Eddy policies under two-person approval and step-up verification.
 - **Interoperability & Data Stewardship:** Separates connector configuration, live operations, change approval, credential rotation, queue replay, and clinical payload protection.
 - **Care Pathway Governance:** Separates source adoption, content authoring, evidence review, clinical approval, and catalog release.
@@ -21,7 +21,7 @@ Zephyrus divides administrative authority into focused least-privilege roles so 
 
 ## Ready Now: Hospital Branding
 
-**Where to find it:** Open the user menu and select **Administration > Hospital Branding** *(introduced in draft PR #140)*.
+**Where to find it:** Open the user menu and select **Administration > Hospital Branding** *(screenshots held until remaining domains merge)*.
 
 **What you need:**
 - **To view and preview branding:** Needs the **view enterprise setup** permission.
@@ -46,12 +46,23 @@ Zephyrus divides administrative authority into focused least-privilege roles so 
 
 ## Ready Now: Cockpit and Decision Queue
 
-*Documented from draft PR #141; screenshots will be added once merged.*
+*Screenshots held until remaining domains merge. Elapsed times past one minute show hours and minutes only (for example, "16 hr 23 min", never seconds).*
 
 1. **Cockpit ("Needs action now"):** Opens with a ranked list of measures outside their target band (most serious first). Each row shows the **measure**, its **value and target**, the **recorded owner** (or **"Not recorded"**), and the next steps: **open the domain**, **Acknowledge** (takes ownership of an open alert), and **Draft** *(when Eddy is turned on)*. Five rows show initially; **"Show N more"** reveals the rest.
 2. **Waiting for a decision:** Sits beside **Needs action now** on the desktop Cockpit and opens the decision queue.
 3. **Decision Queue** *(Study > Overview, formerly Agent Inbox)*: Lists each pending item with **risk in words**, **owner**, and **waiting time**. Select **"Review and decide"** to view the supporting evidence, then choose **"Approve"** or **"Reject"** with an optional reason.
 4. **Wall display:** Shows the same **Needs action now** list with **no controls**.
+
+---
+
+## Ready Now: User Role Assignment & Administrator Scope
+
+**Where to find it:** Open the user menu and select **Administration > User Management**, then open **Create User** or edit an existing account.
+
+1. **Assigning any configured role:** The role picker on both **Create User** and **Edit User** lists every configured clinical, operational, and administrative role in Zephyrus.
+2. **Governance controls:** Changing an account's role requires the **manage privileges** permission, step-up verification, and a change reason, and every change is recorded in the user audit log.
+3. **Super administrator boundary:** Only a super administrator can assign the super administrator role. When an identity administrator edits a user's profile without the manage privileges permission, the user's current role is preserved automatically.
+4. **Administrator role scope:** Accounts holding the standard **Administrator** role can manage enterprise setup (including roster imports and Hospital Branding), operate and govern the integration control plane, and manage data protection and stewardship in addition to core administration, identity, cockpit thresholds, and AI governance.
 
 ---
 
@@ -62,9 +73,9 @@ Zephyrus divides administrative authority into focused least-privilege roles so 
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Verify Cockpit & wall display operation** *(Cockpit)* | Are cockpit thresholds, "Needs action now" alerts, and wall-display mode working cleanly? | Your staff sign-in. Uses live hospital records (rehearsal environments label demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Verify Cockpit & wall display operation** *(Cockpit)* | Are cockpit thresholds, "Needs action now" alerts, and wall-display mode working cleanly? | Your staff sign-in. Uses live hospital records (rehearsal environments label demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (screenshots held)` |
 | **Verify Executive Brief** *(Executive Brief — Study > Overview)* | Is the daily leadership brief loading operational summaries and attribution cleanly? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
-| **Verify Decision Queue operation** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are pending decisions, evidence panels, and approve/reject governance controls operating as expected? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Verify Decision Queue operation** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are pending decisions, evidence panels, and approve/reject governance controls operating as expected? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (screenshots held)` |
 
 ### 5. Transport and Staffing
 *Technical details: [Capability Reference §5](../capability-reference.md#5-transport-and-staffing)*
@@ -87,7 +98,7 @@ Zephyrus divides administrative authority into focused least-privilege roles so 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
 | **Review Administration Overview** *(Administration > Administration Overview)* | What is our current readiness posture across identity, policies, system health, and integrations? | Needs the view administration permission. Uses live hospital records. | `screens pending redesign` |
-| **Manage Users, Lifecycle & Direct Privileges** *(Administration > User Management)* | How do I create accounts, update unit scopes and roles, suspend or reactivate users, or approve direct privilege grants? | Needs the view administration permission plus view identity (to list), manage identity (for lifecycle and scopes), or manage privileges (for direct capability grants and purge approval). Uses live hospital records. | `screens pending redesign` |
+| **Manage Users, Lifecycle & Role Assignment** *(Administration > User Management)* | How do I create accounts, assign any configured role, update unit scopes, suspend or reactivate users, or approve direct privilege grants? | Needs the view administration permission plus view identity (to list), manage identity (for lifecycle and scopes), or manage privileges (for role changes, direct capability grants, and purge approval; only a super administrator can assign the super administrator role). Uses live hospital records. | `Walkthrough ready (screenshots held)` |
 | **Inspect Roles & Capabilities** *(Administration > Roles & Capabilities)* | Which capabilities belong to each staff and administrative role? | Needs the view administration and view authorization permissions. Uses live configuration records. | `screens pending redesign` |
 | **Configure Authentication Providers** *(Administration > Authentication Providers)* | How are enterprise single sign-on providers registered, tested, and enabled? | Needs the view administration and view identity permissions. Single sign-on is off unless your hospital has turned it on. | `screens pending redesign` |
 | **Inspect the User Audit Log** *(Administration > User Audit)* | Who created, modified, granted privileges to, or reset an account or hospital branding profile, and when? | Needs the view administration and view audit permissions. Uses live audit records. | `screens pending redesign` |
@@ -96,7 +107,7 @@ Zephyrus divides administrative authority into focused least-privilege roles so 
 | **Govern Cockpit Thresholds** *(Administration > Cockpit Thresholds)* | How do we preview, request, approve, and apply changes to Cockpit alert thresholds? | Needs the view cockpit policy permission; making changes needs the manage cockpit policy permission (two-person approval and step-up verification). Uses live policy records. | `screens pending redesign` |
 | **Govern AI Providers & Eddy Policies** *(AI Providers — opened from Administration Overview)* | How do we configure local or cloud AI providers, test routing, inspect usage, and govern Eddy surfaces? | Needs the view AI governance permission to read and dry-run; changes need the manage AI governance permission (two-person approval and step-up verification). Eddy itself is off unless your hospital has turned it on. | `screens pending redesign` |
 | **Manage Enterprise Setup & Topology** *(Administration > Enterprise Setup)* | How do we configure organizations, facilities, units, and governed registry imports? | Needs the view enterprise setup permission to view; imports and changes need the manage enterprise setup permission. Uses live hospital records. | `screens pending redesign` |
-| **Configure Hospital Branding** *(Administration > Hospital Branding)* | How do we set a hospital's name, light/dark logos, compact mark, and bounded accent colour — or reset to Zephyrus default? | Needs the view enterprise setup permission to view and preview; saving or resetting needs the manage enterprise setup permission. Uses live audited branding profiles. *(See detailed rules in Ready Now: Hospital Branding above.)* | `Ready in draft PR #140` *(screenshots pending merge)* |
+| **Configure Hospital Branding** *(Administration > Hospital Branding)* | How do we set a hospital's name, light/dark logos, compact mark, and bounded accent colour — or reset to Zephyrus default? | Needs the view enterprise setup permission to view and preview; saving or resetting needs the manage enterprise setup permission. Uses live audited branding profiles. *(See detailed rules in Ready Now: Hospital Branding above.)* | `Walkthrough ready (screenshots held)` |
 | **Inspect Data Protection Policy** *(Data Protection — opened from Administration Overview)* | How are clinical payload redaction, retention, and protection rules configured? | Needs the view administration and view integrations permissions. Uses live policy configuration. | `screens pending redesign` |
 | **Operate the Integration Control Plane** *(Integrations in the top bar)* | How do we monitor EHR/HL7/FHIR connectors, approve configuration changes, rotate credentials, or replay queues? | Needs the view integrations permission; configuration, live operations, change approval, credential rotation, destructive replay, outbound policy, and data stewardship each require their dedicated integration permission. Uses live integration records. | `screens pending redesign` |
 

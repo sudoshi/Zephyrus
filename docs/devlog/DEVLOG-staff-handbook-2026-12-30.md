@@ -39,18 +39,25 @@ Delivered the screen-independent documentation foundation per lead assignment (s
 - Updated `docs/guides/handbook/capability-reference.md` (§1) with the redesigned Command Cockpit ("Needs action now", "Waiting for a decision", read-only wall display) and the renamed **Decision Queue** (`Study > Overview`, formerly Agent Inbox, same route `/ops/agent-inbox`).
 - Added plain-language step-by-step walkthroughs for the Cockpit, wall display, and Decision Queue across all 8 role handbooks and dropped the `screens pending redesign` marker on those rows only (holding screenshots until PRs #140 and #141 merge).
 
+### Merged Main Pass (2026-12-30/31 — PRs #140, #141, #143, #144, #145, #147, #148, #151)
+- Merged `origin/main` (`4116d1be`) cleanly into `docs/staff-handbook-foundation` (normal merge, no force-push) and inspected all merged code directly before writing.
+- Flipped **Hospital Branding (#140)** and **Cockpit & Decision Queue (#141)** from draft status to merged in `capability-reference.md`, `README.md`, and all 8 role handbooks.
+- Documented merged **Capacity (#143)** (Bed Placement, Unit Huddle, Hospital Bed Meeting / Global Huddle, Service Huddle, Discharge Priorities), **Admin Access (#144)** (User Management full configured role picker + widened Administrator scope), **Perioperative (#145 + #151)** (Room Status, Case Management on shared time-of-day simulation clock with `"Not yet in room / In room / Out of room"` and `"Procedure not recorded"` for schedule-replayed cases, Block Schedule `"Blocks to review"`, and `"OR Resource Planning"` nav rename), **Emergency (#147)** (ED Triage opening on `"Waiting"` and ED Treatment opening on `"Needs action"`), and **Duration Formatting (#148)** (no seconds past a minute, e.g., `"16 hr 23 min"`).
+- Excluded open/unmerged draft PRs (#149, #150, #152, #153, #154) and held all screenshots until the remaining domains merge.
+- **Not yet verified interactively:** Live browser walkthroughs and screenshots on merged screens are deferred until remaining domains merge; all entries are statically verified against merged code at `4116d1be`.
+
 ---
 
 ## Per-Domain Phase 2 Walkthrough Tracker
 
 | # | Domain | Phase 2 UI Merged? | Role Handbooks Updated | Screenshots & Browser Verification |
 |---:|---|---|---|---|
-| 1 | Cockpit | Draft PR #141 (Cockpit & Decision Queue) | All 8 role handbooks (Cockpit & Decision Queue rows) | Screenshots held until PR #141 merges; Executive Brief & Eddy dock `screens pending redesign` |
-| 2 | Capacity | Pending | — | `screens pending redesign` |
-| 3 | Perioperative | Pending | — | `screens pending redesign` |
-| 4 | Emergency | Pending | — | `screens pending redesign` |
+| 1 | Cockpit | Merged (#141) | All 8 role handbooks (Cockpit & Decision Queue) | Held until remaining domains merge; Executive Brief & Eddy dock `screens pending redesign` |
+| 2 | Capacity | Merged (#143) | Charge Nurse, Bed Manager, Perioperative Manager, Emergency Lead, Transport & Staffing, Ancillary Leads | Held until remaining domains merge; Bed Tracking, Flow 4D, Virtual Rounds, Forecasts & Trends `screens pending redesign` |
+| 3 | Perioperative | Merged (#145, #151) | Perioperative Manager, Bed Manager | Held until remaining domains merge; Forecasts & Analytics `screens pending redesign` |
+| 4 | Emergency | Merged (#147) | Emergency Lead, Bed Manager | Held until remaining domains merge; Resource Management, Flow 4D, Predictions & Analytics `screens pending redesign` |
 | 5 | Transport and Staffing | Pending | — | `screens pending redesign` |
 | 6 | Ancillary | Pending | — | `screens pending redesign` |
 | 7 | Home and Patient Messages | Pending | — | `screens pending redesign` |
 | 8 | Analysis and Improvement | Pending | — | `screens pending redesign` |
-| 9 | Administration | Pending | — | `screens pending redesign` |
+| 9 | Administration | Partial (#140 Branding, #144 Admin Access) | Administrator | Held until remaining domains merge; remaining Admin screens `screens pending redesign` |

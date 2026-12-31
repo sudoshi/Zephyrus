@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Radiology leads, radiologists, imaging technologists, sonographers, medical laboratory scientists, pharmacists, pharmacy technicians, and process improvement leads (plus a mobile-only cross-reference for Environmental Services).  
 **Scope:** Staff desktop web application and department wall displays. Environmental Services bed-cleaning workflows run in the separate Hummingbird mobile app, and patient-facing apps (Nightingale) are separate products.  
-**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(draft PR #141; screenshots pending merge)*; remaining screens are **`screens pending redesign`**.  
+**Status:** **Cockpit, Decision Queue, and Capacity Huddle / Discharge Priorities** walkthroughs ready below *(screenshots held until remaining domains merge)*; Ancillary and remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -19,7 +19,7 @@ Diagnostic Imaging, Clinical Laboratory & Blood Bank, Inpatient Pharmacy, and Pr
 
 ## Ready Now: Cockpit and Decision Queue
 
-*Documented from draft PR #141; screenshots will be added once merged.*
+*Screenshots held until remaining domains merge. Elapsed times past one minute show hours and minutes only (for example, "16 hr 23 min", never seconds).*
 
 ### Working the Cockpit ("Needs action now")
 1. Open **Cockpit** from the top bar. It opens with **Needs action now**, a ranked list of measures outside their target band (most serious first).
@@ -35,6 +35,10 @@ Diagnostic Imaging, Clinical Laboratory & Blood Bank, Inpatient Pharmacy, and Pr
 2. Each item shows **risk in words**, **owner**, and **waiting time**.
 3. Select **"Review and decide"** to view the supporting evidence, then choose **"Approve"** or **"Reject"** (with an optional reason).
 
+### Checking Discharge-Blocking Demand (Capacity)
+- Open **Discharge Priorities** under **Workspaces > Capacity** (opens on the most urgent non-empty **Priority 1–4** tier) to spot patients whose imaging, laboratory, or medication readiness checks are holding up release — click any reported readiness check to jump directly to your department board.
+- Open **Global Huddle** (*Hospital Bed Meeting*) under **Workspaces > Capacity** to see which units are short of beds by 2 pm.
+
 ---
 
 ## Tasks by Domain
@@ -44,8 +48,8 @@ Diagnostic Imaging, Clinical Laboratory & Blood Bank, Inpatient Pharmacy, and Pr
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Monitor house-wide & ancillary alerts on the Cockpit & wall display** *(Cockpit)* | Are ED surges, high census, or turnaround breaches triggering alerts that need action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
-| **Review & decide drafted operational actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are there drafted barrier or improvement recommendations waiting for human sign-off? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (draft PR #141; screenshots pending merge)` |
+| **Monitor house-wide & ancillary alerts on the Cockpit & wall display** *(Cockpit)* | Are ED surges, high census, or turnaround breaches triggering alerts that need action now? | Your staff sign-in. Uses live hospital records (rehearsal environments label any demo trend or scorecard fields). Wall display shows the same list with no controls. | `Walkthrough ready (screenshots held)` |
+| **Review & decide drafted operational actions** *(Waiting for a decision on Cockpit; Decision Queue — Study > Overview, formerly Agent Inbox)* | Are there drafted barrier or improvement recommendations waiting for human sign-off? | Your staff sign-in. Uses live hospital records. | `Walkthrough ready (screenshots held)` |
 | **Ask Eddy for an ancillary bottleneck summary** *(Eddy dock in the top bar)* | Can Eddy summarize turnaround delays or draft a barrier or PDSA proposal? | Your staff sign-in; creating drafts needs the Eddy actions permission. Off unless your hospital has turned it on. | `screens pending redesign` |
 
 ### 2. Capacity
@@ -53,7 +57,8 @@ Diagnostic Imaging, Clinical Laboratory & Blood Bank, Inpatient Pharmacy, and Pr
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Review discharge-blocking ancillary waits** *(Ancillary Services, Global Huddle, and Discharge Priorities — Workspaces > Capacity)* | Which inpatient discharges are waiting on imaging, lab, or medication clearance? | Your staff sign-in. Uses live hospital records (Ancillary Services shows simulated per-unit wait-time estimates alongside live unit lists). | `screens pending redesign` |
+| **Check Hospital Bed Meeting & Discharge Priorities** *(Global Huddle and Discharge Priorities — Workspaces > Capacity)* | Which units are short of beds by 2 pm, and which priority discharge patients have pending imaging, lab, or medication checks? | Your staff sign-in. Uses live hospital records (Discharge Priorities is an operational ranking, not a clinical assessment). | `Walkthrough ready (screenshots held)` |
+| **Review unit ancillary wait estimates** *(Ancillary Services — Workspaces > Capacity)* | What per-unit ancillary turnaround estimates are shown on the capacity summary? | Your staff sign-in. Uses simulated per-unit wait-time estimates alongside live unit lists. | `screens pending redesign` |
 
 ### 6. Ancillary
 *Technical details: [Capability Reference §6](../capability-reference.md#6-ancillary-radiology-laboratory-pharmacy-and-evs)*
