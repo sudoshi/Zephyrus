@@ -1,6 +1,6 @@
 import React from 'react';
-import { ResponsivePie } from '@nivo/pie';
-import { ResponsiveLine } from '@nivo/line';
+import { ResponsivePie } from '@/Components/ui/charts/nivo';
+import { ResponsiveLine } from '@/Components/ui/charts/nivo';
 import MetricCard from '@/Components/ui/MetricCard';
 import Panel from '@/Components/ui/Panel';
 

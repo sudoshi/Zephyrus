@@ -27,8 +27,8 @@ export function ForecastCurve({ forecast }: { forecast: ForecastState }) {
       <div aria-label="24-hour occupancy forecast" style={{ width: '100%', height: 140 }}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={forecast.occupancyCurve}>
-            <XAxis dataKey="hourOffset" tick={{ fontSize: 10 }} />
-            <YAxis domain={[60, 100]} width={28} tick={{ fontSize: 10 }} />
+            <XAxis dataKey="hourOffset" tick={{ fontSize: 12 }} />
+            <YAxis domain={[60, 100]} width={28} tick={{ fontSize: 12 }} />
             <Tooltip
               formatter={((value: number, name: string) => [`${value}%`, name]) as never}
               labelFormatter={((hours: number) => `+${formatDurationHours(hours)}`) as never}

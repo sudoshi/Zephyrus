@@ -190,7 +190,7 @@ export function buildReviewGraph(
       markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
       label,
       labelShowBg: false,
-      labelStyle: { fill: color, fontSize: 10, fontVariantNumeric: 'tabular-nums', opacity: dimmed ? 0.4 : 1 },
+      labelStyle: { fill: color, fontSize: 12, fontVariantNumeric: 'tabular-nums', opacity: dimmed ? 0.4 : 1 },
       data: { frequency: edge.frequency, medianSec, severity, barrierId: barrierByEdge.get(id) ?? null },
     };
   });

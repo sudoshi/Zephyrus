@@ -407,12 +407,19 @@ export default function StaffingOffice() {
                 value={data.metrics.coverage_pct === null ? 'Unknown' : `${data.metrics.coverage_pct}%`}
                 tone={data.metrics.coverage_pct === null ? 'neutral' : data.metrics.coverage_pct < 90 ? 'risk' : 'good'}
               />
-              <MetricTile label="Units at risk" value={data.metrics.at_risk_units} tone={data.metrics.at_risk_units > 0 ? 'risk' : 'good'} />
-              <MetricTile label="Gap headcount" value={data.metrics.total_gap_headcount} tone={data.metrics.total_gap_headcount > 0 ? 'risk' : 'neutral'} />
+              {/* With no current-shift requirements, risk and gap are unknown, not zero. */}
+              <MetricTile
+                label="Units at risk"
+                value={data.metrics.coverage_pct === null ? 'Unknown' : data.metrics.at_risk_units}
+                tone={data.metrics.coverage_pct === null ? 'neutral' : data.metrics.at_risk_units > 0 ? 'risk' : 'good'}
+              />
+              <MetricTile
+                label="Gap headcount"
+                value={data.metrics.coverage_pct === null ? 'Unknown' : data.metrics.total_gap_headcount}
+                tone={data.metrics.coverage_pct !== null && data.metrics.total_gap_headcount > 0 ? 'risk' : 'neutral'}
+              />
               <MetricTile label="Open requests" value={data.metrics.open_requests} />
             </div>
-
-            <WorkforceSection workforce={data.workforce} />
 
             <section className="space-y-3">
               <div className="flex items-center gap-2">
@@ -483,6 +490,9 @@ export default function StaffingOffice() {
                 </div>
               )}
             </section>
+
+            {/* Reference material sits below the work: gaps and requests first. */}
+            <WorkforceSection workforce={data.workforce} />
           </div>
         )}
       </PageContentLayout>

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import PropTypes from 'prop-types';
-import { ResponsiveLine } from '@nivo/line';
+import { ResponsiveLine } from '@/Components/ui/charts/nivo';
 import Panel from '@/Components/ui/Panel';
 import { useDarkMode } from '@/Contexts/DarkModeContext';
 import getChartTheme from '@/utils/chartTheme';
@@ -155,7 +155,7 @@ const OverviewView = ({ filters, data }) => {
                     </div>
                   ))}
                   {chartStats && (
-                    <div style={{ marginTop: '8px', fontSize: '11px', borderTop: '1px solid rgba(255, 255, 255, 0.1)', paddingTop: '4px' }}>
+                    <div style={{ marginTop: '8px', fontSize: '12px', borderTop: '1px solid rgba(255, 255, 255, 0.1)', paddingTop: '4px' }}>
                       <div>Average: {chartStats.average}</div>
                       <div>Avg + 1 StDev: {chartStats.averagePlus1StdDev}</div>
                       <div>Max: {chartStats.max}</div>

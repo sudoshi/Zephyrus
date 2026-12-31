@@ -1,6 +1,7 @@
 import { AlertTriangle, Clock3, Database, HelpCircle } from 'lucide-react';
 import type { SourceFreshnessContract } from './schemas';
 import { useFailedRefresh } from './useFailedRefresh';
+import { formatDurationMinutes } from '@/lib/duration';
 
 const STATUS = {
   fresh: { label: 'Fresh', icon: Clock3, className: 'border-healthcare-success/40 text-healthcare-success dark:text-healthcare-success-dark' },
@@ -22,7 +23,7 @@ export function SourceFreshnessBadge({ value }: { value: SourceFreshnessContract
       <span className="tabular-nums">
         · {failedSince !== null
           ? `figures from ${new Date(failedSince).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-          : value.lagMinutes === null ? 'lag unavailable' : `${value.lagMinutes} min lag`}
+          : value.lagMinutes === null ? 'lag unavailable' : `${formatDurationMinutes(value.lagMinutes)} lag`}
       </span>
     </span>
   );
