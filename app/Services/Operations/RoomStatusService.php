@@ -17,10 +17,7 @@ use Illuminate\Support\Facades\DB;
  * Design notes:
  *  - Deterministic and safe on empty tables (returns an empty rooms list, never
  *    throws). Respects soft deletes (is_deleted = false) everywhere.
- *  - Timezone-safe anchoring: the app runs in UTC while the DB session is local,
- *    so Carbon::today() can disagree with the DB CURRENT_DATE the seeder uses.
- *    We therefore anchor the operative day on MAX(surgery_date) from or_cases —
- *    the most recent fully-seeded OR day — rather than the app's wall-clock date.
+ *  - Use the latest operating day up to the hospital's local date.
  *  - Simulated operative clock: PerioperativeClock, shared with Case Management
  *    so both boards classify a case the same way.
  *  - prod.case_staff and prod.case_safety_notes are not populated, so the only
@@ -44,9 +41,7 @@ class RoomStatusService
     {
         $now = Carbon::now();
 
-        $anchorDate = DB::table('prod.or_cases')
-            ->where('is_deleted', false)
-            ->max('surgery_date');
+        $anchorDate = $this->source->operatingDay($now);
 
         if ($anchorDate === null) {
             return $this->payload([], $now, null);
@@ -98,7 +93,7 @@ class RoomStatusService
         $cases = $this->clock->replay($cases)
             ->sortBy([['room_id', 'asc'], ['or_in_time', 'asc']])
             ->values();
-        $clock = $this->clock->forDay($now, $day, $cases);
+        $clock = $this->clock->forDay($this->source->localTime($now), $day, $cases);
         $byRoom = $cases->groupBy('room_id');
 
         $out = [];
@@ -108,20 +103,20 @@ class RoomStatusService
             $out[] = $this->room($room, $roomCases, $clock);
         }
 
-        return $this->payload($out, $now, $day->toDateString());
+        return $this->payload($out, $now, $anchorDate, $clock);
     }
 
     /**
      * @param  list<array<string,mixed>>  $rooms
      * @return array{rooms:list<array<string,mixed>>,generatedAt:string,operatingDay:?string,source:array<string,mixed>}
      */
-    private function payload(array $rooms, Carbon $now, ?string $operatingDay): array
+    private function payload(array $rooms, Carbon $now, ?string $operatingDay, ?Carbon $clock = null): array
     {
         return [
             'rooms' => $rooms,
             'generatedAt' => $now->toIso8601String(),
             'operatingDay' => $operatingDay,
-            'source' => $this->source->forOperatingDay($operatingDay),
+            'source' => $this->source->forOperatingDay($operatingDay, $clock),
         ];
     }
 

@@ -249,6 +249,9 @@ class TimelineSnapshotService
             OccupancySnapshot::updateOrCreate(
                 ['snapshot_at' => $capturedAt, 'facility_space_id' => $unit->facility_space_id],
                 [
+                    // Capture and backfill own the recorded hour even if a
+                    // prior replay checkpoint occupied this space-time key.
+                    'generated_from_event_id' => null,
                     'active_patient_count' => $occupied,
                     'service_line_counts' => $serviceLineCounts,
                     'acuity_counts' => $acuityCounts,

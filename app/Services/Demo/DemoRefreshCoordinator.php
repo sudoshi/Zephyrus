@@ -3,8 +3,10 @@
 namespace App\Services\Demo;
 
 use App\Jobs\RefreshCockpitSnapshot;
+use App\Security\ClinicalPayloads\ClinicalPayloadStore;
 use App\Services\Demo\Ancillary\AncillaryDemoScenarioService;
 use Carbon\CarbonImmutable;
+use Database\Seeders\RtdcSeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -25,15 +27,13 @@ use Throwable;
  *      known-good snapshot is preserved and the batch is marked failed (§6.2);
  *   7. close the ledger row and return a structured summary.
  *
- * Only the cockpit PUBLISH is gated; the domain sources are already written by the time
- * invariants run (best-effort, non-transactional) — a failed batch alerts and the next
- * 15-minute run repairs it. Every mutation targets demo-owned rows (seeder ownership tags).
+ * Database changes publish together. The attempt ledger survives a rolled-back batch.
  */
 final class DemoRefreshCoordinator
 {
     private const LOCK_KEY = 728041;
 
-    private const SEED_VERSION = '2026-07-10-wave1';
+    private const SEED_VERSION = '2026-12-30-summit';
 
     public function __construct(
         private readonly DemoInvariantService $invariants,
@@ -62,16 +62,46 @@ final class DemoRefreshCoordinator
 
         $refreshId = (string) Str::uuid();
         $startedAt = now();
-        $this->openLedger($refreshId, $clock, $startedAt);
+        $previous = Carbon::getTestNow();
+        $level = DB::transactionLevel();
+        $ledgerOpen = false;
 
         $domains = [];
         $error = null;
         $published = false;
         $status = 'running';
         $invariantSummary = [];
+        $before = null;
 
         try {
-            $domains[] = $this->step('flow', fn () => Artisan::call('patient-flow:rebase-synthetic', ['--anchor' => $clock->key()]));
+            $this->openLedger($refreshId, $clock, $startedAt);
+            $ledgerOpen = true;
+            $store = app(ClinicalPayloadStore::class)->readiness();
+            if ($store['status'] !== 'ready') {
+                throw new \RuntimeException('Ancillary payload store unavailable: '.($store['errorCode'] ?? 'unknown'));
+            }
+
+            DB::beginTransaction();
+            Carbon::setTestNow($clock->anchor()->utc());
+            // Use the same writer lock as the standalone rebase. An hourly
+            // capture must not change the baseline during the batch.
+            DB::statement('LOCK TABLE flow_core.occupancy_snapshots IN SHARE ROW EXCLUSIVE MODE');
+            $before = $this->invariants->futureCaptureTimes($clock);
+            $flow = $this->step('flow', fn () => Artisan::call('patient-flow:rebase-synthetic', ['--anchor' => $clock->key()]));
+            $domains[] = $flow;
+            if (! $flow['ok']) {
+                throw new \RuntimeException('demo refresh domain failed: flow');
+            }
+
+            // Detect a bad shift before generating ancillary objects outside
+            // the database. The publication check repeats this against the
+            // same baseline after all remaining domains have run.
+            $invariantSummary = $this->summarize($this->invariants->occupancyFindings($clock, $before));
+            if ($invariantSummary['criticalFailed'] > 0) {
+                throw new \RuntimeException('critical invariants failed: '.implode(', ', $invariantSummary['criticalKeys']));
+            }
+
+            $domains[] = $this->step('inventory', fn () => app(RtdcSeeder::class)->syncInventory());
             $domains[] = $this->step('operational', fn () => Artisan::call('db:seed', ['--class' => 'CommandCenterDemoSeeder', '--force' => true]));
             $domains[] = $this->step('tuning', fn () => Artisan::call('db:seed', ['--class' => 'DemoTuningSeeder', '--force' => true]));
             // Re-anchor Virtual Rounds onto the freshly-rebased census so a
@@ -96,37 +126,26 @@ final class DemoRefreshCoordinator
                 '--since' => $clock->windowStart()->toIso8601String(),
                 '--until' => $clock->windowEnd()->toIso8601String(),
             ]));
-            // NB: no flow:snapshot --backfill here. The rebase already shifts the fixture
-            // occupancy_snapshots to cover the trailing window; --backfill is an initial-seed
-            // helper ("history on day one") and re-running it every cycle appends off-hour
-            // duplicate checkpoints (the rebase nudges prior rows off their hour-aligned upsert
-            // key). Ongoing current-hour capture is the separate hourly flow:snapshot schedule.
+            // Hourly flow:snapshot owns recorded history. Initial backfill
+            // belongs to setup and is never repeated by this refresh.
             $domains[] = $this->step('source_freshness', fn () => $this->refreshSourceFreshness());
             // The rebase replaced the operational world, so alert lifecycle rows
             // describe conditions that no longer exist — clear them to history and
             // let the post-refresh snapshots re-derive fresh, honestly-aged alerts
             // (HFE audit TIME-01: no 300-hour-old "active" clocks on a 6h demo).
             $domains[] = $this->step('alerts', fn () => $this->resetAlertLifecycle());
+            $domains[] = $this->step('approvals', fn () => app(PendingApprovalRefresh::class)->refresh($clock));
 
             $failedDomains = array_values(array_filter($domains, fn (array $domain): bool => ! $domain['ok']));
             if ($failedDomains !== []) {
                 throw new \RuntimeException('demo refresh domain failed: '.implode(', ', array_column($failedDomains, 'domain')));
             }
 
-            $findings = $this->invariants->run($clock);
-            $critical = array_values(array_filter($findings, fn ($f) => $f['severity'] === 'critical' && ! $f['passed']));
-            $warnings = array_values(array_filter($findings, fn ($f) => $f['severity'] === 'warning' && ! $f['passed']));
-            $passed = $critical === [];
-            $invariantSummary = [
-                'total' => count($findings),
-                'criticalFailed' => count($critical),
-                'warningFailed' => count($warnings),
-                'criticalKeys' => array_map(fn ($f) => $f['key'], $critical),
-            ];
-
-            if ($passed) {
+            $invariantSummary = $this->summarize($this->invariants->run($clock, $before));
+            if ($invariantSummary['criticalFailed'] === 0) {
                 // Publish the aggregate only when the batch is coherent.
                 dispatch_sync(new RefreshCockpitSnapshot);
+                DB::commit();
                 $published = true;
                 $status = 'passed';
             } else {
@@ -137,8 +156,17 @@ final class DemoRefreshCoordinator
             $status = 'failed';
             $error = $e->getMessage();
         } finally {
-            $this->closeLedger($refreshId, $status, $domains, $invariantSummary, $error);
-            $this->releaseLock();
+            Carbon::setTestNow($previous);
+            try {
+                if (DB::transactionLevel() > $level) {
+                    DB::rollBack($level);
+                }
+                if ($ledgerOpen) {
+                    $this->closeLedger($refreshId, $status, $domains, $invariantSummary, $error, $before);
+                }
+            } finally {
+                $this->releaseLock();
+            }
         }
 
         return [
@@ -217,8 +245,19 @@ final class DemoRefreshCoordinator
         ]);
     }
 
-    private function closeLedger(string $refreshId, string $status, array $domains, array $invariants, ?string $error): void
+    /** @param array<int,string>|null $before Future capture times by ID, oldest first. */
+    private function closeLedger(string $refreshId, string $status, array $domains, array $invariants, ?string $error, ?array $before): void
     {
+        // Store the aggregate evidence only in the run ledger. Never emit the
+        // individual checkpoint IDs or change the public health response.
+        if ($before !== null) {
+            $latest = $before[array_key_last($before)] ?? null;
+            $invariants['legacyFutureOccupancy'] = [
+                'count' => count($before),
+                'maxSnapshotAt' => $latest === null ? null : CarbonImmutable::parse($latest)->utc()->toIso8601String(),
+            ];
+        }
+
         DB::table('ops.demo_refresh_runs')->where('refresh_id', $refreshId)->update([
             'status' => $status,
             'completed_at' => now(),
@@ -230,6 +269,19 @@ final class DemoRefreshCoordinator
     }
 
     // ---- helpers ----
+
+    private function summarize(array $findings): array
+    {
+        $critical = array_filter($findings, fn ($f) => $f['severity'] === 'critical' && ! $f['passed']);
+        $warnings = array_filter($findings, fn ($f) => $f['severity'] === 'warning' && ! $f['passed']);
+
+        return [
+            'total' => count($findings),
+            'criticalFailed' => count($critical),
+            'warningFailed' => count($warnings),
+            'criticalKeys' => array_column($critical, 'key'),
+        ];
+    }
 
     /** @return array{domain:string,ok:bool,ms:int,exit:?int,error:?string,result:mixed} */
     private function step(string $domain, callable $fn): array

@@ -40,6 +40,13 @@ final class OperationalDemoDataService
 
     private const HISTORY_DAYS = 60;
 
+    /** The rolling demo is refreshed every six hours. */
+    private const REFRESH_HOURS = 6;
+
+    private const TRANSPORT_TRIP_MINUTES = 58;
+
+    private const NOT_READY_MINUTES = 18;
+
     /** @var array<string,array<string,mixed>>|null */
     private ?array $roleTaxonomy = null;
 
@@ -54,6 +61,7 @@ final class OperationalDemoDataService
         $anchor ??= now();
         $units = Unit::query()->where('is_deleted', false)->orderBy('unit_id')->get();
         $blueprint = $this->staffingBlueprint($units, $anchor);
+        $plans = $this->staffingWindow($blueprint, $anchor);
         $workforce = $this->workforceMembers($this->workforceBlueprint($units, $blueprint), $units, $anchor);
 
         return [
@@ -61,13 +69,13 @@ final class OperationalDemoDataService
             'anchor_date' => $anchor->toDateString(),
             'unit_count' => $units->count(),
             'inpatient_beds' => (int) $units->whereIn('type', ['icu', 'med_surg', 'step_down'])->sum('staffed_bed_count'),
-            'staffing_plan_count' => count($blueprint),
+            'staffing_plan_count' => count($plans),
             'staffing_gap_count' => collect($blueprint)->where('gap', '>', 0)->count(),
             'workforce_member_count' => count($workforce),
             'workforce_role_count' => collect($workforce)->pluck('role_code')->unique()->count(),
             'active_transport_count' => 20,
             'historical_transport_count' => self::HISTORY_DAYS * 3,
-            'collisions' => $this->staffingCollisions($blueprint, $anchor),
+            'collisions' => $this->staffingCollisions($plans),
         ];
     }
 
@@ -81,12 +89,13 @@ final class OperationalDemoDataService
         }
 
         $blueprint = $this->staffingBlueprint($units, $anchor);
-        $collisions = $this->staffingCollisions($blueprint, $anchor);
+        $plans = $this->staffingWindow($blueprint, $anchor);
+        $collisions = $this->staffingCollisions($plans);
         if ($collisions !== []) {
             throw new RuntimeException('Refusing to replace non-scenario staffing slots: '.implode(', ', array_column($collisions, 'slot')));
         }
 
-        return DB::transaction(function () use ($anchor, $units, $blueprint): array {
+        return DB::transaction(function () use ($anchor, $units, $blueprint, $plans): array {
             // The transport ledgers reject even FK-cascade deletion by default.
             // This transaction-local flag is the sole sanctioned reset path for
             // rows selected by the explicit synthetic ownership markers below.
@@ -103,7 +112,7 @@ final class OperationalDemoDataService
             StaffingPlan::query()->whereIn('notes', self::LEGACY_STAFFING_OWNERS)->delete();
             TransportRequest::query()->where('requested_by', self::OWNER)->delete();
 
-            $staffing = $this->seedStaffing($blueprint, $anchor);
+            $staffing = $this->seedStaffing($plans, $anchor);
             $workforce = $this->seedWorkforce($units, $blueprint, $anchor);
             $transport = $this->seedTransport($units, $anchor);
 
@@ -157,7 +166,7 @@ final class OperationalDemoDataService
                         'ratio_target' => $requirement['ratio'],
                         'gap' => $gap,
                         'status' => $gap === 0 ? 'balanced' : ($available < $minimumSafe ? 'critical_gap' : 'gap'),
-                        'shift_date' => $anchor->toDateString(),
+                        'shift_date' => $shift === 'night' ? FacilityTime::shift($anchor)[1] : $anchor->copy()->setTimezone(FacilityTime::zone())->toDateString(),
                     ];
                 }
             }
@@ -237,10 +246,30 @@ final class OperationalDemoDataService
     }
 
     /**
+     * Keep the next date's requirements visible if midnight falls before the
+     * next refresh. They are plans only, with no new people, actuals or requests.
+     *
+     * @param  list<array<string,mixed>>  $blueprint
+     * @return list<array<string,mixed>>
+     */
+    private function staffingWindow(array $blueprint, Carbon $anchor): array
+    {
+        $through = $anchor->copy()->addHours(self::REFRESH_HOURS)->toDateString();
+        $plans = $blueprint;
+        foreach ($blueprint as $row) {
+            if ($row['shift_date'] < $through) {
+                $plans[] = ['shift_date' => $through, 'actual' => 0, 'planned_only' => true] + $row;
+            }
+        }
+
+        return $plans;
+    }
+
+    /**
      * @param  list<array<string,mixed>>  $blueprint
      * @return list<array{slot:string}>
      */
-    private function staffingCollisions(array $blueprint, Carbon $anchor): array
+    private function staffingCollisions(array $blueprint): array
     {
         $ownedIds = StaffingPlan::query()
             ->whereIn('notes', array_merge([self::OWNER], self::LEGACY_STAFFING_OWNERS))
@@ -249,7 +278,7 @@ final class OperationalDemoDataService
         foreach ($blueprint as $row) {
             $exists = StaffingPlan::query()
                 ->where('is_deleted', false)
-                ->whereDate('shift_date', $anchor->toDateString())
+                ->whereDate('shift_date', $row['shift_date'])
                 ->where('unit_id', $row['unit']->unit_id)
                 ->where('role', $row['role'])
                 ->where('shift', $row['shift'])
@@ -275,7 +304,7 @@ final class OperationalDemoDataService
             $unit = $row['unit'];
             $slot = "{$unit->abbreviation}:{$row['shift']}:{$row['role']}";
             $plan = StaffingPlan::create([
-                'plan_uuid' => $this->uuid("staffing-plan:{$anchor->toDateString()}:{$slot}"),
+                'plan_uuid' => $this->uuid("staffing-plan:{$row['shift_date']}:{$slot}"),
                 'unit_id' => $unit->unit_id,
                 'unit_label' => $unit->name,
                 'role' => $row['role'],
@@ -299,7 +328,7 @@ final class OperationalDemoDataService
                 'is_deleted' => false,
             ]);
 
-            if ($row['gap'] < 1) {
+            if ($row['gap'] < 1 || ($row['planned_only'] ?? false)) {
                 continue;
             }
 
@@ -875,11 +904,18 @@ final class OperationalDemoDataService
 
         for ($i = 0; $i < 20; $i++) {
             $scenario = $this->transportScenario($units, $i, true);
-            $requestedAt = $anchor->copy()->subMinutes(12 + ($i * 5));
-            $neededAt = in_array($i, [4, 9, 14, 19], true)
-                ? $anchor->copy()->subMinutes(5 + (($i % 3) * 5))
-                : $anchor->copy()->addMinutes(15 + (($i % 4) * 10));
-            $status = $scenario['statuses'][$i % count($scenario['statuses'])];
+            // Inbound EMS is already moving. The other rides are booked
+            // ahead of the next refresh, with transfers first in the queue.
+            if ($scenario['type'] === 'ems') {
+                $requestedAt = $anchor->copy()->subMinutes(55 + $i);
+                $neededAt = $anchor->copy()->subMinutes(5 + ($i % 3) * 5);
+                $status = $scenario['statuses'][$i % count($scenario['statuses'])];
+            } else {
+                $requestedAt = $anchor->copy()->subMinutes(15 + $i * 3);
+                $lead = $scenario['type'] === 'transfer' ? 10 + $i : 30 + 6 * $i;
+                $neededAt = $anchor->copy()->addHours(self::REFRESH_HOURS)->addMinutes($lead);
+                $status = $i % 2 === 0 ? 'requested' : 'assigned';
+            }
             $events += $this->createTransport($scenario, $status, $requestedAt, $neededAt, "active:{$i}");
             $active++;
         }
@@ -888,13 +924,19 @@ final class OperationalDemoDataService
             for ($ordinal = 0; $ordinal < 3; $ordinal++) {
                 $i = ($day * 3) + $ordinal;
                 $scenario = $this->transportScenario($units, $i, false);
-                $requestedAt = $anchor->copy()->subDays($day)->startOfDay()->addHours(7 + ($ordinal * 5))->addMinutes($i % 23);
-                if ($requestedAt->isFuture()) {
-                    $requestedAt = $anchor->copy()->subMinutes(90 + ($ordinal * 20));
-                }
-                $neededAt = $requestedAt->copy()->addMinutes(50);
+                $key = "history:{$day}:{$ordinal}";
+                $notReady = crc32($key) % 7 === 0;
+                // The newest ride finishes at publication, even at midnight.
+                // Work backwards from completion so no event is in the future.
+                $duration = self::TRANSPORT_TRIP_MINUTES + ($notReady ? self::NOT_READY_MINUTES : 0);
+                $requestedAt = $day === 0
+                    ? $anchor->copy()->subMinutes($duration + (2 - $ordinal) * 25)
+                    : $anchor->copy()->subDays($day)->startOfDay()->addHours(7 + $ordinal * 5)->addMinutes($i % 23);
+                // Standard trips meet a 60–75 minute booking. A delayed
+                // pickup can run past it without changing the event times.
+                $neededAt = $requestedAt->copy()->addMinutes(60 + $i % 16);
                 $status = $i % 13 === 0 ? 'canceled' : 'completed';
-                $events += $this->createTransport($scenario, $status, $requestedAt, $neededAt, "history:{$day}:{$ordinal}");
+                $events += $this->createTransport($scenario, $status, $requestedAt, $neededAt, $key, $notReady);
                 $history++;
             }
         }
@@ -918,7 +960,13 @@ final class OperationalDemoDataService
 
         $base = [
             'type' => $type,
-            'priority' => ['routine', 'routine', 'urgent', 'routine', 'stat', 'routine', 'urgent', 'routine', 'urgent', 'routine'][$index % 10],
+            'priority' => $active
+                ? match ($type) {
+                    'ems' => $index % 2 === 0 ? 'stat' : 'urgent',
+                    'transfer' => 'urgent',
+                    default => 'routine',
+                }
+                : ['routine', 'routine', 'urgent', 'routine', 'stat', 'routine', 'urgent', 'routine', 'urgent', 'routine'][$index % 10],
             'origin' => $originUnit->name,
             'destination' => $diagnostic,
             'mode' => ['wheelchair', 'stretcher', 'bed'][$index % 3],
@@ -975,9 +1023,9 @@ final class OperationalDemoDataService
     /**
      * @param  array<string,mixed>  $scenario
      */
-    private function createTransport(array $scenario, string $status, Carbon $requestedAt, Carbon $neededAt, string $key): int
+    private function createTransport(array $scenario, string $status, Carbon $requestedAt, Carbon $neededAt, string $key, bool $notReady = false): int
     {
-        $timeline = $this->transportTimeline($status, $requestedAt, str_contains($key, 'history:') && crc32($key) % 7 === 0);
+        $timeline = $this->transportTimeline($status, $requestedAt, $notReady);
         $lastAt = collect($timeline)->max(fn (array $event): int => $event['at']->getTimestamp());
         $terminalAt = in_array($status, ['completed', 'canceled', 'failed'], true) ? Carbon::createFromTimestamp($lastAt) : null;
         $assignedAt = collect($timeline)->firstWhere('type', 'transport.assigned')['at'] ?? null;
@@ -1162,7 +1210,7 @@ final class OperationalDemoDataService
             ['transport.arrived_destination', 'en_route', 'arrived_destination', 47],
             ['transport.handoff_started', 'arrived_destination', 'handoff_started', 50],
             ['transport.handoff_complete', 'handoff_started', 'handoff_complete', 55],
-            ['transport.completed', 'handoff_complete', 'completed', 58],
+            ['transport.completed', 'handoff_complete', 'completed', self::TRANSPORT_TRIP_MINUTES],
         ];
 
         if ($targetStatus === 'canceled') {
@@ -1182,7 +1230,7 @@ final class OperationalDemoDataService
                 'type' => $type,
                 'from' => $from,
                 'to' => $to,
-                'at' => $requestedAt->copy()->addMinutes($minute + ($notReady && $minute >= 27 ? 18 : 0)),
+                'at' => $requestedAt->copy()->addMinutes($minute + ($notReady && $minute >= 27 ? self::NOT_READY_MINUTES : 0)),
                 'payload' => [],
             ];
             if ($notReady && $to === 'arrived_pickup') {

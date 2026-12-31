@@ -6,6 +6,7 @@ use App\Models\Ops\Approval;
 use App\Models\Ops\OperationalAction;
 use App\Models\Ops\OperationsNode;
 use App\Models\Ops\Recommendation;
+use App\Services\Rtdc\HouseCensusService;
 use App\Services\Transport\TransportOperationsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -137,28 +138,15 @@ class OperationsRecommendationService
             return null;
         }
 
-        $capacity = DB::selectOne(<<<'SQL'
-            WITH latest AS (
-                SELECT DISTINCT ON (unit_id)
-                    unit_id, staffed_beds, occupied, available, blocked, captured_at
-                FROM prod.census_snapshots
-                ORDER BY unit_id, captured_at DESC
-            )
-            SELECT
-                COALESCE(SUM(staffed_beds), 0) AS staffed,
-                COALESCE(SUM(occupied), 0) AS occupied,
-                COALESCE(SUM(available), 0) AS available,
-                COALESCE(SUM(blocked), 0) AS blocked
-            FROM latest
-        SQL);
+        $house = app(HouseCensusService::class)->houseTotals();
         $pending = (int) DB::table('prod.bed_requests')
             ->where('status', 'pending')
             ->where('is_deleted', false)
             ->count();
-        $available = (int) ($capacity->available ?? 0);
-        $staffed = (int) ($capacity->staffed ?? 0);
-        $occupied = (int) ($capacity->occupied ?? 0);
-        $occupancyPct = $staffed > 0 ? (int) round($occupied / $staffed * 100) : 0;
+        $available = $house['available'];
+        $staffed = $house['staffedBeds'];
+        $occupied = $house['occupied'];
+        $occupancyPct = $house['occupancyPct'];
         $netBeds = $available - $pending;
 
         if ($pending === 0 && $occupancyPct < 85) {
@@ -220,6 +208,8 @@ class OperationsRecommendationService
         }
 
         $beds = DB::table('prod.beds')
+            ->whereIn('unit_id', DB::table('prod.units')->select('unit_id')->where('is_deleted', false)->whereIn('type', config('hospital.inpatient_unit_types')))
+            ->where('bed_type', '<>', 'reserve')
             ->whereIn('status', ['blocked', 'dirty'])
             ->where('is_deleted', false)
             ->orderByRaw("CASE status WHEN 'dirty' THEN 0 ELSE 1 END")
@@ -228,16 +218,7 @@ class OperationsRecommendationService
 
         $latestBlocked = 0;
         if (Schema::hasTable('prod.census_snapshots')) {
-            $latestBlocked = (int) (DB::selectOne(<<<'SQL'
-                WITH latest AS (
-                    SELECT DISTINCT ON (unit_id)
-                        unit_id, blocked, captured_at
-                    FROM prod.census_snapshots
-                    ORDER BY unit_id, captured_at DESC
-                )
-                SELECT COALESCE(SUM(blocked), 0) AS blocked
-                FROM latest
-            SQL)->blocked ?? 0);
+            $latestBlocked = app(HouseCensusService::class)->houseTotals()['blocked'];
         }
 
         if ($beds->isEmpty() && $latestBlocked === 0) {

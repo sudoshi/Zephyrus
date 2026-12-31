@@ -18,6 +18,7 @@ use App\Services\BarrierService;
 use App\Services\BedPlacementService;
 use App\Services\Mobile\MobilePersonaCatalog;
 use App\Services\Mobile\OperationalActivityLedger;
+use App\Services\Rtdc\HouseCensusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -67,8 +68,7 @@ class RtdcController extends Controller
             ->map(fn (Unit $unit) => $this->unitRow($unit))
             ->values();
 
-        $occupied = (int) $rows->sum('occupied');
-        $staffed = (int) $rows->sum('staffed_bed_count');
+        $house = app(HouseCensusService::class)->houseTotals();
 
         $netBedNeed = (int) RtdcPrediction::physicalBeds()->where('service_date', now()->toDateString())
             ->where('horizon', 'by_2pm')
@@ -82,9 +82,9 @@ class RtdcController extends Controller
 
         return $this->envelope([
             'occupancy' => [
-                'occupied' => $occupied,
-                'staffed' => $staffed,
-                'percent' => $staffed > 0 ? (int) round(100 * $occupied / $staffed) : 0,
+                'occupied' => $house['occupied'],
+                'staffed' => $house['staffedBeds'],
+                'percent' => $house['occupancyPct'],
             ],
             'net_bed_need' => $netBedNeed,
             'pending_placements' => BedRequest::pending()->count(),

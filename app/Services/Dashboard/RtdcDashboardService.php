@@ -2,6 +2,8 @@
 
 namespace App\Services\Dashboard;
 
+use App\Services\Demo\FacilityTime;
+use App\Services\Rtdc\HouseCensusService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -65,16 +67,7 @@ class RtdcDashboardService
      */
     private function latestCensusPerUnit(): array
     {
-        return DB::select(
-            'SELECT DISTINCT ON (cs.unit_id)
-                cs.unit_id, cs.staffed_beds, cs.occupied, cs.available,
-                cs.blocked, cs.acuity_adjusted_capacity,
-                u.name AS unit_name, u.abbreviation, u.type AS unit_type
-             FROM prod.census_snapshots cs
-             JOIN prod.units u ON u.unit_id = cs.unit_id
-             WHERE u.is_deleted = false
-             ORDER BY cs.unit_id, cs.captured_at DESC'
-        );
+        return app(HouseCensusService::class)->inpatientRows();
     }
 
     /**
@@ -106,7 +99,7 @@ class RtdcDashboardService
     }
 
     /**
-     * Today's day-shift staffing plans aggregated per unit and per role.
+     * The facility's covering shift plans aggregated per unit and per role.
      *
      * @return array<int,array{
      *     unit_id:int, required:int, present:int, scheduled:int,
@@ -116,10 +109,11 @@ class RtdcDashboardService
      */
     private function staffingPlansByUnit(): array
     {
+        [$shift,$date] = FacilityTime::shift(now());
         $rows = DB::table('prod.staffing_plans')
             ->where('is_deleted', false)
-            ->whereDate('shift_date', Carbon::today())
-            ->where('shift', 'day')
+            ->whereDate('shift_date', $date)
+            ->where('shift', $shift)
             ->get([
                 'unit_id', 'role', 'required_count', 'actual_count',
                 'scheduled_count', 'status',
@@ -195,7 +189,7 @@ class RtdcDashboardService
             ->where('status', 'active')
             ->where('is_deleted', false)
             ->whereNotNull('unit_id')
-            ->whereDate('expected_discharge_date', Carbon::today())
+            ->whereDate('expected_discharge_date', FacilityTime::today())
             ->selectRaw('unit_id, COUNT(*) AS cnt')
             ->groupBy('unit_id')
             ->pluck('cnt', 'unit_id')
@@ -320,7 +314,6 @@ class RtdcDashboardService
         $sumTotal = 0;
         $sumOccupied = 0;
         $sumAvailable = 0;
-        $sumPending = 0;
         $sumExpectedDc = 0;
         foreach ($byType as $label => $agg) {
             $rawType = (string) $agg['rawType'];
@@ -352,7 +345,6 @@ class RtdcDashboardService
             $sumTotal += $total;
             $sumOccupied += $occupied;
             $sumAvailable += $available;
-            $sumPending += $pending['routine'] + $pending['urgent'] + $pending['critical'];
             $sumExpectedDc += $expectedDc;
         }
 
@@ -367,7 +359,7 @@ class RtdcDashboardService
                 'occupied' => $sumOccupied,
                 'available' => $sumAvailable,
                 'occupancyRate' => $occupancyRate,
-                'pendingTotal' => $sumPending,
+                'pendingTotal' => array_sum($housePending),
                 'expectedDischarges' => [
                     'today' => $sumExpectedDc,
                     'by2PM' => (int) round($sumExpectedDc * 0.6),

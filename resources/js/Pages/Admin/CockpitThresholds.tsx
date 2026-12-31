@@ -7,12 +7,14 @@
 // Rollback appends a NEW version referencing a prior one. Duplicate/ambiguous
 // metric keys are detected server-side and rendered with domain/scope/status
 // filtering. Inertia pages are default-exported by project convention.
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import axios from 'axios';
 import { ArrowDown, ArrowLeft, ArrowUp, History, Minus, ShieldAlert } from 'lucide-react';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
+import { ExpandAllButton, GroupToggleRow, PageJumpList } from '@/Components/Admin/CollapsibleGroups';
+import { useDisclosureSet } from '@/hooks/useDisclosureSet';
 import {
   AdminMetricStrip,
   AdminSectionHeading,
@@ -213,6 +215,22 @@ export default function CockpitThresholds({
     && (statusFilter === 'all' || definition.status === statusFilter)
   )), [definitions, domainFilter, scopeFilter, statusFilter]);
 
+  // The table is long, so policies are grouped by domain and each group
+  // starts closed. A group opens itself when it is the one being filtered
+  // to or holds the policy being edited or whose history is shown.
+  const domainGroups = useMemo(() => {
+    const domains = [...new Set(visible.map((definition) => definition.domain))];
+    return domains.map((domain) => ({ domain, rows: visible.filter((definition) => definition.domain === domain) }));
+  }, [visible]);
+  const groups = useDisclosureSet(domainGroups.map((group) => group.domain));
+  const jumpItems = [
+    ...(duplicates.length > 0 ? [{ id: 'key-conflicts', label: 'Key conflicts' }] : []),
+    { id: 'threshold-policies', label: 'Threshold policies' },
+    ...(canManage && editingKey !== null && draft !== null ? [{ id: 'propose-change', label: 'Proposed change' }] : []),
+    { id: 'pending-changes', label: 'Pending changes' },
+    ...(selectedMetric !== null ? [{ id: 'version-history', label: 'Version history' }] : []),
+  ];
+
   const duplicateCount = duplicates.filter((group) => group.kind === 'duplicate').length;
   const ambiguousCount = duplicates.filter((group) => group.kind === 'ambiguous').length;
   const awaitingDecision = pendingChanges.filter((change) => change.decision === null).length;
@@ -327,6 +345,8 @@ export default function CockpitThresholds({
         subtitle="Versioned threshold policies with preview, independent approval, and rollback"
         headerContent={null}
       >
+        <div className="xl:grid xl:grid-cols-[11rem_minmax(0,1fr)] xl:gap-6">
+        <PageJumpList items={jumpItems} />
         <div className="space-y-5">
           <Link href="/admin" className="inline-flex items-center gap-1 text-sm font-medium text-healthcare-info hover:underline dark:text-healthcare-info-dark">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -342,7 +362,7 @@ export default function CockpitThresholds({
           ) : null}
 
           {duplicates.length > 0 ? (
-            <section>
+            <section id="key-conflicts" className="scroll-mt-24">
               <AdminSectionHeading
                 title="Duplicate and ambiguous metric keys"
                 description="Normalized key collisions and base names registered under more than one domain or scope"
@@ -381,7 +401,7 @@ export default function CockpitThresholds({
             </section>
           ) : null}
 
-          <section>
+          <section id="threshold-policies" className="scroll-mt-24">
             <AdminSectionHeading
               title="Threshold policies"
               description="The effective policy is a projection of its latest applied version; direct edits never bypass the ledger"
@@ -402,6 +422,7 @@ export default function CockpitThresholds({
                 <option value="all">All</option>
                 {filters.statuses.map((status) => <option key={status} value={status}>{status}</option>)}
               </select>
+              <span className="ml-auto"><ExpandAllButton groups={groups} noun="domains" /></span>
             </div>
             <div className="relative overflow-x-auto rounded-md border border-healthcare-border bg-healthcare-surface shadow-sm dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
               <table className="min-w-full divide-y divide-healthcare-border text-sm dark:divide-healthcare-border-dark">
@@ -420,7 +441,17 @@ export default function CockpitThresholds({
                 <tbody className="divide-y divide-healthcare-border dark:divide-healthcare-border-dark">
                   {visible.length === 0 ? (
                     <tr><td colSpan={8} className="px-4 py-8 text-center text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">No threshold policies match this filter.</td></tr>
-                  ) : visible.map((definition) => (
+                  ) : domainGroups.map((group) => {
+                    const conflicts = group.rows.filter((definition) => definition.flagged).length;
+                    const open = groups.isOpen(group.domain)
+                      || domainFilter === group.domain
+                      || group.rows.some((definition) => definition.metricKey === editingKey || definition.metricKey === selectedMetric);
+                    const summary = `${group.rows.length} ${group.rows.length === 1 ? 'policy' : 'policies'}${conflicts > 0 ? ` · ${conflicts} with a key conflict` : ''}`;
+
+                    return (
+                    <Fragment key={group.domain}>
+                    <GroupToggleRow label={group.domain} summary={summary} open={open} onToggle={() => groups.toggle(group.domain)} colSpan={8} />
+                    {open ? group.rows.map((definition) => (
                     <tr key={definition.metricKey}>
                       <td className={cellClass}>
                         <span className="tabular-nums">{definition.metricKey}</span>
@@ -461,14 +492,17 @@ export default function CockpitThresholds({
                         ) : null}
                       </td>
                     </tr>
-                  ))}
+                    )) : null}
+                    </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </section>
 
           {canManage && editingKey !== null && draft !== null ? (
-            <section className="rounded-md border border-healthcare-border bg-healthcare-surface p-4 shadow-sm dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
+            <section id="propose-change" className="scroll-mt-24 rounded-md border border-healthcare-border bg-healthcare-surface p-4 shadow-sm dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
               <AdminSectionHeading
                 title={`Propose threshold policy for ${editingKey}`}
                 description="Preview the exact versioned policy, then submit it for independent approval"
@@ -552,7 +586,7 @@ export default function CockpitThresholds({
             </section>
           ) : null}
 
-          <section>
+          <section id="pending-changes" className="scroll-mt-24">
             <AdminSectionHeading
               title="Pending governed changes"
               description="Request → independent decision → execution; the author can never approve their own change"
@@ -611,7 +645,7 @@ export default function CockpitThresholds({
           </section>
 
           {selectedMetric !== null ? (
-            <section>
+            <section id="version-history" className="scroll-mt-24">
               <AdminSectionHeading
                 title={`Version history — ${selectedMetric}`}
                 description="Append-only ledger; rollback requests a NEW version referencing the selected prior one"
@@ -661,6 +695,7 @@ export default function CockpitThresholds({
               </div>
             </section>
           ) : null}
+        </div>
         </div>
       </PageContentLayout>
     </DashboardLayout>

@@ -22,6 +22,7 @@ use App\Models\Transport\TransportRequest;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Auth\MobileTokenSessionService;
+use App\Services\CommandCenterDataService;
 use App\Services\Mobile\MobilePatientContextService;
 use App\Services\Mobile\OperationalActivityLedger;
 use App\Services\Patient\PatientHmac;
@@ -318,6 +319,30 @@ class MobileBffTest extends TestCase
         $this->assertGreaterThan(0, $livePercent, 'seeded census should not be empty');
         $this->assertSame($livePercent, $occupancy['value'],
             'executive occupancy must agree with the live RTDC census');
+    }
+
+    public function test_mobile_occupancy_matches_the_web_cockpit_for_the_same_inpatient_snapshot(): void
+    {
+        $this->seed(RtdcSeeder::class);
+        Sanctum::actingAs($this->user(), ['mobile:read']);
+
+        $captured = now();
+        foreach (DB::table('prod.units')->where('is_deleted', false)->get() as $unit) {
+            $staffed = (int) $unit->staffed_bed_count;
+            $occupied = in_array($unit->type, config('hospital.inpatient_unit_types'), true)
+                ? intdiv($staffed, 2) : $staffed;
+            DB::table('prod.census_snapshots')->insert([
+                'unit_id' => $unit->unit_id, 'captured_at' => $captured, 'staffed_beds' => $staffed,
+                'occupied' => $occupied, 'available' => $staffed - $occupied, 'blocked' => 0,
+                'acuity_adjusted_capacity' => $staffed - $occupied, 'created_at' => $captured, 'updated_at' => $captured,
+            ]);
+        }
+
+        $mobile = $this->getJson('/api/mobile/v1/rtdc/house')->assertOk()->json('data.occupancy');
+        $web = collect(app(CommandCenterDataService::class)->build()['heroMetrics'])->firstWhere('key', 'occupancy');
+        $this->assertSame(500, $mobile['staffed']);
+        $this->assertGreaterThan(0, $mobile['occupied']);
+        $this->assertSame($web['value'], $mobile['percent']);
     }
 
     private function user(): User

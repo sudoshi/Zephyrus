@@ -205,12 +205,14 @@ const UtilizationTrendsCard = ({
           <NivoThemeProvider>
             <LineChart 
               data={chartData}
-              margin={{ top: 10, right: 110, bottom: 50, left: 60 }}
+              margin={{ top: 10, right: chartData.length > 1 ? 130 : 24, bottom: 50, left: 60 }}
               xScale={{ type: 'point' }}
+              // A percentage is drawn on its whole scale: an axis that starts
+              // at the lowest month makes a small change look like a collapse.
               yScale={{ 
                 type: 'linear', 
-                min: 'auto', 
-                max: 'auto', 
+                min: 0, 
+                max: 100, 
                 stacked: false, 
                 reverse: false 
               }}
@@ -219,8 +221,8 @@ const UtilizationTrendsCard = ({
               axisBottom={{
                 tickSize: 5,
                 tickPadding: 5,
-                tickRotation: -45,
-                legend: 'Date',
+                tickRotation: 0,
+                legend: 'Month',
                 legendOffset: 40,
                 legendPosition: 'middle'
               }}
@@ -239,16 +241,16 @@ const UtilizationTrendsCard = ({
               pointBorderColor={{ from: 'serieColor' }}
               pointLabelYOffset={-12}
               useMesh={true}
-              legends={[
+              legends={chartData.length <= 1 ? [] : [
                 {
                   anchor: 'bottom-right',
                   direction: 'column',
                   justify: false,
-                  translateX: 100,
+                  translateX: 120,
                   translateY: 0,
                   itemsSpacing: 0,
                   itemDirection: 'left-to-right',
-                  itemWidth: 80,
+                  itemWidth: 110,
                   itemHeight: 20,
                   itemOpacity: 0.75,
                   symbolSize: 12,

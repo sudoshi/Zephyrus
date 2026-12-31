@@ -3,13 +3,14 @@
 namespace App\Services\Demo;
 
 use App\Services\Demo\Ancillary\AncillaryDemoScenarioService;
+use App\Services\Rtdc\BedTrackingService;
 use App\Services\Rtdc\HouseCensusService;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Read-only demo invariants (plan §11 / FEEDBACK Wave 6 + the Wave-0 pre-demo gate).
  *
- * Runs SELECT-only checks against prod.* and reports temporal, capacity/reconciliation,
+ * Runs SELECT-only checks and reports temporal, capacity/reconciliation,
  * freshness, and plausibility findings. It NEVER writes — it is safe to run against the
  * canonical demo database as a pre-demo gate and in CI. The regeneration pipeline (Wave 1/2)
  * will publish a refreshed cockpit snapshot ONLY if the critical findings here all pass.
@@ -29,12 +30,14 @@ final class DemoInvariantService
     public function __construct(private readonly DistributionProfile $profile) {}
 
     /**
+     * @param  array<int,string>|null  $before  Future capture times by ID at the start of a refresh.
      * @return list<array{key:string,category:string,severity:string,passed:bool,observed:string,expected:string,detail:string}>
      */
-    public function run(DemoClock $clock): array
+    public function run(DemoClock $clock, ?array $before = null): array
     {
         return [
             ...$this->temporal($clock),
+            ...$this->occupancyFindings($clock, $before),
             ...$this->capacity($clock),
             ...$this->freshness($clock),
             ...$this->ancillary($clock),
@@ -56,11 +59,49 @@ final class DemoInvariantService
 
     // ---- temporal coherence (plan §11.1) ----
 
+    /** @return array<int,string> Future capture times by checkpoint ID, oldest first. */
+    public function futureCaptureTimes(DemoClock $clock): array
+    {
+        return DB::table('flow_core.occupancy_snapshots')
+            ->select('occupancy_snapshot_id', 'snapshot_at')
+            ->whereNull('generated_from_event_id')
+            ->where('snapshot_at', '>', $clock->anchor()->format('Y-m-d H:i:s.uP'))
+            ->orderBy('snapshot_at')
+            ->cursor()->pluck('snapshot_at', 'occupancy_snapshot_id')->all();
+    }
+
+    /**
+     * Only an unchanged, unlinked capture can be legacy drift. Comparing
+     * individual times catches a move even if the count and maximum are flat.
+     * Standalone validation has no preceding write and reports existing drift.
+     *
+     * @param  array<int,string>|null  $before
+     */
+    public function occupancyFindings(DemoClock $clock, ?array $before = null): array
+    {
+        $captures = $this->futureCaptureTimes($clock);
+        $new = $before === null ? 0 : count(array_diff_assoc($captures, $before));
+        $replay = DB::table('flow_core.occupancy_snapshots')
+            ->whereNotNull('generated_from_event_id')
+            ->where('snapshot_at', '>', $clock->anchor()->format('Y-m-d H:i:s.uP'))
+            ->count();
+        $legacy = count($before ?? $captures);
+
+        return [
+            $this->finding('temporal.occupancy_not_in_future', 'temporal', 'critical',
+                $replay + $new === 0, "{$replay} replay checkpoints and {$new} new or moved captures after anchor", '0',
+                'Replay and newly written occupancy checkpoints must not exceed the refresh anchor.'),
+            $this->finding('temporal.legacy_future_occupancy', 'temporal', 'warning',
+                $legacy === 0, "{$legacy} pre-existing captures after anchor", '0',
+                'Earlier capture drift is reported without moving recorded history.'),
+        ];
+    }
+
     private function temporal(DemoClock $clock): array
     {
         $anchor = $clock->anchor()->toDateTimeString();
         $windowStart = $clock->windowStart()->toDateTimeString();
-        $anchorDate = $clock->anchor()->toDateString();
+        $anchorDate = $clock->anchor()->setTimezone(FacilityTime::zone())->toDateString();
         // The anchor is frozen at batch start, but the seeders write at live now(), which drifts
         // forward while a batch runs. A small grace on the "not in future" upper-bound checks
         // absorbs that batch duration — a genuinely-future row is hours/days ahead, far past this.
@@ -135,7 +176,7 @@ final class DemoInvariantService
                     count(b.bed_id) FILTER (WHERE b.status = 'available') AS available,
                     count(b.bed_id) FILTER (WHERE b.status IN ('blocked','dirty')) AS blocked
              FROM prod.units u
-             JOIN prod.beds b ON b.unit_id = u.unit_id AND b.is_deleted = false
+             JOIN prod.beds b ON b.unit_id = u.unit_id AND b.is_deleted = false AND b.bed_type <> 'reserve'
              WHERE u.is_deleted = false
              GROUP BY u.type"
         );
@@ -170,16 +211,56 @@ final class DemoInvariantService
         $out[] = $this->finding('capacity.inpatient_matches_licensed', 'capacity', 'warning',
             $licensed === 0 || $inpatientInventory === $licensed,
             "inpatient inventory {$inpatientInventory}", "licensed {$licensed}",
-            'physical inpatient beds should equal the licensed count');
+            'non-reserve inpatient beds should equal the licensed count');
 
         $out[] = $this->finding('capacity.bed_states_reconcile', 'capacity', 'critical',
             $reconcileOk, $reconcileOk ? 'all units reconcile' : 'a unit does not reconcile',
             'occupied + available + blocked = inventory', 'per-unit bed-state sum must equal inventory');
 
+        // ED Resources reads the latest census and counts cleaning from live
+        // dirty bays. Compare each state too, since offsetting errors can sum to capacity.
+        $edMismatches = $this->scalar(
+            "SELECT count(*) FROM prod.units u
+             LEFT JOIN prod.census_snapshots s ON s.unit_id = u.unit_id AND s.captured_at = (
+                 SELECT max(captured_at) FROM prod.census_snapshots WHERE unit_id = u.unit_id
+             )
+             CROSS JOIN LATERAL (
+                 SELECT count(*) FILTER (WHERE status = 'occupied') AS occupied,
+                        count(*) FILTER (WHERE status = 'available') AS available,
+                        count(*) FILTER (WHERE status = 'blocked') AS blocked,
+                        count(*) FILTER (WHERE status = 'dirty') AS cleaning
+                 FROM prod.beds WHERE unit_id = u.unit_id AND NOT is_deleted AND bed_type <> 'reserve'
+             ) live
+             WHERE u.type = 'ed' AND NOT u.is_deleted AND (
+                 s.census_snapshot_id IS NULL OR s.staffed_beds <> u.staffed_bed_count
+                 OR s.occupied + s.available + s.blocked + live.cleaning <> s.staffed_beds
+                 OR s.occupied <> live.occupied OR s.available <> live.available OR s.blocked <> live.blocked
+             )", []
+        );
+        $out[] = $this->finding('capacity.ed_snapshot_reconciles', 'capacity', 'critical',
+            $edMismatches === 0, "{$edMismatches} ED census mismatches", '0',
+            'The latest ED census must match live bays and occupied + available + blocked + cleaning must equal staffed.');
+
+        // Compare independent readers, including each unit so offsetting errors cannot cancel.
+        $tracking = app(BedTrackingService::class)->build();
+        $actual = array_column($tracking['unitCensus'], null, 'unitId');
+        $mismatches = 0;
+        foreach (app(HouseCensusService::class)->inpatientRows() as $row) {
+            $unit = $actual[$row->unit_id] ?? null;
+            if (! $unit || $unit['staffed'] !== (int) $row->staffed_beds ||
+                $unit['occupied'] !== (int) $row->occupied || $unit['available'] !== (int) $row->available ||
+                $unit['blocked'] !== (int) $row->blocked) {
+                $mismatches++;
+            }
+        }
+        $out[] = $this->finding('capacity.snapshot_board_parity', 'capacity', 'critical',
+            $mismatches === 0, "{$mismatches} divergent inpatient units", '0',
+            'Each staffed inpatient unit must agree with Bed Tracking before publication.');
+
         // Occupied inpatient beds vs active inpatient encounters.
         $activeEnc = $this->scalar(
             "SELECT count(*) FROM prod.encounters e JOIN prod.units u ON u.unit_id = e.unit_id
-             WHERE e.discharged_at IS NULL AND e.is_deleted = false AND u.type IN ($placeholders)",
+             WHERE e.discharged_at IS NULL AND e.is_deleted = false AND NOT u.is_deleted AND u.type IN ($placeholders)",
             $inpatientTypes
         );
         $diff = abs($activeEnc - $inpatientOccupied);
@@ -675,7 +756,7 @@ final class DemoInvariantService
             "SELECT u.type,
                     count(b.bed_id) AS inventory,
                     count(b.bed_id) FILTER (WHERE b.status = 'occupied') AS occupied
-             FROM prod.units u JOIN prod.beds b ON b.unit_id = u.unit_id AND b.is_deleted = false
+             FROM prod.units u JOIN prod.beds b ON b.unit_id = u.unit_id AND b.is_deleted = false AND b.bed_type <> 'reserve'
              WHERE u.is_deleted = false GROUP BY u.type"
         );
         $pcts = [];
