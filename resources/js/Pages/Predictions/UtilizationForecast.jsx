@@ -136,6 +136,8 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
         ? metrics.bottleneckRiskLevel
         : 'info';
 
+    const range = Number(metrics.predictionRange ?? 0);
+
     const kpiMetrics = [
         metric({
             key: 'predicted-utilization',
@@ -145,17 +147,19 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
             status: predictedUtil >= 90 ? 'critical' : predictedUtil >= target ? 'success' : 'warning',
             target,
             trajectory: utilizationTrajectory,
-            caption: `${utilTrend > 0 ? '+' : ''}${utilTrend}% vs current`,
+            caption: `${utilTrend > 0 ? '+' : ''}${utilTrend} pts vs. the last recorded month`,
             definition: 'Projected operating-room utilization for the selected horizon.',
         }),
+        // The range is the forecast's own uncertainty. A single "confidence"
+        // score would need a rule nobody has agreed, so none is shown.
         metric({
-            key: 'confidence',
-            label: 'Confidence Level',
-            value: Number(metrics.confidence ?? 0),
-            unit: '%',
-            status: (metrics.confidence ?? 0) >= 80 ? 'success' : (metrics.confidence ?? 0) >= 60 ? 'warning' : 'critical',
-            caption: `±${metrics.predictionRange ?? 0}% prediction range`,
-            definition: 'Model confidence in the utilization forecast, with the prediction interval.',
+            key: 'prediction-range',
+            label: 'Prediction Range',
+            value: range,
+            display: `±${range} pts`,
+            status: 'neutral',
+            caption: `${Math.max(0, Math.round((predictedUtil - range) * 10) / 10)}% to ${Math.min(100, Math.round((predictedUtil + range) * 10) / 10)}% · 95% interval`,
+            definition: 'The 95% interval around the predicted utilization, from how far past months fell from the trend line. A wider range means a less certain forecast.',
         }),
         metric({
             key: 'projected-case-volume',
@@ -171,7 +175,7 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
             value: 0,
             display: metrics.bottleneckRisk ?? 'Unknown',
             status: riskLevel,
-            caption: `${metrics.historicalAccuracy ?? 0}% historical accuracy`,
+            caption: 'From predicted utilization and its trend',
             definition: 'Forecasted risk of an OR throughput bottleneck over the horizon.',
         }),
     ];
@@ -205,7 +209,7 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
                     <Section
                         title="Forecast outlook"
                         icon="heroicons:chart-bar"
-                        summary="Projected utilization, confidence, volume & bottleneck risk"
+                        summary="Projected utilization, its range, volume and bottleneck risk"
                         actions={horizonControls}
                     >
                         <MetricGrid metrics={kpiMetrics} />
@@ -257,7 +261,7 @@ const UtilizationForecast = ({ forecast = EMPTY_FORECAST }) => {
                                                     value: `Target ${metrics.targetUtilization}%`,
                                                     position: 'right',
                                                     fill: 'var(--healthcare-warning)',
-                                                    fontSize: 11,
+                                                    fontSize: 12,
                                                 }}
                                             />
                                             {/* Confidence band: upper bound area down to lower bound */}

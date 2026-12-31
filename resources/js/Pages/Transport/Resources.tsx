@@ -27,6 +27,7 @@ export default function Resources() {
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-md border border-healthcare-border bg-healthcare-surface p-4 dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark">
           <h2 className="text-lg/[22px] font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">Internal Resources</h2>
+          <p className="mt-1 text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Capacity is a configured planning figure, not a live count. Busy is counted from active assignments.</p>
           <div className="mt-3 divide-y divide-healthcare-border dark:divide-healthcare-border-dark">
             {(resources.data ?? []).map((resource) => (
               <div key={resource.key} className="flex items-center justify-between py-3 text-sm/[18px]">
@@ -51,7 +52,7 @@ export default function Resources() {
                 <div className="font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark">{vendor.name}</div>
                 <div className="mt-2 flex flex-wrap gap-1">
                   {(vendor.capabilities ?? []).map((capability) => (
-                    <span key={capability} className="rounded bg-slate-100 px-2 py-0.5 text-xs/[16px] text-slate-800 dark:bg-slate-800 dark:text-slate-100">
+                    <span key={capability} className="rounded bg-healthcare-well px-2 py-0.5 text-xs/[16px] text-healthcare-text-primary dark:bg-healthcare-well-dark dark:text-healthcare-text-primary-dark">
                       {capability.replaceAll('_', ' ')}
                     </span>
                   ))}

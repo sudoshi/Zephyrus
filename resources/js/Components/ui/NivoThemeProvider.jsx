@@ -6,7 +6,12 @@ import { useDarkMode } from '@/Contexts/DarkModeContext';
 const nivoLightTheme = {
   background: 'transparent',
   textColor: '#1e293b', // healthcare-text-primary
+  // Charts use the page typeface, not the library's generic default.
+  fontFamily: 'inherit',
   fontSize: 12,
+  // Current Nivo reads the root text style from `text`; the three keys above
+  // are the legacy form. Without this, unlisted parts fall back to 11px sans-serif.
+  text: { fontFamily: 'inherit', fontSize: 12, fill: '#1e293b' },
   axis: {
     domain: {
       line: {
@@ -26,7 +31,7 @@ const nivoLightTheme = {
         strokeWidth: 1
       },
       text: {
-        fontSize: 11,
+        fontSize: 12,
         fill: '#475569', // healthcare-text-secondary
         fontWeight: 500
       }
@@ -42,13 +47,13 @@ const nivoLightTheme = {
   legends: {
     title: {
       text: {
-        fontSize: 11,
+        fontSize: 12,
         fill: '#1e293b', // healthcare-text-primary
         fontWeight: 600
       }
     },
     text: {
-      fontSize: 11,
+      fontSize: 12,
       fill: '#475569' // healthcare-text-secondary
     },
     ticks: {
@@ -57,7 +62,7 @@ const nivoLightTheme = {
         strokeWidth: 1
       },
       text: {
-        fontSize: 10,
+        fontSize: 12,
         fill: '#475569' // healthcare-text-secondary
       }
     }
@@ -119,7 +124,12 @@ const nivoLightTheme = {
 const nivoDarkTheme = {
   background: 'transparent',
   textColor: '#ffffff', // White text for better readability
+  // Charts use the page typeface, not the library's generic default.
+  fontFamily: 'inherit',
   fontSize: 12,
+  // Current Nivo reads the root text style from `text`; the three keys above
+  // are the legacy form. Without this, unlisted parts fall back to 11px sans-serif.
+  text: { fontFamily: 'inherit', fontSize: 12, fill: '#ffffff' },
   axis: {
     domain: {
       line: {
@@ -139,7 +149,7 @@ const nivoDarkTheme = {
         strokeWidth: 1
       },
       text: {
-        fontSize: 11,
+        fontSize: 12,
         fill: '#ffffff', // White text for better readability
         fontWeight: 500
       }
@@ -155,20 +165,20 @@ const nivoDarkTheme = {
   legends: {
     title: {
       text: {
-        fontSize: 11,
+        fontSize: 12,
         fill: '#ffffff', // White text for better readability
         fontWeight: 600
       }
     },
     text: {
-      fontSize: 11,
+      fontSize: 12,
       fill: '#ffffff', // White text for better readability
       fontWeight: 500
     }
   },
   labels: {
     text: {
-      fontSize: 11,
+      fontSize: 12,
       fill: '#ffffff', // White text for better readability
       fontWeight: 500
     }
@@ -328,6 +338,18 @@ export function NivoThemeProvider({ children, isDarkMode: propIsDarkMode }) {
       {children}
     </ThemeProvider>
   );
+}
+
+/**
+ * The app chart theme for the current colour mode.
+ *
+ * Nivo charts read their theme from the `theme` prop only, so the provider
+ * above never reaches them. Charts get this through the themed exports in
+ * `ui/charts/nivo`.
+ */
+export function useNivoTheme() {
+  const { isDarkMode } = useDarkMode();
+  return isDarkMode ? nivoDarkTheme : nivoLightTheme;
 }
 
 // Export a hook to get the current color schemes

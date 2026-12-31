@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
-import { ResponsiveBar } from '@nivo/bar';
-import { ResponsivePie } from '@nivo/pie';
+import { ResponsiveBar } from '@/Components/ui/charts/nivo';
+import { ResponsivePie } from '@/Components/ui/charts/nivo';
 import Panel from '../../../ui/Panel';
 import getChartTheme from '@/utils/chartTheme';
 import { useDarkMode } from '@/Contexts/DarkModeContext';

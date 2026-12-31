@@ -122,7 +122,7 @@ function buildGraph(edges: TransferEdge[], focusKey: string): { nodes: Node[]; e
     label: e.minMinutes !== null ? formatDurationMinutes(e.minMinutes) : `${e.serviceLines.size} line${e.serviceLines.size === 1 ? '' : 's'}`,
     markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
     style: { stroke: 'var(--border-strong, #64748B)', strokeWidth: 1.5, ...(e.external ? { strokeDasharray: '5 4' } : {}) },
-    labelStyle: { fill: 'var(--text-secondary, #94A3B8)', fontSize: 10, fontVariantNumeric: 'tabular-nums' },
+    labelStyle: { fill: 'var(--text-secondary, #94A3B8)', fontSize: 12, fontVariantNumeric: 'tabular-nums' },
     labelBgStyle: { fill: 'var(--surface-base, #1E293B)', fillOpacity: 0.9 },
     labelBgPadding: [4, 2],
     labelBgBorderRadius: 4,
