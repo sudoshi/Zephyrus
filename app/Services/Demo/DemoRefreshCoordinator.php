@@ -71,6 +71,7 @@ final class DemoRefreshCoordinator
         $published = false;
         $status = 'running';
         $invariantSummary = [];
+        $before = null;
 
         try {
             $this->openLedger($refreshId, $clock, $startedAt);
@@ -82,7 +83,24 @@ final class DemoRefreshCoordinator
 
             DB::beginTransaction();
             Carbon::setTestNow($clock->anchor()->utc());
-            $domains[] = $this->step('flow', fn () => Artisan::call('patient-flow:rebase-synthetic', ['--anchor' => $clock->key()]));
+            // Use the same writer lock as the standalone rebase. An hourly
+            // capture must not change the baseline during the batch.
+            DB::statement('LOCK TABLE flow_core.occupancy_snapshots IN SHARE ROW EXCLUSIVE MODE');
+            $before = $this->invariants->futureCaptureTimes($clock);
+            $flow = $this->step('flow', fn () => Artisan::call('patient-flow:rebase-synthetic', ['--anchor' => $clock->key()]));
+            $domains[] = $flow;
+            if (! $flow['ok']) {
+                throw new \RuntimeException('demo refresh domain failed: flow');
+            }
+
+            // Detect a bad shift before generating ancillary objects outside
+            // the database. The publication check repeats this against the
+            // same baseline after all remaining domains have run.
+            $invariantSummary = $this->summarize($this->invariants->occupancyFindings($clock, $before));
+            if ($invariantSummary['criticalFailed'] > 0) {
+                throw new \RuntimeException('critical invariants failed: '.implode(', ', $invariantSummary['criticalKeys']));
+            }
+
             $domains[] = $this->step('inventory', fn () => app(RtdcSeeder::class)->syncInventory());
             $domains[] = $this->step('operational', fn () => Artisan::call('db:seed', ['--class' => 'CommandCenterDemoSeeder', '--force' => true]));
             $domains[] = $this->step('tuning', fn () => Artisan::call('db:seed', ['--class' => 'DemoTuningSeeder', '--force' => true]));
@@ -108,11 +126,8 @@ final class DemoRefreshCoordinator
                 '--since' => $clock->windowStart()->toIso8601String(),
                 '--until' => $clock->windowEnd()->toIso8601String(),
             ]));
-            // NB: no flow:snapshot --backfill here. The rebase already shifts the fixture
-            // occupancy_snapshots to cover the trailing window; --backfill is an initial-seed
-            // helper ("history on day one") and re-running it every cycle appends off-hour
-            // duplicate checkpoints (the rebase nudges prior rows off their hour-aligned upsert
-            // key). Ongoing current-hour capture is the separate hourly flow:snapshot schedule.
+            // Hourly flow:snapshot owns recorded history. Initial backfill
+            // belongs to setup and is never repeated by this refresh.
             $domains[] = $this->step('source_freshness', fn () => $this->refreshSourceFreshness());
             // The rebase replaced the operational world, so alert lifecycle rows
             // describe conditions that no longer exist — clear them to history and
@@ -126,18 +141,8 @@ final class DemoRefreshCoordinator
                 throw new \RuntimeException('demo refresh domain failed: '.implode(', ', array_column($failedDomains, 'domain')));
             }
 
-            $findings = $this->invariants->run($clock);
-            $critical = array_values(array_filter($findings, fn ($f) => $f['severity'] === 'critical' && ! $f['passed']));
-            $warnings = array_values(array_filter($findings, fn ($f) => $f['severity'] === 'warning' && ! $f['passed']));
-            $passed = $critical === [];
-            $invariantSummary = [
-                'total' => count($findings),
-                'criticalFailed' => count($critical),
-                'warningFailed' => count($warnings),
-                'criticalKeys' => array_map(fn ($f) => $f['key'], $critical),
-            ];
-
-            if ($passed) {
+            $invariantSummary = $this->summarize($this->invariants->run($clock, $before));
+            if ($invariantSummary['criticalFailed'] === 0) {
                 // Publish the aggregate only when the batch is coherent.
                 dispatch_sync(new RefreshCockpitSnapshot);
                 DB::commit();
@@ -157,7 +162,7 @@ final class DemoRefreshCoordinator
                     DB::rollBack($level);
                 }
                 if ($ledgerOpen) {
-                    $this->closeLedger($refreshId, $status, $domains, $invariantSummary, $error);
+                    $this->closeLedger($refreshId, $status, $domains, $invariantSummary, $error, $before);
                 }
             } finally {
                 $this->releaseLock();
@@ -240,8 +245,19 @@ final class DemoRefreshCoordinator
         ]);
     }
 
-    private function closeLedger(string $refreshId, string $status, array $domains, array $invariants, ?string $error): void
+    /** @param array<int,string>|null $before Future capture times by ID, oldest first. */
+    private function closeLedger(string $refreshId, string $status, array $domains, array $invariants, ?string $error, ?array $before): void
     {
+        // Store the aggregate evidence only in the run ledger. Never emit the
+        // individual checkpoint IDs or change the public health response.
+        if ($before !== null) {
+            $latest = $before[array_key_last($before)] ?? null;
+            $invariants['legacyFutureOccupancy'] = [
+                'count' => count($before),
+                'maxSnapshotAt' => $latest === null ? null : CarbonImmutable::parse($latest)->utc()->toIso8601String(),
+            ];
+        }
+
         DB::table('ops.demo_refresh_runs')->where('refresh_id', $refreshId)->update([
             'status' => $status,
             'completed_at' => now(),
@@ -253,6 +269,19 @@ final class DemoRefreshCoordinator
     }
 
     // ---- helpers ----
+
+    private function summarize(array $findings): array
+    {
+        $critical = array_filter($findings, fn ($f) => $f['severity'] === 'critical' && ! $f['passed']);
+        $warnings = array_filter($findings, fn ($f) => $f['severity'] === 'warning' && ! $f['passed']);
+
+        return [
+            'total' => count($findings),
+            'criticalFailed' => count($critical),
+            'warningFailed' => count($warnings),
+            'criticalKeys' => array_column($critical, 'key'),
+        ];
+    }
 
     /** @return array{domain:string,ok:bool,ms:int,exit:?int,error:?string,result:mixed} */
     private function step(string $domain, callable $fn): array

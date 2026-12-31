@@ -12,11 +12,9 @@ use Illuminate\Support\Facades\DB;
  *
  * The synthetic HL7 fixture spans a frozen window (2026-06-25 → 2026-06-28)
  * that drifts further from "now" every day. This command computes one
- * interval (anchor − max(occurred_at)) and applies it uniformly to every
- * flow_core timestamp family, so the web 4D twin and the mobile Flow Window
- * agree on what "the last 24 hours" means during a demo. Relative spacing
- * between events is untouched — the story replays identically, just ending
- * at the anchor.
+ * interval (anchor − max(occurred_at)) for events, encounters and checkpoints
+ * generated from those events. Hourly capture and initial backfill have no
+ * event link and retain their recorded times.
  *
  * Idempotent: re-running with the same anchor shifts by ~0 (whatever time
  * elapsed since the previous run).
@@ -73,8 +71,24 @@ class PatientFlowRebaseSyntheticCommand extends Command
 
         $interval = "{$shiftSeconds} seconds";
 
-        DB::transaction(function () use ($interval): void {
-            // Every timestamp family that participates in the replay story.
+        $shifted = DB::transaction(function () use ($interval, $shiftSeconds): bool {
+            // Serialize with hourly capture. A recorded destination cannot be
+            // vacated by changing replay order, so refuse the entire move.
+            DB::statement('LOCK TABLE flow_core.occupancy_snapshots IN SHARE ROW EXCLUSIVE MODE');
+            $conflict = DB::selectOne('
+                SELECT 1 FROM flow_core.occupancy_snapshots replay
+                JOIN flow_core.occupancy_snapshots captured
+                  ON captured.facility_space_id = replay.facility_space_id
+                 AND captured.snapshot_at = replay.snapshot_at + ?::interval
+                WHERE replay.generated_from_event_id IS NOT NULL
+                  AND captured.generated_from_event_id IS NULL
+                LIMIT 1', [$interval]);
+            if ($conflict) {
+                $this->error('Replay would overwrite a recorded occupancy checkpoint. No rows shifted.');
+
+                return false;
+            }
+
             $updated = DB::update('UPDATE flow_core.flow_events
                 SET occurred_at = occurred_at + ?::interval,
                     recorded_at = recorded_at + ?::interval', [$interval, $interval]);
@@ -85,10 +99,29 @@ class PatientFlowRebaseSyntheticCommand extends Command
                     ended_at = ended_at + ?::interval', [$interval, $interval]);
             $this->line("  flow_core.encounters: {$updated} rows");
 
-            $updated = DB::update('UPDATE flow_core.occupancy_snapshots
-                SET snapshot_at = snapshot_at + ?::interval', [$interval]);
+            // The (snapshot_at, facility_space_id) key is checked row by row.
+            // Vacate each replay destination first. A timestamp may also
+            // belong to an unrelated capture in a different space.
+            $times = DB::table('flow_core.occupancy_snapshots')
+                ->whereNotNull('generated_from_event_id')
+                ->distinct()
+                ->orderBy('snapshot_at', $shiftSeconds > 0 ? 'desc' : 'asc')
+                ->pluck('snapshot_at');
+
+            $updated = 0;
+            foreach ($times as $time) {
+                $updated += DB::update('UPDATE flow_core.occupancy_snapshots
+                    SET snapshot_at = snapshot_at + ?::interval
+                    WHERE snapshot_at = ? AND generated_from_event_id IS NOT NULL', [$interval, $time]);
+            }
             $this->line("  flow_core.occupancy_snapshots: {$updated} rows");
+
+            return true;
         });
+
+        if (! $shifted) {
+            return self::FAILURE;
+        }
 
         $this->info('Rebase complete — the synthetic window now ends at the anchor.');
 
