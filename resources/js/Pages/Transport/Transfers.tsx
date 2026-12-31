@@ -67,6 +67,9 @@ function RegionalTransferPanel() {
           <p className="mt-1 text-sm/[18px] text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
             Candidate destinations are scored with capability, capacity, transport, and opportunity-cost evidence.
           </p>
+          <p role="note" className="mt-1 text-sm/[18px] font-medium text-healthcare-warning dark:text-healthcare-warning-dark">
+            Demonstration network. Facilities, open beds and scores are seeded examples, not a live regional feed.
+          </p>
         </div>
         <button
           type="button"
