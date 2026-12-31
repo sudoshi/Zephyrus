@@ -2,6 +2,7 @@
 
 namespace App\Services\Rtdc;
 
+use App\Services\Demo\FacilityTime;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,8 +22,7 @@ use Illuminate\Support\Facades\DB;
  *
  * `prod.beds` is the authoritative source for physical bed status (it covers
  * every non-deleted unit and carries the `dirty` status that maps to turnover).
- * `blocked` is taken from the latest census snapshot per unit, since the beds
- * table does not currently carry blocked rows.
+ * The blocked headline remains unknown until census reporting begins.
  */
 class BedTrackingService
 {
@@ -76,9 +76,10 @@ class BedTrackingService
                 COUNT(b.bed_id) AS total,
                 COUNT(b.bed_id) FILTER (WHERE b.status = 'occupied') AS occupied,
                 COUNT(b.bed_id) FILTER (WHERE b.status = 'available') AS available,
+                COUNT(b.bed_id) FILTER (WHERE b.status = 'blocked') AS blocked,
                 COUNT(b.bed_id) FILTER (WHERE b.status = 'dirty') AS turnover
              FROM prod.units u
-             JOIN prod.beds b ON b.unit_id = u.unit_id AND b.is_deleted = false
+             JOIN prod.beds b ON b.unit_id = u.unit_id AND b.is_deleted = false AND b.bed_type <> 'reserve'
              WHERE u.is_deleted = false
              GROUP BY u.unit_id, u.name, u.abbreviation, u.type
              ORDER BY u.type, u.name"
@@ -104,7 +105,7 @@ class BedTrackingService
     }
 
     /**
-     * Active encounters expected to discharge today or tomorrow, per unit.
+     * Active encounters expected to discharge today, per unit.
      *
      * @return array<int,int>
      */
@@ -115,7 +116,7 @@ class BedTrackingService
             ->where('is_deleted', false)
             ->whereNotNull('unit_id')
             ->whereNotNull('expected_discharge_date')
-            ->whereRaw("expected_discharge_date <= CURRENT_DATE + INTERVAL '1 day'")
+            ->whereDate('expected_discharge_date', FacilityTime::today())
             ->selectRaw('unit_id, COUNT(*) AS cnt')
             ->groupBy('unit_id')
             ->pluck('cnt', 'unit_id')
@@ -135,6 +136,11 @@ class BedTrackingService
      */
     private function bedMetrics(array $bedsByUnit, array $snapshotByUnit, array $pendingDischargesByUnit): array
     {
+        $types = config('hospital.inpatient_unit_types');
+        $bedsByUnit = array_filter($bedsByUnit, fn ($row) => in_array($row->unit_type, $types, true));
+        $units = array_flip(array_column($bedsByUnit, 'unit_id'));
+        $pendingDischargesByUnit = array_intersect_key($pendingDischargesByUnit, $units);
+        $snapshotByUnit = array_intersect_key($snapshotByUnit, $units);
         $total = 0;
         $occupied = 0;
         $available = 0;
@@ -146,7 +152,7 @@ class BedTrackingService
             $turnover += (int) $row->turnover;
         }
         $hasBeds = $total > 0;
-        $blocked = $snapshotByUnit === [] ? null : (int) array_sum(array_column($snapshotByUnit, 'blocked'));
+        $blocked = $snapshotByUnit === [] ? null : (int) array_sum(array_column($bedsByUnit, 'blocked'));
 
         $pendAdmit = (int) DB::table('prod.bed_requests')
             ->where('status', 'pending')
@@ -164,10 +170,11 @@ class BedTrackingService
         $edBoarding = (int) DB::table('prod.ed_visits')
             ->where('disposition', 'admitted')
             ->whereNull('bed_assigned_at')
+            ->whereNull('departed_at')
             ->where('is_deleted', false)
             ->count();
 
-        // Discharges expected by tomorrow minus admissions waiting on a bed.
+        // Discharges expected today minus admissions waiting on a bed.
         $netPosition = $pendDischarge - $pendAdmit;
 
         return [
@@ -204,7 +211,7 @@ class BedTrackingService
             $staffed = (int) $row->total;
             $occupied = (int) $row->occupied;
             $available = (int) $row->available;
-            $blocked = (int) ($snapshotByUnit[$unitId]->blocked ?? 0);
+            $blocked = (int) $row->blocked;
             $occupancyPct = $staffed > 0 ? (int) round($occupied / $staffed * 100) : 0;
 
             // Without a recorded acuity capacity there is nothing to adjust by.

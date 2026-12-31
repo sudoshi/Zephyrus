@@ -22,6 +22,8 @@ return [
         'region' => 'Mid-Atlantic',
         'type' => 'Level I Trauma Academic Medical Center',
         'licensed_beds' => 500,
+        'timezone' => 'America/New_York',
+        'reserve_beds' => ['5E' => 4, '5W' => 4, '6E' => 8],
         // P7: physical capacities the cockpit needs as denominators — the
         // manifest owns the building, the fact tables own the patients.
         'discharge_lounge_chairs' => 10,
@@ -102,6 +104,10 @@ return [
         [
             'code' => 'perioperative',
             'name' => 'Perioperative & Procedural',
+        ],
+        [
+            'code' => 'orthopedics_spine',
+            'name' => 'Orthopedics, Spine & Sports Medicine',
         ],
     ],
     'units' => [
@@ -436,11 +442,8 @@ return [
             'service_line' => 'emergency',
             'acuity' => 'emergency',
             'type' => 'ed',
-            'staffed_bed_count' => 148,
-            // P7: physical ED treatment bays — the NEDOCS crowding denominator.
-            // Distinct from staffed_bed_count (which counts total daily-throughput
-            // capacity, not simultaneous physical spaces); NEDOCS is patients ÷
-            // beds-that-exist-right-now, so it needs the smaller physical number.
+            'staffed_bed_count' => 50,
+            'daily_throughput' => 148,
             'nedocs_bed_capacity' => 50,
             'nurse_ratio' => 4.0,
             'atlantic_careunit' => 'EMERGENCY',
@@ -641,6 +644,103 @@ return [
             'specialty' => 'perioperative',
             'role' => 'anesthesiologist',
             'npi' => '1700000030',
+        ],
+        // Dedicated synthetic OR teams for simultaneous specialty blocks.
+        [
+            'name' => 'Dr. Mira Rendell',
+            'specialty' => 'trauma_surgery',
+            'role' => 'surgeon',
+            'npi' => '1700000031',
+        ],
+        [
+            'name' => 'Dr. Adrian Velas',
+            'specialty' => 'trauma_surgery',
+            'role' => 'surgeon',
+            'npi' => '1700000032',
+        ],
+        [
+            'name' => 'Dr. Nora Keating',
+            'specialty' => 'trauma_surgery',
+            'role' => 'surgeon',
+            'npi' => '1700000033',
+        ],
+        [
+            'name' => 'Dr. David Iwata',
+            'specialty' => 'trauma_surgery',
+            'role' => 'surgeon',
+            'npi' => '1700000034',
+        ],
+        [
+            'name' => 'Dr. Leah Armitage',
+            'specialty' => 'oncology',
+            'role' => 'surgeon',
+            'npi' => '1700000035',
+        ],
+        [
+            'name' => 'Dr. Rafael Montel',
+            'specialty' => 'oncology',
+            'role' => 'surgeon',
+            'npi' => '1700000036',
+        ],
+        [
+            'name' => 'Dr. Daniela Sohn',
+            'specialty' => 'oncology',
+            'role' => 'surgeon',
+            'npi' => '1700000037',
+        ],
+        [
+            'name' => 'Dr. Omar Esmail',
+            'specialty' => 'cardiovascular',
+            'role' => 'surgeon',
+            'npi' => '1700000038',
+        ],
+        [
+            'name' => 'Dr. Alina Merritt',
+            'specialty' => 'cardiovascular',
+            'role' => 'surgeon',
+            'npi' => '1700000039',
+        ],
+        [
+            'name' => 'Dr. George Alden',
+            'specialty' => 'cardiovascular',
+            'role' => 'surgeon',
+            'npi' => '1700000040',
+        ],
+        [
+            'name' => 'Dr. Keira Tran',
+            'specialty' => 'neurosciences',
+            'role' => 'surgeon',
+            'npi' => '1700000041',
+        ],
+        [
+            'name' => 'Dr. Neel Parikh',
+            'specialty' => 'neurosciences',
+            'role' => 'surgeon',
+            'npi' => '1700000042',
+        ],
+        [
+            'name' => 'Dr. Rina Monroe',
+            'specialty' => 'orthopedics_spine',
+            'role' => 'surgeon',
+            'npi' => '1700000043',
+        ],
+        [
+            'name' => 'Dr. Samir Wells',
+            'specialty' => 'orthopedics_spine',
+            'role' => 'surgeon',
+            'npi' => '1700000044',
+        ],
+        [
+            'name' => 'Dr. Helen Okafor',
+            'specialty' => 'orthopedics_spine',
+            'role' => 'surgeon',
+            'npi' => '1700000045',
+        ],
+        [
+            'name' => 'Dr. Julia Ramírez',
+            'specialty' => 'womens_health',
+            'role' => 'surgeon',
+            'npi' => '1700000046',
         ],
     ],
     'nurses' => [
@@ -1042,7 +1142,7 @@ return [
         ],
         [
             'abbr' => 'ED',
-            'staffed_beds' => 148,
+            'staffed_beds' => 50,
             'target_occupancy' => 0.0,
             'target_occupied' => 0,
         ],

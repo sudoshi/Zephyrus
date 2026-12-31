@@ -34,27 +34,24 @@ class HouseCensusService
              ORDER BY cs.unit_id, cs.captured_at DESC'
         );
 
-        if ($rows !== []) {
-            return $rows;
-        }
-
-        // No census snapshots (fresh dataset, or the snapshot pipeline isn't running):
-        // fall back to the live bed board so every surface reads the same occupancy —
-        // the executive brief must never say 0% while the RTDC census says 86%.
-        return DB::select(
+        // Fill only missing units from the physical board. Partial snapshots must not
+        // silently shrink house capacity when a single unit reports first.
+        $fallback = DB::select(
             'SELECT u.unit_id,
                     u.staffed_bed_count AS staffed_beds,
                     COUNT(b.bed_id) FILTER (WHERE b.status = \'occupied\') AS occupied,
                     COUNT(b.bed_id) FILTER (WHERE b.status = \'available\') AS available,
-                    COUNT(b.bed_id) FILTER (WHERE b.status IN (\'blocked\', \'dirty\')) AS blocked,
+                    COUNT(b.bed_id) FILTER (WHERE b.status = \'blocked\') AS blocked,
                     NULL::int AS acuity_adjusted_capacity,
                     NULL::timestamptz AS captured_at,
                     u.name AS unit_name, u.type AS unit_type, u.abbreviation
              FROM prod.units u
-             LEFT JOIN prod.beds b ON b.unit_id = u.unit_id AND b.is_deleted = false
-             WHERE u.is_deleted = false
+             LEFT JOIN prod.beds b ON b.unit_id = u.unit_id AND b.is_deleted = false AND b.bed_type <> \'reserve\'
+             WHERE u.is_deleted = false AND NOT EXISTS (SELECT 1 FROM prod.census_snapshots cs WHERE cs.unit_id=u.unit_id)
              GROUP BY u.unit_id, u.staffed_bed_count, u.name, u.type, u.abbreviation'
         );
+
+        return [...$rows, ...$fallback];
     }
 
     /**
@@ -65,16 +62,19 @@ class HouseCensusService
      * house occupancy (plan §8.1 capacity vocabulary). Per-unit consumers keep
      * calling latestPerUnit() to see every unit; only the house TOTAL is scoped.
      *
-     * @return array{staffedBeds:int,occupied:int,available:int,blocked:int,occupancyPct:int}
+     * @return list<object>
      */
+    public function inpatientRows(): array
+    {
+        $types = config('hospital.inpatient_unit_types');
+
+        return array_values(array_filter($this->latestPerUnit(), fn ($row) => in_array($row->unit_type, $types, true)));
+    }
+
+    /** @return array{staffedBeds:int,occupied:int,available:int,blocked:int,occupancyPct:int} */
     public function houseTotals(): array
     {
-        $inpatientTypes = (array) config('hospital.inpatient_unit_types', ['icu', 'step_down', 'med_surg']);
-        $rows = array_filter(
-            $this->latestPerUnit(),
-            fn ($row): bool => in_array($row->unit_type ?? null, $inpatientTypes, true)
-        );
-
+        $rows = $this->inpatientRows();
         $staffed = (int) array_sum(array_map(fn ($row): int => (int) $row->staffed_beds, $rows));
         $occupied = (int) array_sum(array_map(fn ($row): int => (int) $row->occupied, $rows));
 

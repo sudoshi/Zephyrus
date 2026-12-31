@@ -166,7 +166,7 @@ final class OperationalDemoDataService
                         'ratio_target' => $requirement['ratio'],
                         'gap' => $gap,
                         'status' => $gap === 0 ? 'balanced' : ($available < $minimumSafe ? 'critical_gap' : 'gap'),
-                        'shift_date' => $anchor->toDateString(),
+                        'shift_date' => $shift === 'night' ? FacilityTime::shift($anchor)[1] : $anchor->copy()->setTimezone(FacilityTime::zone())->toDateString(),
                     ];
                 }
             }

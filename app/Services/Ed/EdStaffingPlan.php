@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\Ed;
 
+use App\Services\Demo\FacilityTime;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /** Recorded ED staffing for the shift that covers a given moment. */
 class EdStaffingPlan
 {
-    private const ED_UNIT_ID = 1;
-
     /** @var array<string, array<string, array{required:int, scheduled:int, present:int}>> */
     private array $loaded = [];
 
@@ -23,15 +22,10 @@ class EdStaffingPlan
      */
     public function covering(CarbonInterface $at): array
     {
-        [$shift, $date] = match (true) {
-            $at->hour < 7 => ['night', $at->copy()->subDay()->toDateString()],
-            $at->hour < 15 => ['day', $at->toDateString()],
-            $at->hour < 19 => ['evening', $at->toDateString()],
-            default => ['night', $at->toDateString()],
-        };
+        [$shift,$date] = FacilityTime::shift($at);
 
         return $this->loaded["{$date}/{$shift}"] ??= DB::table('prod.staffing_plans')
-            ->where('unit_id', self::ED_UNIT_ID)
+            ->whereIn('unit_id', DB::table('prod.units')->select('unit_id')->where('type', 'ed')->where('is_deleted', false))
             ->where('is_deleted', false)
             ->where('shift', $shift)
             ->whereDate('shift_date', $date)

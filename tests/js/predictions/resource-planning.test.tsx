@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 import ResourcePlanning from '@/Pages/Predictions/ResourcePlanning';
 
 vi.mock('@/Components/Dashboard/DashboardLayout', () => ({ default: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
-vi.mock('@/Components/Dashboard/Charts/LineChart', () => ({ default: () => <div data-testid="rooms-chart" /> }));
 vi.mock('recharts', async (original) => ({
   ...(await original<typeof import('recharts')>()),
   ResponsiveContainer: ({ children }: { children: ReactNode }) => <div data-testid="chart">{children}</div>,
@@ -59,5 +58,12 @@ describe('Predictions ResourcePlanning', () => {
     show(PLAN);
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByText('Equipment')).not.toBeInTheDocument();
+  });
+
+  it('lists required rooms against rooms with recorded cases, month by month', () => {
+    show({ ...PLAN, requirements: [{ date: 'Jul 2026', demand: 3, capacity: 4 }, { date: 'Aug 2026', demand: 5, capacity: 4 }] });
+    const rows = screen.getAllByRole('row').map((row) => row.textContent);
+    expect(rows).toContain('Jul 2026341 spare');
+    expect(rows).toContain('Aug 202654Short by 1');
   });
 });

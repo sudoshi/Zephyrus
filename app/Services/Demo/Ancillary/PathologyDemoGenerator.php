@@ -4,6 +4,7 @@ namespace App\Services\Demo\Ancillary;
 
 use App\Models\Lab\AnatomicPathologyCase;
 use App\Services\Demo\DemoClock;
+use App\Services\Operations\PerioperativeBoardSource;
 use App\Services\Operations\PerioperativeClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -120,18 +121,9 @@ final class PathologyDemoGenerator extends AbstractAncillaryDemoGenerator
     /** @return list<int> */
     private function caseIds(DemoClock $clock): array
     {
-        $operatingDate = DB::table('prod.or_cases')->where('is_deleted', false)
-            ->whereDate('surgery_date', '<=', $clock->anchor()->toDateString())->max('surgery_date')
-            ?? DB::table('prod.or_cases')->where('is_deleted', false)->min('surgery_date');
-        $all = DB::table('prod.or_cases')->where('is_deleted', false)->whereDate('surgery_date', $operatingDate)
-            ->orderBy('scheduled_start_time')->orderBy('case_id')->pluck('case_id')->map(fn ($id): int => (int) $id)->all();
-        $ids = array_slice($all, 0, 4);
-        if ($ids === []) {
-            throw new RuntimeException('Pathology demo requires at least one current OR case.');
-        }
-        while (count($ids) < 4) {
-            $ids[] = $ids[count($ids) % count($ids)];
-        }
+        $source = app(PerioperativeBoardSource::class);
+        $now = $source->localTime($clock->anchor());
+        $operatingDate = $source->operatingDay($now);
         // The two intraoperative cases must be in the room at the perioperative
         // clock, the same clock the case board reads, so an active frozen
         // section is never attached to a case that has already left the room.
@@ -145,7 +137,17 @@ final class PathologyDemoGenerator extends AbstractAncillaryDemoGenerator
             ->get(['c.case_id', 'c.scheduled_start_time', 'c.scheduled_duration', 'l.or_in_time', 'l.or_out_time', 'l.procedure_start_time']);
         $periop = app(PerioperativeClock::class);
         $rows = $periop->replay($rows);
-        $at = $periop->forDay(Carbon::parse($clock->anchor()), Carbon::parse($operatingDate)->startOfDay(), $rows);
+        // The overnight and frozen cohorts share the board's ordered case list.
+        $all = $rows->pluck('case_id')->map(fn ($id): int => (int) $id)->all();
+        $ids = array_slice($all, 0, 4);
+        if ($ids === []) {
+            throw new RuntimeException('Pathology demo requires at least one current OR case.');
+        }
+        while (count($ids) < 4) {
+            $ids[] = $ids[count($ids) % count($ids)];
+        }
+
+        $at = $periop->forDay($now, Carbon::parse($operatingDate)->startOfDay(), $rows);
         $inRoom = $rows
             ->filter(fn (object $row): bool => $periop->stateOf($row, $at)['phase'] === PerioperativeClock::PHASE_PROCEDURE)
             ->pluck('case_id')->map(fn ($id): int => (int) $id)->values()->all();
