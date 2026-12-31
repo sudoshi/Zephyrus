@@ -63,7 +63,7 @@ const NonPrimeView = ({ data }) => {
           title="Weekend Cases" 
           value={data.nonPrimeData.weekendCases ?? 'Not recorded'} 
           icon="calendar"
-          iconColor="text-blue-500"
+          iconColor="text-healthcare-info dark:text-healthcare-info-dark"
           isSubpanel={true}
         />
         <MetricCard 

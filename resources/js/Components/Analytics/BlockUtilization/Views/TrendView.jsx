@@ -38,7 +38,7 @@ const TrendView = ({ data }) => {
           title="In-Block Utilization" 
           value={formatPercentage(metrics.inBlockUtilization)} 
           icon="chart-bar"
-          iconColor="text-blue-500"
+          iconColor="text-healthcare-info dark:text-healthcare-info-dark"
           isSubpanel={true}
         />
         <MetricCard 

@@ -53,7 +53,7 @@ export function ReviewChronobar({ window: win, barriers, selectedId, onSelect }:
             style={{ left: `${pct}%` }}
             title={`${barrier.title} · opened ${fmtClock(Date.parse(barrier.opened_at))}`}
             aria-label={`${barrier.title}, opened ${fmtClock(Date.parse(barrier.opened_at))}`}
-            className={`absolute top-2.5 h-3 w-3 -translate-x-1/2 rounded-full border-2 border-healthcare-surface transition-transform hover:scale-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-healthcare-gold dark:border-healthcare-surface-dark ${SEVERITY_STRIPE[barrier.severity]} ${
+            className={`absolute top-2.5 h-3 w-3 -translate-x-1/2 rounded-full border-2 border-healthcare-surface transition-transform hover:scale-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 dark:border-healthcare-surface-dark ${SEVERITY_STRIPE[barrier.severity]} ${
               selectedId === barrier.id ? 'ring-2 ring-healthcare-primary' : ''
             }`}
           />

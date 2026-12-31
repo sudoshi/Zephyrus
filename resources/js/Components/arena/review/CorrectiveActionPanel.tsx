@@ -37,9 +37,9 @@ function canDraft(barrier: RankedBarrier): boolean {
 }
 
 const PRIMARY_BUTTON =
-  'rounded-md bg-healthcare-primary px-3 py-1.5 text-xs font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark transition hover:bg-healthcare-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-healthcare-gold disabled:cursor-not-allowed disabled:opacity-60 dark:bg-healthcare-primary-dark';
+  'rounded-md bg-healthcare-primary px-3 py-1.5 text-xs font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark transition hover:bg-healthcare-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-healthcare-primary-dark';
 const SECONDARY_BUTTON =
-  'rounded-md border border-healthcare-border px-3 py-1.5 text-xs font-medium text-healthcare-primary hover:bg-healthcare-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-healthcare-gold dark:border-healthcare-border-dark dark:text-healthcare-primary-dark dark:hover:bg-healthcare-hover-dark';
+  'rounded-md border border-healthcare-border px-3 py-1.5 text-xs font-medium text-healthcare-primary hover:bg-healthcare-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-healthcare-border-dark dark:text-healthcare-primary-dark dark:hover:bg-healthcare-hover-dark';
 
 interface Props {
   barrier: RankedBarrier | null;

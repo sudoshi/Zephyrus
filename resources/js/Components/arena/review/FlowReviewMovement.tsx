@@ -102,7 +102,7 @@ export function FlowReviewMovement({ aiEnabled, canApprove, lensLabel }: Props) 
           type="button"
           onClick={() => runMutation.mutate()}
           disabled={runMutation.isPending}
-          className="mt-4 rounded-md bg-healthcare-primary px-3 py-1.5 text-xs font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark transition-colors hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-healthcare-gold disabled:opacity-60 dark:bg-healthcare-primary-dark"
+          className="mt-4 rounded-md bg-healthcare-primary px-3 py-1.5 text-xs font-medium text-healthcare-on-fill dark:text-healthcare-on-fill-dark transition-colors hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 dark:bg-healthcare-primary-dark"
         >
           {runMutation.isPending ? 'Running review…' : 'Run review'}
         </button>

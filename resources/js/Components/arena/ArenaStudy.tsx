@@ -173,7 +173,7 @@ export function ArenaStudy({ aiEnabled }: { aiEnabled: boolean }) {
                   key={type}
                   type="button"
                   onClick={() => toggleType(type)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-healthcare-gold ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
                     active
                       ? 'border-healthcare-border bg-healthcare-hover text-healthcare-text-primary dark:border-healthcare-border-dark dark:bg-healthcare-hover-dark dark:text-healthcare-text-primary-dark'
                       : 'border-healthcare-border text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark'
@@ -203,7 +203,7 @@ export function ArenaStudy({ aiEnabled }: { aiEnabled: boolean }) {
               max={200}
               value={minFreq}
               onChange={(event) => setMinFreq(Math.max(1, Number(event.target.value) || 1))}
-              className="w-20 rounded-md border border-healthcare-border bg-healthcare-surface px-2 py-1 text-xs tabular-nums text-healthcare-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-healthcare-gold dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark dark:text-healthcare-text-primary-dark"
+              className="w-20 rounded-md border border-healthcare-border bg-healthcare-surface px-2 py-1 text-xs tabular-nums text-healthcare-text-primary focus-visible:outline focus-visible:outline-2 dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark dark:text-healthcare-text-primary-dark"
             />
           </label>
 
@@ -212,7 +212,7 @@ export function ArenaStudy({ aiEnabled }: { aiEnabled: boolean }) {
           <button
             type="button"
             onClick={() => mapQuery.refetch()}
-            className="rounded-md border border-healthcare-border px-3 py-1.5 text-xs font-medium text-healthcare-text-primary hover:bg-healthcare-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-healthcare-gold dark:border-healthcare-border-dark dark:text-healthcare-text-primary-dark dark:hover:bg-healthcare-hover-dark"
+            className="rounded-md border border-healthcare-border px-3 py-1.5 text-xs font-medium text-healthcare-text-primary hover:bg-healthcare-hover focus-visible:outline focus-visible:outline-2 dark:border-healthcare-border-dark dark:text-healthcare-text-primary-dark dark:hover:bg-healthcare-hover-dark"
           >
             Refresh
           </button>

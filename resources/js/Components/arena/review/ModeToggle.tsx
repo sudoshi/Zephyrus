@@ -26,7 +26,7 @@ export function ModeToggle({ mode, onChange }: { mode: ReviewMode; onChange: (mo
             role="tab"
             aria-selected={active}
             onClick={() => onChange(tab.value)}
-            className={`rounded px-3 py-1 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-healthcare-gold ${
+            className={`rounded px-3 py-1 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
               active
                 ? 'bg-healthcare-primary text-healthcare-on-fill dark:text-healthcare-on-fill-dark dark:bg-healthcare-primary-dark'
                 : 'text-healthcare-text-secondary hover:text-healthcare-text-primary dark:text-healthcare-text-secondary-dark dark:hover:text-healthcare-text-primary-dark'

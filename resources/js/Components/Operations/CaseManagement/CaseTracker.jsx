@@ -257,17 +257,7 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
                           <div className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{proc.type}</div>
                           <div className="flex items-center space-x-2 mt-1">
                             <CaseStatusBadge status={proc.status} />
-                            <span className={`inline-block px-2 py-0.5 rounded-full text-xs ${
-                              proc.specialty === 'General Surgery'
-                                ? 'bg-healthcare-blue-light dark:bg-healthcare-blue-dark/20 text-healthcare-blue dark:text-healthcare-blue-dark'
-                                : proc.specialty === 'Orthopedics'
-                                ? 'bg-healthcare-green-light dark:bg-healthcare-green-dark/20 text-healthcare-green dark:text-healthcare-green-dark'
-                                : proc.specialty === 'OBGYN'
-                                ? 'bg-healthcare-pink-light dark:bg-healthcare-pink-dark/20 text-healthcare-pink dark:text-healthcare-pink-dark'
-                                : proc.specialty === 'Cardiac'
-                                ? 'bg-healthcare-red-light dark:bg-healthcare-red-dark/20 text-healthcare-red dark:text-healthcare-red-dark'
-                                : 'bg-healthcare-yellow-light dark:bg-healthcare-yellow-dark/20 text-healthcare-yellow dark:text-healthcare-yellow-dark'
-                            }`}>
+                            <span className="inline-block rounded-full border border-healthcare-border px-2 py-0.5 text-xs text-healthcare-text-secondary dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark">
                               {proc.specialty}
                             </span>
                           </div>

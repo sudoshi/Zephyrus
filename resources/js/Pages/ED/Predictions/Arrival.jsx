@@ -24,8 +24,8 @@ const EMPTY_KPIS = {
 
 // Categorical chart palette (data-driven, not status) — a sanctioned exception
 // to the raw-color rule. Forecast = blue/info, band = muted, historical = gold.
-const FORECAST_COLORS = ['#2563EB', '#94A3B8', '#94A3B8', '#C9A227'];
-const PROFILE_COLORS = ['#2563EB', '#C9A227'];
+const FORECAST_COLORS = ['var(--chart-1)', 'var(--chart-8)', 'var(--chart-8)', 'var(--chart-2)'];
+const PROFILE_COLORS = ['var(--chart-1)', 'var(--chart-2)'];
 
 const integerFormatter = (value) => Math.round(Number(value) || 0).toLocaleString();
 

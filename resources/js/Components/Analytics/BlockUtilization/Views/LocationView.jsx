@@ -79,7 +79,7 @@ const LocationView = ({ filters, data }) => {
           title="Total Locations" 
           value={metrics.totalLocations.toString()} 
           icon="map-marker"
-          iconColor="text-blue-500"
+          iconColor="text-healthcare-info dark:text-healthcare-info-dark"
           isSubpanel={true}
         />
         <MetricCard 

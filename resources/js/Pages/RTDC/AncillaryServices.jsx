@@ -257,7 +257,7 @@ const AncillaryServicesBoard = ({ unitServices, simulated }) => {
                                                         </div>
 
                                                         {/* Tooltip */}
-                                                        <div className="absolute invisible group-hover/service:visible opacity-0 group-hover/service:opacity-100 transition-all duration-200 z-10 bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 dark:bg-gray-700 text-white text-xs rounded shadow-lg whitespace-nowrap">
+                                                        <div className="absolute invisible group-hover/service:visible opacity-0 group-hover/service:opacity-100 transition-all duration-200 z-10 bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-healthcare-surface dark:bg-healthcare-surface-dark border border-healthcare-border dark:border-healthcare-border-dark text-healthcare-text-primary dark:text-healthcare-text-primary-dark text-xs rounded shadow-lg whitespace-nowrap">
                                                             Avg Time: {formatConfiguredAverage(serviceInfo?.avgTime)}
                                                         </div>
                                                     </div>

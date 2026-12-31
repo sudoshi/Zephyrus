@@ -276,3 +276,30 @@
 html.cockpit-wall {
   font-size: 112.5%;
 }
+
+/* Recharts draws its hover box white with series-coloured text, and its axes
+   and legend in fixed greys, whatever the theme. One rule here themes every
+   chart, so a chart that passes no styles is still readable in both themes.
+   Series lines keep their own colours; the box names each series in text. */
+.recharts-default-tooltip {
+  background-color: var(--surface-raised) !important;
+  border: 1px solid var(--border-default) !important;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-float, 0 8px 24px rgb(0 0 0 / 0.25));
+}
+.recharts-default-tooltip .recharts-tooltip-label,
+.recharts-default-tooltip .recharts-tooltip-item {
+  color: var(--text-primary) !important;
+}
+.recharts-legend-item-text {
+  color: var(--text-secondary) !important;
+}
+.recharts-cartesian-axis-tick-value,
+.recharts-polar-angle-axis-tick-value {
+  fill: var(--text-secondary);
+}
+.recharts-cartesian-grid line,
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
+  stroke: var(--border-default);
+}

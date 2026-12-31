@@ -72,7 +72,7 @@ const OpportunityAnalysisView = ({ data, derivedMetrics }) => {
                   Potential Additional Cases per Month (estimate)
                 </h3>
                 <div className="flex items-center justify-center h-24">
-                  <span className="text-2xl font-semibold text-healthcare-secondary dark:text-healthcare-secondary-dark tabular-nums">
+                  <span className="text-2xl font-semibold text-healthcare-text-primary dark:text-healthcare-text-primary-dark tabular-nums">
                     {opportunityMetrics?.potentialAdditionalCases ?? 'Not recorded'}
                   </span>
                 </div>
