@@ -16,6 +16,10 @@ class EnsurePatientStaffMessagingEnabled
             || ! (bool) config('nightingale.staff_messaging.enabled', false)
             || config('nightingale.staff_messaging.governance_status') !== 'approved'
         ) {
+            // A person who typed or followed the page address gets the
+            // app's not-found page; API clients keep the JSON envelope.
+            abort_unless($request->expectsJson() || $request->is('api/*'), 404);
+
             return $this->notFound();
         }
 
