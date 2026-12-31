@@ -212,6 +212,58 @@ class StaffingApiTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_synthetic_requests_use_the_facility_day_and_overnight_handoff(): void
+    {
+        $this->travelTo('2027-01-01T00:30:00Z');
+        $user = User::factory()->create();
+        $request = StaffingRequest::create([
+            'request_uuid' => (string) Str::uuid(),
+            'unit_label' => 'Medical ICU',
+            'role' => 'rn',
+            'shift_date' => '2026-12-31',
+            'shift' => 'night',
+            'request_type' => 'fill_gap',
+            'priority' => 'urgent',
+            'status' => 'open',
+            'headcount_needed' => 2,
+            'requested_by' => OperationalDemoDataService::OWNER,
+            'needed_by' => now()->addHours(4),
+            'is_deleted' => false,
+        ]);
+
+        // Summit is still on December 31 at 00:30 UTC. Only the night
+        // request carries over local midnight until the 07:00 handoff.
+        foreach ([
+            ['00:30', 'evening', 'current'],
+            ['00:30', 'night', 'current'],
+            ['05:30', 'evening', 'expired'],
+            ['05:30', 'night', 'current'],
+            ['11:59', 'night', 'current'],
+            ['12:00', 'night', 'expired'],
+        ] as [$utc, $shift, $expected]) {
+            $this->travelTo("2027-01-01T{$utc}:00Z");
+            $request->update(['shift' => $shift]);
+            $response = $this->actingAs($user)->getJson('/api/staffing/requests')
+                ->assertOk()
+                ->assertJsonPath('data.0.staffing_request_id', $request->staffing_request_id)
+                ->assertJsonPath('data.0.freshness_status', $expected);
+            if ($expected === 'expired') {
+                $response->assertJsonPath('data.0.sla.label', 'Expired synthetic request')
+                    ->assertJsonPath('data.0.sla.minutes_until_due', null);
+            } else {
+                $this->assertNotNull($response->json('data.0.sla.minutes_until_due'));
+            }
+        }
+
+        // Other requests retain the existing stale indicator and measured SLA.
+        $this->travelTo('2027-01-01T00:30:00Z');
+        $request->update(['requested_by' => 'fixture-control']);
+        $response = $this->actingAs($user)->getJson('/api/staffing/requests')
+            ->assertOk()
+            ->assertJsonPath('data.0.freshness_status', 'stale');
+        $this->assertNotNull($response->json('data.0.sla.minutes_until_due'));
+    }
+
     public function test_old_synthetic_request_is_expired_instead_of_thousands_of_minutes_overdue(): void
     {
         $user = User::factory()->create();
