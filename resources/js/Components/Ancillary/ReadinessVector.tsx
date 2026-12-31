@@ -1,5 +1,6 @@
 import { AlertTriangle, Check, CircleDashed, HelpCircle } from 'lucide-react';
 import type { ReadinessAxisContract, ReadinessState } from './contracts';
+import { formatDurationMinutes } from '@/lib/duration';
 
 const STATE: Record<ReadinessState, { label: string; icon: typeof Check; className: string }> = {
   ready: { label: 'Ready', icon: Check, className: 'text-healthcare-success dark:text-healthcare-success-dark' },
@@ -28,7 +29,7 @@ export function ReadinessVector({ axes, variant = 'expanded', onDrill }: Readine
             <span className="min-w-0 flex-1 text-left">
               <span className="block truncate text-sm font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">{axis.label}</span>
               <span className="block text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">
-                {style.label} · <span className="tabular-nums">{axis.pendingCount} pending · {axis.oldestAgeMinutes === null ? 'age unavailable' : `${axis.oldestAgeMinutes} min oldest`}</span>
+                {style.label} · <span className="tabular-nums">{axis.pendingCount} pending · {axis.oldestAgeMinutes === null ? 'age unavailable' : `${formatDurationMinutes(axis.oldestAgeMinutes)} oldest`}</span>
               </span>
               <span className="block text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{axis.freshness.status === 'batch' ? 'Warehouse as-of' : axis.freshness.status}{axis.blocking ? ' · Discharge blocking' : ''}</span>
             </span>

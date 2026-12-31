@@ -6,6 +6,7 @@ import { SourceFreshnessBadge } from '@/Components/Ancillary';
 import { usePharmacyDispense } from '@/features/pharmacy/hooks';
 import { pharmacyDispenseSchema, type PharmacyDispense, type PharmacyDispenseRateStatus, type PharmacyDispenseStation } from '@/features/pharmacy/dispense-schemas';
 import { StockoutForecastPanel } from './ForecastPanels';
+import { formatDurationMinutes } from '@/lib/duration';
 
 const STATE_STYLE = {
   normal: 'border-healthcare-success/40 bg-healthcare-success/10 text-healthcare-success dark:text-healthcare-success-dark',
@@ -173,7 +174,7 @@ export default function Dispense({ dispense }: { dispense: PharmacyDispense }) {
           <div className="mt-3 space-y-2">
             {board.data.vendToRefill.stations.map((station) => <div key={station.stationId} className="flex items-center justify-between rounded-md border border-healthcare-border p-2 text-sm dark:border-healthcare-border-dark">
               <span>{station.label}</span>
-              <span className="tabular-nums">{station.medianMinutes === null ? '—' : `${station.medianMinutes} min median`} · {station.pairCount} pair{station.pairCount === 1 ? '' : 's'}</span>
+              <span className="tabular-nums">{station.medianMinutes === null ? '—' : `${formatDurationMinutes(station.medianMinutes)} median`} · {station.pairCount} pair{station.pairCount === 1 ? '' : 's'}</span>
             </div>)}
             {board.data.vendToRefill.stations.length === 0 ? <p className="text-sm">No refill followed a vend in the window; no interval is measurable.</p> : null}
           </div>
@@ -202,7 +203,7 @@ export default function Dispense({ dispense }: { dispense: PharmacyDispense }) {
         <div className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2">
           <div><p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Dispenses</p><p className="text-2xl font-semibold tabular-nums">{board.data.delivery.dispenses}</p></div>
           <div><p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Delivered</p><p className="text-2xl font-semibold tabular-nums">{board.data.delivery.delivered}</p></div>
-          <div><p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Median dispense→delivery</p><p className="text-2xl font-semibold tabular-nums">{board.data.delivery.medianMinutes === null ? 'not tracked' : `${board.data.delivery.medianMinutes} min`}</p></div>
+          <div><p className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Median dispense→delivery</p><p className="text-2xl font-semibold tabular-nums">{board.data.delivery.medianMinutes === null ? 'not tracked' : `${formatDurationMinutes(board.data.delivery.medianMinutes)}`}</p></div>
         </div>
         <p className="mt-2 rounded-md border border-healthcare-border p-2 text-xs dark:border-healthcare-border-dark">{board.data.delivery.coverageStatement}</p>
       </section>
