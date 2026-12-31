@@ -73,6 +73,7 @@ class StaffingApiTest extends TestCase
 
     public function test_overview_reports_units_at_risk_and_coverage(): void
     {
+        $this->travelTo('2027-01-01T00:30:00Z');
         $user = User::factory()->create();
         $unit7w = $this->seedUnit('7 West', '7W');
         $unit3e = $this->seedUnit('3 East ICU', '3E');
@@ -123,6 +124,7 @@ class StaffingApiTest extends TestCase
 
     public function test_plans_endpoint_returns_unit_risk_rollup(): void
     {
+        $this->travelTo('2027-01-01T00:30:00Z');
         $user = User::factory()->create(['role' => 'staffing_coordinator']);
         $unitId = $this->seedUnit('5 South', '5S');
         $this->seedPlan($unitId, '5 South', 'rn', required: 5, scheduled: 3, actual: 3, minimumSafe: 4, status: 'critical_gap');
@@ -266,7 +268,7 @@ class StaffingApiTest extends TestCase
             'unit_id' => $unitId,
             'unit_label' => $unitLabel,
             'role' => $role,
-            'shift_date' => now()->toDateString(),
+            'shift_date' => now('America/New_York')->toDateString(),
             'shift' => 'day',
             'required_count' => $required,
             'scheduled_count' => $scheduled,

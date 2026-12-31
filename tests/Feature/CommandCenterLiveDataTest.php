@@ -348,9 +348,11 @@ class CommandCenterLiveDataTest extends TestCase
 
     public function test_flow_or_cancellations_matches_cancelled_cases_today(): void
     {
+        // Summit is still on December 31 after midnight UTC.
+        $this->travelTo('2027-01-01T00:30:00Z');
         $or = $this->setupOrDomain();
-        $today = Carbon::today()->toDateString();
-        $yesterday = Carbon::yesterday()->toDateString();
+        $today = '2026-12-31';
+        $yesterday = '2026-12-30';
 
         // 3 Cancelled cases today.
         foreach (range(1, 3) as $i) {
