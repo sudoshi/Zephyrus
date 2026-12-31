@@ -3,8 +3,12 @@
 namespace Tests\Feature\Operations;
 
 use App\Models\User;
+use App\Services\Demo\Ancillary\AncillaryDemoScenarioService;
+use App\Services\Demo\Ancillary\PathologyDemoGenerator;
+use App\Services\Demo\DemoClock;
 use App\Services\Operations\CaseManagementService;
 use App\Services\Operations\RoomStatusService;
+use Database\Seeders\AncillaryReferenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -143,6 +147,55 @@ final class PerioperativeBoardSourceTest extends TestCase
         $this->assertSame('Procedure', $phases[$running]);
         $this->assertSame(1, $cases['stats']['inProgress']);
         $this->assertEquals(['Procedure' => 1, 'Pre-Op' => 1, 'Recovery' => 1], $phases->countBy()->all());
+    }
+
+    public function test_a_cancelled_case_is_never_in_a_room_on_either_board(): void
+    {
+        $day = '2026-12-31';
+        $this->travelTo('2026-12-31T00:30:00Z');
+        $at = '2026-12-31 00:10:00';
+        DB::table('prod.case_statuses')->updateOrInsert(['status_id' => 5], ['name' => 'Cancelled', 'code' => 'CANC', 'is_deleted' => false]);
+        // Scheduled across the off-hours clock (10:30), with no recorded room times.
+        $cancelled = $this->caseOn($day, $at, room: 1, in: '10:00', out: '11:30', duration: 90, logged: false);
+        DB::table('prod.or_cases')->where('case_id', $cancelled)->update(['status_id' => 5]);
+        $kept = $this->caseOn($day, $at, room: 2, in: '10:00', out: '11:30', duration: 90, logged: false);
+
+        $rooms = collect(app(RoomStatusService::class)->build()['rooms'])->keyBy('number');
+        $cases = app(CaseManagementService::class)->getData();
+
+        $this->assertSame(['available', 'in_progress'], [$rooms[1]['status'], $rooms[2]['status']]);
+        $this->assertSame([$kept], array_column($cases['mockProcedures'], 'id'));
+        $this->assertSame(1, $cases['stats']['inProgress']);
+    }
+
+    public function test_overnight_and_frozen_pathology_exclude_the_cancelled_case_at_utc_midnight(): void
+    {
+        $this->travelTo('2027-01-01T00:30:00Z');
+        $this->seed(AncillaryReferenceSeeder::class);
+        $day = '2026-12-31';
+        $at = '2026-12-31 16:00:00';
+        $this->caseOn($day, $at, room: 1, in: '08:00', out: '09:00', duration: 60);
+        $cancelled = $this->caseOn($day, $at, room: 2, in: '10:00', out: '11:30', duration: 90, logged: false);
+        $later = $this->caseOn($day, $at, room: 3, in: '13:00', out: '14:00', duration: 60, logged: false);
+        DB::table('prod.case_statuses')->updateOrInsert(['status_id' => 5], ['name' => 'Cancelled', 'code' => 'CANC', 'is_deleted' => false]);
+        DB::table('prod.or_cases')->where('case_id', $cancelled)->update(['status_id' => 5]);
+
+        $rooms = app(RoomStatusService::class)->build();
+        $board = app(CaseManagementService::class)->getData();
+        $this->assertStringContainsString('2026-12-31 10:30', $rooms['source']['label']);
+        $this->assertSame(0, collect($rooms['rooms'])->whereNotNull('currentCase')->count());
+        $this->assertSame(0, array_sum(array_column($board['locations'], 'inUse')));
+        $this->assertSame(0, $board['stats']['inProgress'] + $board['stats']['delayed']);
+        $this->assertNotContains($cancelled, array_column($board['mockProcedures'], 'id'));
+        $this->assertContains($later, array_column($board['mockProcedures'], 'id'));
+
+        app(PathologyDemoGenerator::class)->refresh(new DemoClock, AncillaryDemoScenarioService::OWNER);
+        $frozen = DB::table('prod.ap_cases')->where('case_type', 'frozen_section')->pluck('case_id');
+        $this->assertCount(2, $frozen);
+        $linked = DB::table('prod.ap_cases')->where('demo_owner', AncillaryDemoScenarioService::OWNER)->pluck('case_id');
+        $this->assertCount(6, $linked);
+        $this->assertNotContains($cancelled, $linked);
+        $this->assertDatabaseHas('prod.or_cases', ['case_id' => $cancelled, 'status_id' => 5]);
     }
 
     public function test_the_case_page_receives_its_source(): void

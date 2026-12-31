@@ -68,8 +68,11 @@ class RoomStatusService
             })
             ->join('prod.providers as p', 'p.provider_id', '=', 'c.primary_surgeon_id')
             ->join('prod.services as s', 's.service_id', '=', 'c.case_service_id')
+            ->leftJoin('prod.case_statuses as cs', 'cs.status_id', '=', 'c.status_id')
             ->where('c.surgery_date', $anchorDate)
             ->where('c.is_deleted', false)
+            // A cancelled case holds no room, whatever its schedule says.
+            ->where(fn ($query) => $query->whereNull('cs.code')->orWhere('cs.code', '<>', PerioperativeClock::CANCELLED_STATUS_CODE))
             ->orderBy('c.room_id')
             ->orderBy('c.scheduled_start_time')
             ->get([
