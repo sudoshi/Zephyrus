@@ -295,7 +295,7 @@ const PERIOPERATIVE: NavDomain = {
       items: [
         { label: 'Utilization Forecast', href: '/predictions/forecast', icon: LineChart },
         { label: 'Demand Analysis', href: '/predictions/demand', icon: PieChart },
-        { label: 'Resource Planning', href: '/predictions/resources', icon: Boxes },
+        { label: 'OR Resource Planning', href: '/predictions/resources', icon: Boxes },
       ],
     },
   ],

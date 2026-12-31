@@ -59,6 +59,43 @@ final class PerioperativeBoardSourceTest extends TestCase
         $this->assertSame(['OR 1'], array_column($case['resources'], 'name'));
     }
 
+    public function test_both_boards_agree_on_rooms_in_use_and_on_which_case_is_running_over(): void
+    {
+        // 09:30 on the replayed day: room 1 is on time, room 2 has run over,
+        // room 3 has finished, and room 1 has a later case waiting.
+        $this->travelTo('2026-12-23T09:30:00Z');
+        $day = '2026-12-20';
+        $at = '2026-12-20 18:00:00';
+        $onTime = $this->caseOn($day, $at, room: 1, in: '08:00', out: '10:00', duration: 120);
+        $late = $this->caseOn($day, $at, room: 2, in: '07:30', out: '10:30', duration: 60);
+        $done = $this->caseOn($day, $at, room: 3, in: '07:00', out: '08:30', duration: 90);
+        $later = $this->caseOn($day, $at, room: 1, in: '11:00', out: '12:00', duration: 60);
+
+        $rooms = collect(app(RoomStatusService::class)->build()['rooms'])->keyBy('number');
+        $board = app(CaseManagementService::class)->getData();
+        $cases = collect($board['mockProcedures'])->keyBy('id');
+
+        $this->assertSame(['in_progress', 'delayed', 'available'], [$rooms[1]['status'], $rooms[2]['status'], $rooms[3]['status']]);
+        $this->assertSame(60, $rooms[2]['delayMin']);
+        $this->assertSame(
+            ['Procedure', 'Procedure', 'Recovery', 'Pre-Op'],
+            [$cases[$onTime]['phase'], $cases[$late]['phase'], $cases[$done]['phase'], $cases[$later]['phase']],
+        );
+        $this->assertSame(['In Progress', 'Delayed', 'Completed', 'Pre-Op'], [$cases[$onTime]['status'], $cases[$late]['status'], $cases[$done]['status'], $cases[$later]['status']]);
+        $this->assertSame([75, 99, 100, 0], [$cases[$onTime]['journey'], $cases[$late]['journey'], $cases[$done]['journey'], $cases[$later]['journey']]);
+
+        // One count of rooms in use, whichever board is read.
+        $inUseOnRoomBoard = $rooms->whereIn('status', ['in_progress', 'delayed'])->count();
+        $this->assertSame(2, $inUseOnRoomBoard);
+        $this->assertSame($inUseOnRoomBoard, array_sum(array_column($board['locations'], 'inUse')));
+        $this->assertSame(['inProgress' => 1, 'delayed' => 1, 'completed' => 1, 'preOp' => 1], array_intersect_key($board['stats'], array_flip(['inProgress', 'delayed', 'completed', 'preOp'])));
+
+        // A busy room shows what follows it, and names only the recorded surgeon.
+        $this->assertSame('11:00', $rooms[1]['nextCase']['startTime']);
+        $this->assertSame([['name' => 'Dr Recorded', 'role' => 'Surgeon']], $rooms[1]['currentCase']['staff']);
+        $this->assertSame([], $rooms[1]['currentCase']['resources']);
+    }
+
     public function test_the_case_page_receives_its_source(): void
     {
         $this->get('/operations/cases')->assertOk()->assertInertia(
@@ -70,11 +107,11 @@ final class PerioperativeBoardSourceTest extends TestCase
         );
     }
 
-    private function caseOn(string $date, string $recordedAt): int
+    private function caseOn(string $date, string $recordedAt, int $room = 1, string $in = '08:00', string $out = '10:00', int $duration = 120): int
     {
         $stamps = ['created_at' => $recordedAt, 'updated_at' => $recordedAt];
-        DB::table('prod.locations')->insert(['location_id' => 1, 'name' => 'Main OR', 'abbreviation' => 'MOR', 'type' => 'OR', 'pos_type' => 'inpatient', 'active_status' => true, 'is_deleted' => false] + $stamps);
-        DB::table('prod.rooms')->insert(['room_id' => 1, 'location_id' => 1, 'name' => 'OR 1', 'type' => 'OR', 'active_status' => true, 'is_deleted' => false] + $stamps);
+        DB::table('prod.locations')->updateOrInsert(['location_id' => 1], ['name' => 'Main OR', 'abbreviation' => 'MOR', 'type' => 'OR', 'pos_type' => 'inpatient', 'active_status' => true, 'is_deleted' => false] + $stamps);
+        DB::table('prod.rooms')->updateOrInsert(['room_id' => $room], ['location_id' => 1, 'name' => "OR {$room}", 'type' => 'OR', 'active_status' => true, 'is_deleted' => false] + $stamps);
         DB::table('prod.specialties')->updateOrInsert(['specialty_id' => 1], ['name' => 'General Surgery', 'code' => 'GS', 'is_deleted' => false]);
         DB::table('prod.providers')->updateOrInsert(['provider_id' => 1], ['npi' => '1234567890', 'name' => 'Dr Recorded', 'specialty_id' => 1, 'type' => 'surgeon', 'is_deleted' => false]);
         DB::table('prod.services')->updateOrInsert(['service_id' => 1], ['name' => 'General Surgery', 'code' => 'GEN', 'is_deleted' => false]);
@@ -85,14 +122,14 @@ final class PerioperativeBoardSourceTest extends TestCase
         DB::table('prod.case_statuses')->updateOrInsert(['status_id' => 1], ['name' => 'Completed', 'code' => 'COMP', 'is_deleted' => false]);
 
         $caseId = DB::table('prod.or_cases')->insertGetId([
-            'patient_id' => 'SIM0001', 'surgery_date' => $date, 'room_id' => 1, 'location_id' => 1,
-            'primary_surgeon_id' => 1, 'case_service_id' => 1, 'scheduled_start_time' => "{$date} 08:00:00",
-            'scheduled_duration' => 120, 'record_create_date' => $recordedAt, 'status_id' => 1, 'asa_rating_id' => 1,
+            'patient_id' => 'SIM0001', 'surgery_date' => $date, 'room_id' => $room, 'location_id' => 1,
+            'primary_surgeon_id' => 1, 'case_service_id' => 1, 'scheduled_start_time' => "{$date} {$in}:00",
+            'scheduled_duration' => $duration, 'record_create_date' => $recordedAt, 'status_id' => 1, 'asa_rating_id' => 1,
             'case_type_id' => 1, 'case_class_id' => 1, 'patient_class_id' => 1, 'is_deleted' => false,
         ] + $stamps, 'case_id');
         DB::table('prod.or_logs')->insert([
             'case_id' => $caseId, 'tracking_date' => $date, 'primary_procedure' => 'Laparoscopic cholecystectomy',
-            'or_in_time' => "{$date} 08:00:00", 'or_out_time' => "{$date} 10:00:00", 'is_deleted' => false,
+            'or_in_time' => "{$date} {$in}:00", 'or_out_time' => "{$date} {$out}:00", 'is_deleted' => false,
         ] + $stamps);
 
         return $caseId;

@@ -19,8 +19,13 @@ const onTimeStatus = (rate) =>
 const utilizationStatus = (rate) =>
   rate >= 90 ? 'critical' : rate >= 75 ? 'warning' : 'success';
 
+// What the recorded room times support saying about a case. "Recovery" only
+// means the patient has left the room; where they went is not recorded.
+const PHASE_LABEL = { 'Pre-Op': 'Not yet in room', Procedure: 'In room', Recovery: 'Out of room' };
+
 const CaseTracker = ({ procedures, specialties, locations, stats }) => {
-  const [selectedPhase, setSelectedPhase] = useState('all');
+  // Open on the cases in a room now; the whole day is one click away.
+  const [selectedPhase, setSelectedPhase] = useState(() => (procedures.some((proc) => proc.phase === 'Procedure') ? 'Procedure' : 'all'));
   const [selectedCase, setSelectedCase] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -161,7 +166,7 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
 
       {/* Active Procedures */}
       <Section
-        title="Active Procedures"
+        title="Cases today"
         icon="heroicons:queue-list"
         summary={`${visibleProcedures.length} of ${procedures.length} cases`}
         actions={
@@ -178,7 +183,7 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
                     : 'bg-healthcare-background dark:bg-healthcare-background-dark text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark'
                 }`}
               >
-                {phase}
+                {PHASE_LABEL[phase]} ({procedures.filter((proc) => proc.phase === phase).length})
               </button>
             ))}
             <button
@@ -191,7 +196,7 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
                   : 'bg-healthcare-background dark:bg-healthcare-background-dark text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark'
               }`}
             >
-              All
+              All ({procedures.length})
             </button>
           </div>
         }
@@ -201,7 +206,7 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
             <div className="mb-4 rounded-lg p-3 flex items-center space-x-2 border border-healthcare-warning dark:border-healthcare-warning-dark bg-healthcare-warning/10 dark:bg-healthcare-warning-dark/20">
               <Icon icon="heroicons:exclamation-circle" className="h-5 w-5 text-healthcare-warning dark:text-healthcare-warning-dark" />
               <span className="text-sm text-healthcare-warning dark:text-healthcare-warning-dark">
-                {delayedCount} {delayedCount === 1 ? 'case is' : 'cases are'} flagged delayed in this simulation.
+                {delayedCount} {delayedCount === 1 ? 'case has' : 'cases have'} run more than 15% past the scheduled duration.
               </span>
             </div>
           )}
@@ -271,9 +276,7 @@ const CaseTracker = ({ procedures, specialties, locations, stats }) => {
                           <div className="font-medium text-healthcare-text-primary dark:text-healthcare-text-primary-dark">{proc.location}</div>
                           <div className="text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{proc.provider}</div>
                           <div className="text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mt-1">
-                            {proc.phase === 'Pre-Op' && 'Preparing'}
-                            {proc.phase === 'Procedure' && 'In Surgery'}
-                            {proc.phase === 'Recovery' && 'Recovering'}
+                            {PHASE_LABEL[proc.phase]}
                           </div>
                         </td>
                         <td className="py-3 px-2">

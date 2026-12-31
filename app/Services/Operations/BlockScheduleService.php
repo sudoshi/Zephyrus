@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Builds the Block Schedule page payload from the live `prod` schema, matching
- * the exact shape consumed by resources/js/Pages/Operations/BlockSchedule.jsx.
+ * the exact shape consumed by resources/js/Pages/Operations/BlockSchedule.tsx.
  *
  * Sources: prod.block_templates, prod.block_utilization, prod.rooms,
  * prod.services, prod.providers.
@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\DB;
  *           'date' => string, 'hasBlock' => bool, 'service' => ?string,
  *           'surgeon' => ?string, 'timeRange' => ?string, 'utilization' => ?int,
  *           'casesScheduled' => ?int, 'casesPerformed' => ?int,
- *           'statusTier' => ?string, 'statusLabel' => ?string,
+ *           'statusTier' => ?string, 'statusLabel' => ?string, 'upcoming' => bool,
  *         ]>,
  *       ]>,
  *     ],
@@ -170,6 +170,7 @@ class BlockScheduleService
         $dayMap = [];   // date string => true
         $roomMap = [];  // room name => true
         $byCell = [];   // "room|date" => block payload
+        $today = Carbon::today()->toDateString();
         foreach ($blocks as $b) {
             $date = Carbon::parse($b->d)->toDateString();
             $dayMap[$date] = true;
@@ -189,6 +190,9 @@ class BlockScheduleService
                 'casesPerformed' => $b->cases_perf !== null ? (int) $b->cases_perf : null,
                 'statusTier' => $tier,
                 'statusLabel' => $tierLabel,
+                // A block that has not happened yet cannot have utilization;
+                // the page says so instead of calling it unrecorded.
+                'upcoming' => $date > $today,
             ];
         }
 
@@ -225,6 +229,7 @@ class BlockScheduleService
                     'casesPerformed' => null,
                     'statusTier' => null,
                     'statusLabel' => null,
+                    'upcoming' => false,
                 ];
             }
             $rows[] = ['room' => $room, 'cells' => $cells];
