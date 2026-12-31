@@ -96,6 +96,30 @@ final class PerioperativeBoardSourceTest extends TestCase
         $this->assertSame([], $rooms[1]['currentCase']['resources']);
     }
 
+    public function test_a_day_with_no_recorded_room_times_is_replayed_from_its_schedule(): void
+    {
+        // Just after midnight the newest seeded day has no room times yet.
+        // Both boards replay its schedule at the off-hours clock (10:30)
+        // instead of showing every room idle.
+        $day = '2026-12-31';
+        $this->travelTo('2026-12-31T00:37:00Z');
+        $at = '2026-12-31 00:10:00';
+        $running = $this->caseOn($day, $at, room: 1, in: '10:00', out: '11:30', duration: 90, logged: false);
+        $this->caseOn($day, $at, room: 2, in: '13:00', out: '14:00', duration: 60, logged: false);
+        $this->caseOn($day, $at, room: 3, in: '07:30', out: '09:00', duration: 90, logged: false);
+
+        $rooms = collect(app(RoomStatusService::class)->build()['rooms'])->keyBy('number');
+        $cases = app(CaseManagementService::class)->getData();
+
+        $this->assertSame(['in_progress', 'available', 'available'], [$rooms[1]['status'], $rooms[2]['status'], $rooms[3]['status']]);
+        $this->assertSame('Procedure not recorded', $rooms[1]['currentCase']['procedure']);
+
+        $phases = collect($cases['mockProcedures'])->pluck('phase', 'id');
+        $this->assertSame('Procedure', $phases[$running]);
+        $this->assertSame(1, $cases['stats']['inProgress']);
+        $this->assertEquals(['Procedure' => 1, 'Pre-Op' => 1, 'Recovery' => 1], $phases->countBy()->all());
+    }
+
     public function test_the_case_page_receives_its_source(): void
     {
         $this->get('/operations/cases')->assertOk()->assertInertia(
@@ -107,7 +131,7 @@ final class PerioperativeBoardSourceTest extends TestCase
         );
     }
 
-    private function caseOn(string $date, string $recordedAt, int $room = 1, string $in = '08:00', string $out = '10:00', int $duration = 120): int
+    private function caseOn(string $date, string $recordedAt, int $room = 1, string $in = '08:00', string $out = '10:00', int $duration = 120, bool $logged = true): int
     {
         $stamps = ['created_at' => $recordedAt, 'updated_at' => $recordedAt];
         DB::table('prod.locations')->updateOrInsert(['location_id' => 1], ['name' => 'Main OR', 'abbreviation' => 'MOR', 'type' => 'OR', 'pos_type' => 'inpatient', 'active_status' => true, 'is_deleted' => false] + $stamps);
@@ -127,6 +151,9 @@ final class PerioperativeBoardSourceTest extends TestCase
             'scheduled_duration' => $duration, 'record_create_date' => $recordedAt, 'status_id' => 1, 'asa_rating_id' => 1,
             'case_type_id' => 1, 'case_class_id' => 1, 'patient_class_id' => 1, 'is_deleted' => false,
         ] + $stamps, 'case_id');
+        if (! $logged) {
+            return $caseId;
+        }
         DB::table('prod.or_logs')->insert([
             'case_id' => $caseId, 'tracking_date' => $date, 'primary_procedure' => 'Laparoscopic cholecystectomy',
             'or_in_time' => "{$date} {$in}:00", 'or_out_time' => "{$date} {$out}:00", 'is_deleted' => false,

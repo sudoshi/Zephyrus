@@ -30,6 +30,20 @@ final class ResourcePlanningServiceTest extends TestCase
         $this->assertSame((int) ceil($plan['metrics']['requiredRooms']['value'] * 3.6), $plan['metrics']['requiredStaff']['value']);
     }
 
+    public function test_months_keep_their_names_on_the_last_day_of_a_longer_month(): void
+    {
+        // A month parsed without a day borrows today's: on the 31st, June
+        // would roll over and be labelled July.
+        $this->travelTo('2026-12-31T00:06:00Z');
+        $this->performedCase(Carbon::parse('2026-05-04 09:00'));
+        $this->performedCase(Carbon::parse('2026-06-01 09:00'));
+
+        $plan = (new ResourcePlanningService)->build();
+
+        $this->assertSame('Jun 2026 (part month)', $plan['comparedWith']);
+        $this->assertSame('Jul 2026', $plan['byMonth'][0]['month']);
+    }
+
     public function test_no_history_is_unknown_not_zero(): void
     {
         $plan = (new ResourcePlanningService)->build();

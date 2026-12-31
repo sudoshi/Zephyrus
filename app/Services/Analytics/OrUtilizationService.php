@@ -410,7 +410,7 @@ class OrUtilizationService
         $trend = [];
         foreach ($rows as $r) {
             $trend[] = [
-                'month' => Carbon::createFromFormat('Y-m', (string) $r->ym)->format('M Y'),
+                'month' => Carbon::createFromFormat('!Y-m', (string) $r->ym)->format('M Y'),
                 'value' => round((float) $r->util, 1),
             ];
         }

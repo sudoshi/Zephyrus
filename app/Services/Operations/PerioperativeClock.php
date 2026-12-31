@@ -15,6 +15,11 @@ use Illuminate\Support\Collection;
  * The clock is simulated: the seeded operating day is replayed against the
  * real time of day, and clamped to a mid-morning moment outside operating
  * hours so the boards are never empty. Both pages label it as a simulation.
+ *
+ * Room times are recorded only up to the moment the seeded day was generated.
+ * A case with no recorded room entry is therefore replayed from its schedule
+ * (see replay()); without that, the hours before the day's first recorded
+ * case showed every room idle.
  */
 final class PerioperativeClock
 {
@@ -31,6 +36,38 @@ final class PerioperativeClock
 
     /** Elapsed/scheduled ratio beyond which a case in the room reads as delayed. */
     private const DELAY_RATIO = 1.15;
+
+    /**
+     * Give every case the room times to replay: the recorded ones where they
+     * exist, otherwise the scheduled start and scheduled duration. Apply this
+     * once, right after loading the day's cases, before forDay() or stateOf().
+     *
+     * @param  iterable<int,object>  $cases  rows with or_in_time, or_out_time,
+     *                                       procedure_start_time, scheduled_start_time, scheduled_duration
+     * @return Collection<int,object>
+     */
+    public function replay(iterable $cases): Collection
+    {
+        return collect($cases)->map(function (object $case): object {
+            if (($case->or_in_time ?? null) !== null) {
+                return $case;
+            }
+
+            $start = $case->scheduled_start_time ?? null;
+            $duration = (int) ($case->scheduled_duration ?? 0);
+            if ($start === null || $duration <= 0) {
+                return $case;
+            }
+
+            $replayed = clone $case;
+            $in = Carbon::parse($start);
+            $replayed->or_in_time = $in->toDateTimeString();
+            $replayed->or_out_time = $in->copy()->addMinutes($duration)->toDateTimeString();
+            $replayed->procedure_start_time = $in->toDateTimeString();
+
+            return $replayed;
+        })->values();
+    }
 
     /**
      * Project the real time of day onto the operating day, clamped into the

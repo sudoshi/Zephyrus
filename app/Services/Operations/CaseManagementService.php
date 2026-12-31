@@ -162,6 +162,7 @@ class CaseManagementService
 
         // The same clock and case-state rule as Room Status, so the two boards
         // agree on which rooms are in use and which cases are running late.
+        $rows = $this->clock->replay($rows)->all();
         $clock = $this->clock->forDay(Carbon::now(), Carbon::parse($anchor)->startOfDay(), collect($rows));
 
         $procedures = [];
