@@ -39,14 +39,6 @@ class RTDCDashboardController extends Controller
     }
 
     /**
-     * Display the department census page.
-     */
-    public function departmentCensus(): InertiaResponse
-    {
-        return Inertia::render('RTDC/Analytics/DepartmentCensus');
-    }
-
-    /**
      * Display the bed tracking page.
      */
     public function bedTracking(BedTrackingService $bedTracking): InertiaResponse
