@@ -296,7 +296,7 @@ const ProcessSelector = ({
                                     <span className="text-sm font-medium">Process Map</span>
                                     <div className="flex items-center space-x-2">
                                         <div className={`w-10 h-5 rounded-full p-1 cursor-pointer transition-colors ${viewMode === 'process-map' ? 'bg-healthcare-primary' : 'bg-healthcare-border dark:bg-healthcare-border-dark'}`} onClick={() => onViewModeChange('process-map')}>
-                                            <div className={`bg-white dark:bg-gray-200 h-3 w-3 rounded-full shadow-md transform transition-transform ${viewMode === 'process-map' ? 'translate-x-5' : 'translate-x-0'}`}></div>
+                                            <div className={`bg-healthcare-surface dark:bg-healthcare-surface-dark h-3 w-3 rounded-full shadow-md transform transition-transform ${viewMode === 'process-map' ? 'translate-x-5' : 'translate-x-0'}`}></div>
                                         </div>
                                         <span className="text-sm font-medium">BPMN Model</span>
                                     </div>

@@ -47,7 +47,7 @@ function BarrierRow({ barrier, selected, onSelect }: { barrier: RankedBarrier; s
       type="button"
       onClick={() => onSelect(barrier.id)}
       aria-pressed={selected}
-      className={`grid w-full grid-cols-[4px,1fr,auto] items-stretch gap-3 overflow-hidden rounded-md border bg-healthcare-surface text-left shadow-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-healthcare-gold dark:bg-healthcare-surface-dark ${
+      className={`grid w-full grid-cols-[4px,1fr,auto] items-stretch gap-3 overflow-hidden rounded-md border bg-healthcare-surface text-left shadow-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:bg-healthcare-surface-dark ${
         selected ? 'border-healthcare-primary dark:border-healthcare-primary-dark' : 'border-healthcare-border hover:bg-healthcare-hover dark:border-healthcare-border-dark dark:hover:bg-healthcare-hover-dark'
       }`}
     >

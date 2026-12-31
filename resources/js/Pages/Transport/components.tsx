@@ -60,7 +60,7 @@ export function priorityClass(priority: TransportPriority): string {
 export function statusClass(status: TransportStatus): string {
   if (['completed', 'handoff_complete'].includes(status)) return 'bg-healthcare-success/10 text-healthcare-success dark:bg-healthcare-success/20 dark:text-healthcare-success-dark';
   if (['canceled', 'failed', 'patient_not_ready'].includes(status)) return 'bg-healthcare-critical/10 text-healthcare-critical dark:bg-healthcare-critical/20 dark:text-healthcare-critical-dark';
-  if (['dispatched', 'picked_up', 'en_route'].includes(status)) return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200';
+  if (['dispatched', 'picked_up', 'en_route'].includes(status)) return 'bg-healthcare-info/10 text-healthcare-info dark:bg-healthcare-info/20 dark:text-healthcare-info-dark';
   return 'bg-healthcare-border text-healthcare-text-secondary dark:bg-healthcare-border-dark dark:text-healthcare-text-secondary-dark';
 }
 

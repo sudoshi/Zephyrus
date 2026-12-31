@@ -85,7 +85,7 @@ const BlockView = ({ filters, data }) => {
           title="Block Groups" 
           value={metrics.totalBlocks.toString()} 
           icon="calendar-check"
-          iconColor="text-blue-500"
+          iconColor="text-healthcare-info dark:text-healthcare-info-dark"
           isSubpanel={true}
         />
         <MetricCard 

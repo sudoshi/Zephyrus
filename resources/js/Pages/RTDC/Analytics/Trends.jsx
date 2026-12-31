@@ -10,9 +10,9 @@ import { formatDurationHours } from '@/lib/duration';
 // computed by App\Services\Rtdc\TrendsAnalyticsService from prod.* — the page is
 // safe (empty states) when a series is absent.
 
-const HOUSE_FILL = '#0EA5E9'; // healthcare-info (sky) — actual / primary series
-const FORECAST_FILL = '#C9A227'; // gold — forecast / predicted overlay (focus layer)
-const TEAL_FILL = '#2DD4BF'; // healthcare-success (teal) — admissions series
+const HOUSE_FILL = 'var(--chart-1)'; // actual / primary series
+const FORECAST_FILL = 'var(--chart-2)'; // forecast / predicted overlay
+const TEAL_FILL = 'var(--chart-3)'; // admissions series
 
 const fmtRange = (from, to) => {
   if (!from || !to) return 'No reconciliation history';
@@ -126,7 +126,7 @@ export default function Trends({ kpis = {}, flowSeries = [], reliabilitySeries =
               description="Actual vs predicted daily volumes across the reconciliation window"
               data={flowSeries}
               series={FLOW_SERIES}
-              colors={[HOUSE_FILL, FORECAST_FILL, TEAL_FILL, '#F59E0B']}
+              colors={[HOUSE_FILL, FORECAST_FILL, TEAL_FILL, 'var(--chart-4)']}
               yAxis={{ formatter: formatters.number }}
               tooltip={{ formatter: formatters.number }}
             />

@@ -229,25 +229,6 @@ const VariantsViewPanel = () => {
   ];
   
   // Time-based trends
-  const timePatterns = {
-    dayOfWeek: [
-      { day: "Monday", avgTime: "4.1 hours", volume: "High" },
-      { day: "Tuesday", avgTime: "3.5 hours", volume: "Medium" },
-      { day: "Wednesday", avgTime: "2.6 hours", volume: "Medium" },
-      { day: "Thursday", avgTime: "3.1 hours", volume: "Medium" },
-      { day: "Friday", avgTime: "3.8 hours", volume: "High" },
-      { day: "Saturday", avgTime: "2.9 hours", volume: "Low" },
-      { day: "Sunday", avgTime: "2.7 hours", volume: "Low" }
-    ],
-    timeOfDay: [
-      { period: "6am-10am", avgTime: "2.8 hours", volume: "Medium" },
-      { period: "10am-2pm", avgTime: "3.4 hours", volume: "High" },
-      { period: "2pm-4pm", avgTime: "4.8 hours", volume: "Very High" },
-      { period: "4pm-8pm", avgTime: "3.6 hours", volume: "High" },
-      { period: "8pm-10pm", avgTime: "2.4 hours", volume: "Medium" },
-      { period: "10pm-6am", avgTime: "1.7 hours", volume: "Low" }
-    ]
-  };
   
   // Outlier characteristics
   const outlierCharacteristics = [
@@ -295,8 +276,7 @@ const VariantsViewPanel = () => {
       title: 'Process Variants',
       items: [
         { id: 'summary', label: 'Summary', icon: 'carbon:summary-kpi' },
-        { id: 'outliers', label: 'Outliers', icon: 'carbon:warning' },
-        { id: 'statistics', label: 'Statistics', icon: 'carbon:chart-line' }
+        { id: 'outliers', label: 'Outliers', icon: 'carbon:warning' }
       ]
     }
   ];
@@ -748,157 +728,6 @@ const VariantsViewPanel = () => {
     </div>
   );
   
-  const renderStatisticsTab = () => (
-    <div className="p-4">
-      <div className="grid grid-cols-2 gap-4 mb-4">
-        <Panel isSubpanel={true} dropLightIntensity="medium" title="Time of Day Impact" className="bg-indigo-50 dark:bg-indigo-900/20">
-          {/* Chart container with proper styling according to standards */}
-          <div className="mt-2 p-4 bg-gray-900 rounded-lg">
-            {/* This is where a time of day chart would be rendered using the chart theme */}
-            <div className="text-center text-white text-sm mb-2">Time of Day Impact Chart</div>
-            <div className="text-xs text-gray-300 text-center">Using chartTheme for consistent styling</div>
-            {/* Chart would be rendered here with chartTheme applied */}
-          </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-indigo-200 dark:divide-indigo-800">
-              <thead>
-                <tr>
-                  <th className="px-3 py-2 text-left text-xs font-medium text-indigo-800 dark:text-indigo-300 uppercase tracking-wider">Time Period</th>
-                  <th className="px-3 py-2 text-left text-xs font-medium text-indigo-800 dark:text-indigo-300 uppercase tracking-wider">Avg. Time</th>
-                  <th className="px-3 py-2 text-left text-xs font-medium text-indigo-800 dark:text-indigo-300 uppercase tracking-wider">Volume</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-indigo-100 dark:divide-indigo-800">
-                {timePatterns.timeOfDay.map((period, index) => (
-                  <tr key={index} className={period.volume === 'Very High' ? 'bg-healthcare-critical/10 dark:bg-healthcare-critical-dark/20' : ''}>
-                    <td className="px-3 py-2 text-sm dark:text-white">{period.period}</td>
-                    <td className="px-3 py-2 text-sm dark:text-white">{formatProcessDuration(period.avgTime)}</td>
-                    <td className="px-3 py-2 text-sm">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                        period.volume === 'Low' ? 'bg-healthcare-success/10 text-healthcare-success dark:bg-healthcare-success-dark/20 dark:text-healthcare-success-dark' :
-                        period.volume === 'Medium' ? 'bg-healthcare-info/10 text-healthcare-info dark:bg-healthcare-info-dark/20 dark:text-healthcare-info-dark' :
-                        period.volume === 'High' ? 'bg-healthcare-warning/10 text-healthcare-warning dark:bg-healthcare-warning-dark/20 dark:text-healthcare-warning-dark' :
-                        'bg-healthcare-critical/10 text-healthcare-critical dark:bg-healthcare-critical-dark/20 dark:text-healthcare-critical-dark'
-                      }`}>
-                        {period.volume}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
-        
-        <Panel isSubpanel={true} dropLightIntensity="medium" title="Day of Week Impact" className="bg-violet-50 dark:bg-violet-900/20">
-          {/* Chart container with proper styling according to standards */}
-          <div className="mt-2 p-4 bg-gray-900 rounded-lg">
-            {/* This is where a day of week chart would be rendered using the chart theme */}
-            <div className="text-center text-white text-sm mb-2">Day of Week Impact Chart</div>
-            <div className="text-xs text-gray-300 text-center">Using chartTheme for consistent styling</div>
-            {/* Chart would be rendered here with chartTheme applied */}
-          </div>
-          <div className="overflow-x-auto mt-3">
-            <table className="min-w-full divide-y divide-violet-200 dark:divide-violet-800">
-              <thead>
-                <tr>
-                  <th className="px-3 py-2 text-left text-xs font-medium text-violet-800 dark:text-violet-300 uppercase tracking-wider">Day</th>
-                  <th className="px-3 py-2 text-left text-xs font-medium text-violet-800 dark:text-violet-300 uppercase tracking-wider">Avg. Time</th>
-                  <th className="px-3 py-2 text-left text-xs font-medium text-violet-800 dark:text-violet-300 uppercase tracking-wider">Volume</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-violet-100 dark:divide-violet-800">
-                {timePatterns.dayOfWeek.map((day, index) => (
-                  <tr key={index}>
-                    <td className="px-3 py-2 text-sm dark:text-white">{day.day}</td>
-                    <td className="px-3 py-2 text-sm dark:text-white">{formatProcessDuration(day.avgTime)}</td>
-                    <td className="px-3 py-2 text-sm">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                        day.volume === 'Low' ? 'bg-healthcare-success/10 text-healthcare-success dark:bg-healthcare-success-dark/20 dark:text-healthcare-success-dark' :
-                        day.volume === 'Medium' ? 'bg-healthcare-info/10 text-healthcare-info dark:bg-healthcare-info-dark/20 dark:text-healthcare-info-dark' :
-                        'bg-healthcare-warning/10 text-healthcare-warning dark:bg-healthcare-warning-dark/20 dark:text-healthcare-warning-dark'
-                      }`}>
-                        {day.volume}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
-      </div>
-      
-      <Panel isSubpanel={true} dropLightIntensity="strong" title="Hospital Performance Comparison" className="mb-4 bg-healthcare-success/10 dark:bg-healthcare-success-dark/20">
-        {/* Chart container with proper styling according to standards */}
-        <div className="mt-2 p-4 bg-gray-900 rounded-lg mb-3">
-          {/* This is where a hospital comparison chart would be rendered using the chart theme */}
-          <div className="text-center text-white text-sm mb-2">Hospital Performance Comparison Chart</div>
-          <div className="text-xs text-gray-300 text-center">Using chartTheme for consistent styling</div>
-          {/* Chart would be rendered here with chartTheme applied */}
-        </div>
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-healthcare-success/20 dark:divide-healthcare-success-dark/30">
-            <thead>
-              <tr>
-                <th className="px-3 py-2 text-left text-xs font-medium text-healthcare-success dark:text-healthcare-success-dark uppercase tracking-wider">Hospital</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-healthcare-success dark:text-healthcare-success-dark uppercase tracking-wider">Bed Count</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-healthcare-success dark:text-healthcare-success-dark uppercase tracking-wider">Avg. Time</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-healthcare-success dark:text-healthcare-success-dark uppercase tracking-wider">Cases (24h)</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-healthcare-success dark:text-healthcare-success-dark uppercase tracking-wider">Top Source</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-healthcare-success/20 dark:divide-healthcare-success-dark/30">
-              {hospitals.map((hospital, index) => (
-                <tr key={index}>
-                  <td className="px-3 py-2 text-sm font-medium dark:text-white">{hospital.name}</td>
-                  <td className="px-3 py-2 text-sm dark:text-white">{hospital.bedCount}</td>
-                  <td className="px-3 py-2 text-sm dark:text-white">{formatProcessDuration(hospital.avgTime)}</td>
-                  <td className="px-3 py-2 text-sm dark:text-white">{hospital.caseCount}</td>
-                  <td className="px-3 py-2 text-sm dark:text-white">{hospital.topSource}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
-      
-      <Panel isSubpanel={true} dropLightIntensity="medium" title="Monthly Improvement Trends" className="bg-teal-50 dark:bg-teal-900/20">
-        <p className="text-sm mb-3 dark:text-white">Overall system improvement: <span className="font-semibold text-teal-600 dark:text-teal-400">{monthlyTrends.overallImprovement}</span> in bed assignment times over the past 12 months.</p>
-        
-        {/* Chart container with proper styling according to standards */}
-        <div className="mt-2 p-4 bg-gray-900 rounded-lg mb-3">
-          {/* This is where a monthly trends chart would be rendered using the chart theme */}
-          <div className="text-center text-white text-sm mb-2">Monthly Improvement Trends Chart</div>
-          <div className="text-xs text-gray-300 text-center">Using chartTheme for consistent styling</div>
-          {/* Chart would be rendered here with chartTheme applied */}
-        </div>
-        
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-teal-200 dark:divide-teal-800">
-            <thead>
-              <tr>
-                <th className="px-3 py-2 text-left text-xs font-medium text-teal-800 dark:text-teal-300 uppercase tracking-wider">Source</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-teal-800 dark:text-teal-300 uppercase tracking-wider">Improvement</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-teal-800 dark:text-teal-300 uppercase tracking-wider">Current Avg</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-teal-800 dark:text-teal-300 uppercase tracking-wider">Previous Avg</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-teal-100 dark:divide-teal-800">
-              {monthlyTrends.bySource.map((source, index) => (
-                <tr key={index}>
-                  <td className="px-3 py-2 text-sm font-medium dark:text-white">{source.source}</td>
-                  <td className="px-3 py-2 text-sm font-semibold text-teal-600 dark:text-teal-400">{source.improvement}</td>
-                  <td className="px-3 py-2 text-sm dark:text-white">{formatProcessDuration(source.current)}</td>
-                  <td className="px-3 py-2 text-sm text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{formatProcessDuration(source.previous)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
-    </div>
-  );
   
   // Create the Map dropdown for the header right section
   const mapDropdown = (
@@ -928,7 +757,6 @@ const VariantsViewPanel = () => {
       <div className="mt-4">
         {activeTab === 'summary' && renderSummaryTab()}
         {activeTab === 'outliers' && renderOutliersTab()}
-        {activeTab === 'statistics' && renderStatisticsTab()}
       </div>
     </Panel>
   );

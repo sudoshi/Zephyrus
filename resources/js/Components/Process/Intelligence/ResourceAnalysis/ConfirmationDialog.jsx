@@ -40,19 +40,19 @@ const ConfirmationDialog = ({
         return {
           icon: AlertTriangle,
           iconClass: 'text-healthcare-critical',
-          buttonClass: 'bg-healthcare-critical hover:bg-healthcare-critical-hover'
+          buttonClass: 'bg-healthcare-critical hover:opacity-90 dark:bg-healthcare-critical-dark'
         };
       case 'warning':
         return {
           icon: AlertTriangle,
           iconClass: 'text-healthcare-warning',
-          buttonClass: 'bg-healthcare-warning hover:bg-healthcare-warning-hover'
+          buttonClass: 'bg-healthcare-warning hover:opacity-90 dark:bg-healthcare-warning-dark'
         };
       default:
         return {
           icon: Check,
           iconClass: 'text-healthcare-success',
-          buttonClass: 'bg-healthcare-success hover:bg-healthcare-success-hover'
+          buttonClass: 'bg-healthcare-success hover:opacity-90 dark:bg-healthcare-success-dark'
         };
     }
   };

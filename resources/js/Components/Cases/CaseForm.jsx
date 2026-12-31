@@ -154,7 +154,7 @@ const CaseForm = ({ isOpen, onClose, onSubmit, initialData = null }) => {
                             type="text"
                             value={formData.patient_name}
                             onChange={(e) => handleInputChange('patient_name', e.target.value)}
-                            className="block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                            className="block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm sm:text-sm"
                             required
                         />
                     </div>
@@ -167,7 +167,7 @@ const CaseForm = ({ isOpen, onClose, onSubmit, initialData = null }) => {
                             type="text"
                             value={formData.mrn}
                             onChange={(e) => handleInputChange('mrn', e.target.value)}
-                            className="block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                            className="block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm sm:text-sm"
                             required
                         />
                     </div>
@@ -194,7 +194,7 @@ const CaseForm = ({ isOpen, onClose, onSubmit, initialData = null }) => {
                             type="text"
                             value={formData.procedure_name}
                             onChange={(e) => handleInputChange('procedure_name', e.target.value)}
-                            className="block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                            className="block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm sm:text-sm"
                             required
                         />
                     </div>
@@ -235,7 +235,7 @@ const CaseForm = ({ isOpen, onClose, onSubmit, initialData = null }) => {
                             type="date"
                             value={formData.surgery_date}
                             onChange={(e) => handleInputChange('surgery_date', e.target.value)}
-                            className="block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                            className="block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm sm:text-sm"
                             required
                         />
                     </div>
@@ -248,7 +248,7 @@ const CaseForm = ({ isOpen, onClose, onSubmit, initialData = null }) => {
                             type="time"
                             value={formData.scheduled_start_time}
                             onChange={(e) => handleInputChange('scheduled_start_time', e.target.value)}
-                            className="block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                            className="block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm sm:text-sm"
                             required
                         />
                     </div>
@@ -267,7 +267,7 @@ const CaseForm = ({ isOpen, onClose, onSubmit, initialData = null }) => {
                                     value={durationParts.hours}
                                     onChange={(e) => handleDurationPartChange('hours', e.target.value)}
                                     aria-label="Estimated duration hours"
-                                    className="mt-1 block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                                    className="mt-1 block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm sm:text-sm"
                                     required
                                 />
                             </label>
@@ -281,7 +281,7 @@ const CaseForm = ({ isOpen, onClose, onSubmit, initialData = null }) => {
                                     value={durationParts.minutes}
                                     onChange={(e) => handleDurationPartChange('minutes', e.target.value)}
                                     aria-label="Estimated duration minutes"
-                                    className="mt-1 block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                                    className="mt-1 block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm sm:text-sm"
                                     required
                                 />
                             </label>
@@ -343,7 +343,7 @@ const CaseForm = ({ isOpen, onClose, onSubmit, initialData = null }) => {
                             value={formData.notes}
                             onChange={(e) => handleInputChange('notes', e.target.value)}
                             rows={3}
-                            className="block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                            className="block w-full rounded-md border-healthcare-border dark:border-healthcare-border-dark shadow-sm sm:text-sm"
                         />
                     </div>
                 </div>

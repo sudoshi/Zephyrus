@@ -29,7 +29,7 @@ function ReferenceActivityNode({ data, selected }: NodeProps<ReferenceProcessNod
     <div
       style={{ width: 216, minHeight: 92 }}
       className={`rounded-md border px-3 py-2.5 shadow-sm ${KIND_STYLE[data.kind]} ${
-        selected ? 'ring-2 ring-healthcare-gold ring-offset-2 dark:ring-offset-healthcare-background-dark' : ''
+        selected ? 'ring-2 ring-healthcare-primary ring-offset-2 dark:ring-healthcare-primary-dark dark:ring-offset-healthcare-background-dark' : ''
       }`}
     >
       <Handle type="target" position={Position.Left} className="!h-2 !w-2 !border-0 !bg-healthcare-border-dark" />

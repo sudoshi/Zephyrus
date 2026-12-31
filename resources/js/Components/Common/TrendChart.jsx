@@ -31,7 +31,7 @@ const TrendChart = ({
     tooltip = {
         formatter: (value) => value
     },
-    colors = ['#4F46E5', '#10B981', '#F59E0B', '#EF4444']
+    colors = ['var(--chart-1)', 'var(--chart-5)', 'var(--chart-6)', 'var(--chart-2)']
 }) => {
     return (
         <Card>
