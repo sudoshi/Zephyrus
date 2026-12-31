@@ -187,7 +187,20 @@ class SummitReconciliationTest extends TestCase
         $this->seed(StaffingReferenceSeeder::class);
         $this->travelTo(Carbon::parse('2026-12-30T17:15:00Z'));
         $this->seed(CommandCenterDemoSeeder::class);
+
+        // The browser fixture stops here. Its first census must already
+        // reflect the active visits in treatment, before the tuning pass.
+        $edUnit = Unit::where('type', 'ed')->where('is_deleted', false)->sole();
+        $inTreatment = DB::table('prod.ed_visits')->where('is_deleted', false)
+            ->whereNull('departed_at')->where('provider_seen_at', '<=', now())->count();
+        $this->assertGreaterThan(0, $inTreatment);
+        $snapshot = CensusSnapshot::where('unit_id', $edUnit->unit_id)->latest('captured_at')->firstOrFail();
+        $this->assertSame($inTreatment, $snapshot->occupied);
+        $this->assertSame(50 - $inTreatment, $snapshot->available);
+        $this->assertSame($inTreatment, app(ResourceManagementService::class)->build()['summary']['occupancy']['occupied']);
+
         $this->seed(DemoTuningSeeder::class);
+        $this->assertSame($inTreatment, app(ResourceManagementService::class)->build()['summary']['occupancy']['occupied']);
         $rooms = app(RoomStatusService::class)->build();
         $cases = app(CaseManagementService::class)->getData();
         $this->assertSame($rooms['operatingDay'], $cases['operatingDay']);

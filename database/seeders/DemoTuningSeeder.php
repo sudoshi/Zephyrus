@@ -45,7 +45,6 @@ class DemoTuningSeeder extends Seeder
         $this->reconcileStrayEncounters();
         $this->populateOccupancy();
         $this->rollAdmissions();
-        $this->assignEdBays();
         $this->captureCensus();
         $this->refreshSlas();
         $this->staffingToday();
@@ -210,6 +209,10 @@ class DemoTuningSeeder extends Seeder
 
     public function captureCensus(): void
     {
+        // CommandCenterDemoSeeder can publish a census without running
+        // the rest of the tuning pass. Count the same bays on either path.
+        $this->assignEdBays();
+
         // Keep the refresh second. Rounding down can let an older snapshot
         // from this minute outrank the finalized bay assignments.
         $cutoff = now()->startOfSecond();
