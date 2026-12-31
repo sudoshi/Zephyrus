@@ -64,6 +64,9 @@ Zephyrus divides administrative authority into focused least-privilege roles so 
 3. **Super administrator boundary:** Only a super administrator can assign the super administrator role. When an identity administrator edits a user's profile without the manage privileges permission, the user's current role is preserved automatically.
 4. **Administrator role scope:** Accounts holding the standard **Administrator** role can manage enterprise setup (including roster imports and Hospital Branding), operate and govern the integration control plane, and manage data protection and stewardship in addition to core administration, identity, cockpit thresholds, and AI governance.
 
+### Error Pages & Getting Back Safely
+When staff encounter an access denial (403), missing or disabled page (404), expired session (419), rate limit (429), unexpected error (500), or maintenance notice (503), Zephyrus shows a self-contained error page in the hospital's light or dark theme with a direct button back (**"Go to the Command Center"**, or **"Sign in"** when a session expires).
+
 ---
 
 ## Tasks by Domain

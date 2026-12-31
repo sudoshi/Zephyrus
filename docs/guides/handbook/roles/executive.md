@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Hospital executives (COO, CNO, CMO, VP of Operations) and read-only operational observers.  
 **Scope:** Staff desktop web application and executive wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** **Cockpit and Decision Queue** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
+**Status:** **Cockpit, Decision Queue, and Staffing Office** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -72,7 +72,8 @@ Hospital executives and read-only observers work primarily at the **Cockpit** an
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Review transport & staffing posture** *(Transport Analytics — Study > Analytics; Staffing Office — Workspaces > Staffing)* | Are transport response times or nursing coverage gaps constraining hospital throughput? | Your staff sign-in. Uses live hospital records (rehearsal environments label synthetic staffing assumptions). | `screens pending redesign` |
+| **Review Staffing Office posture** *(Staffing Office — Workspaces > Staffing)* | Which units have shift staffing gaps or open requests, and are shift requirements recorded? | Your staff sign-in. Uses live hospital records (reads "Unknown" when shift requirements are absent; gaps and open requests appear above the reference workforce roster; rehearsal environments label synthetic assumptions). | `Walkthrough ready (screenshots held)` |
+| **Review Transport Analytics** *(Transport Analytics — Study > Analytics)* | How are transport response times and completion times trending across the hospital? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 ### 6. Ancillary
 *Technical details: [Capability Reference §6](../capability-reference.md#6-ancillary-radiology-laboratory-pharmacy-and-evs)*
@@ -101,4 +102,4 @@ Hospital executives and read-only observers work primarily at the **Cockpit** an
 
 ## Methods & Operational Notes
 
-Executive summaries and trend screens draw on IHI RTDC, NEDOCS, AACD surgical metrics, CMS length-of-stay and HCAHPS quality standards, Surviving Sepsis Campaign and WHO hand-hygiene bundle indicators, and object-centric process intelligence. Full citations are listed in [Capability Reference §12](../capability-reference.md#12-clinical--operational-methods-and-citations).
+Executive summaries and trend screens draw on IHI RTDC, NEDOCS, AACD surgical metrics, CMS length-of-stay and HCAHPS quality standards, Surviving Sepsis Campaign and WHO hand-hygiene bundle indicators, and object-centric process intelligence. All charts inherit the Zephyrus light/dark theme with readable 12px minimum text, and elapsed durations past a minute show hours and minutes only (never seconds). Full citations are listed in [Capability Reference §12](../capability-reference.md#12-clinical--operational-methods-and-citations).

@@ -46,18 +46,25 @@ Delivered the screen-independent documentation foundation per lead assignment (s
 - Excluded open/unmerged draft PRs (#149, #150, #152, #153, #154) and held all screenshots until the remaining domains merge.
 - **Not yet verified interactively:** Live browser walkthroughs and screenshots on merged screens are deferred until remaining domains merge; all entries are statically verified against merged code at `4116d1be`.
 
+### Merged Main Pass 2 (2026-12-30/31 — PRs #149, #150, #152, #153, #154, #155 at `24cbde7e`)
+- Merged `origin/main` (`24cbde7e`) cleanly into `docs/staff-handbook-foundation` (normal merge, no force-push) and read all merged source diffs directly.
+- Documented **OR Utilization Forecast (#149)** (95% `"Prediction Range"` interval replacing confidence score, percentage-point trend vs. last recorded month, trend-based bottleneck risk) and **Perioperative Cancelled Cases (#155)** (cancelled cases are never shown on Room Status or Case Management and never replayed from their schedule).
+- Documented **Transport & Staffing Office (#150)** (forward action verbs first — `Dispatch`, `Start en route`, `Complete` — stopping outcomes behind `"Stop or escalate"` disclosure; empty live lists never offer sample creation; Transport Resources planning-figure disclosure; Transfers demonstration-network disclosure; Staffing Office `"Unknown"` when shift requirements are absent and work-above-roster ordering).
+- Documented **Ancillary Workspaces (#154)** (Blood Bank Readiness `"Needs action"` grouping with expandable `"Ready"` and `"No blood requirement"` lists; durations in hours and minutes across Lab/Radiology/Pharmacy; plain-word filter labels like `"STAT"`, `"First dose"`, `"ED"`, `"OR gate"`), **Error Pages (#152)** (themed self-contained 403/404/419/429/500/503 pages with direct return link), and **Chart Theme & 12px Floor (#153)**.
+- **Not yet verified interactively:** Live browser walkthroughs, seeded-data rendering, and screenshots remain held until the remaining domains merge; all entries are statically verified against merged code at `24cbde7e`.
+
 ---
 
 ## Per-Domain Phase 2 Walkthrough Tracker
 
 | # | Domain | Phase 2 UI Merged? | Role Handbooks Updated | Screenshots & Browser Verification |
 |---:|---|---|---|---|
-| 1 | Cockpit | Merged (#141) | All 8 role handbooks (Cockpit & Decision Queue) | Held until remaining domains merge; Executive Brief & Eddy dock `screens pending redesign` |
+| 1 | Cockpit | Merged (#141, #152) | All 8 role handbooks (Cockpit, Decision Queue, Error Pages) | Held until remaining domains merge; Executive Brief & Eddy dock `screens pending redesign` |
 | 2 | Capacity | Merged (#143) | Charge Nurse, Bed Manager, Perioperative Manager, Emergency Lead, Transport & Staffing, Ancillary Leads | Held until remaining domains merge; Bed Tracking, Flow 4D, Virtual Rounds, Forecasts & Trends `screens pending redesign` |
-| 3 | Perioperative | Merged (#145, #151) | Perioperative Manager, Bed Manager | Held until remaining domains merge; Forecasts & Analytics `screens pending redesign` |
+| 3 | Perioperative | Merged (#145, #149, #151, #155) | Perioperative Manager, Bed Manager | Held until remaining domains merge; Demand Analysis, OR Resource Planning & Analytics `screens pending redesign` |
 | 4 | Emergency | Merged (#147) | Emergency Lead, Bed Manager | Held until remaining domains merge; Resource Management, Flow 4D, Predictions & Analytics `screens pending redesign` |
-| 5 | Transport and Staffing | Pending | — | `screens pending redesign` |
-| 6 | Ancillary | Pending | — | `screens pending redesign` |
+| 5 | Transport and Staffing | Merged (#150) | Transport & Staffing, Charge Nurse, Bed Manager, Perioperative Manager, Emergency Lead, Executive | Held until remaining domains merge; Transport Analytics & Staffing Alignment `screens pending redesign` |
+| 6 | Ancillary | Merged (#154) | Ancillary Leads, Charge Nurse, Perioperative Manager, Emergency Lead | Held until remaining domains merge; Modality Utilization & Study TAT analytics `screens pending redesign` |
 | 7 | Home and Patient Messages | Pending | — | `screens pending redesign` |
 | 8 | Analysis and Improvement | Pending | — | `screens pending redesign` |
 | 9 | Administration | Partial (#140 Branding, #144 Admin Access) | Administrator | Held until remaining domains merge; remaining Admin screens `screens pending redesign` |

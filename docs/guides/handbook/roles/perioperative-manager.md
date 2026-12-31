@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Perioperative managers, operating room board runners, and operating room nurses.  
 **Scope:** Staff desktop web application and surgical suite wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** **Cockpit, Decision Queue, Capacity Huddles, and Perioperative (Room Status, Case Management, Block Schedule)** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
+**Status:** **Cockpit, Decision Queue, Capacity Huddles, Perioperative (Room Status, Case Management, Block Schedule, Utilization Forecast), Transport & Staffing Office, and Blood Bank / Lab** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -35,9 +35,9 @@ Perioperative leaders and OR nursing coordinators use Zephyrus to run live opera
 
 ---
 
-## Ready Now: Perioperative (Room Status, Case Management, and Block Schedule)
+## Ready Now: Perioperative (Room Status, Case Management, Block Schedule, and Utilization Forecast)
 
-> **Important note on timing:** Both **Room Status** and **Case Management** are a **labelled simulation replayed against the time of day**. They read one shared clock from the seeded operating day so both boards always agree on which rooms are in use, each case's phase, and any overrun. When a scheduled case has no recorded room times yet, both boards replay it from its scheduled start time and duration, and **Room Status** shows **"Procedure not recorded"** for that case.
+> **Important note on timing:** Both **Room Status** and **Case Management** are a **labelled simulation replayed against the time of day**. They read one shared clock from the seeded operating day so both boards always agree on which rooms are in use, each case's phase, and any overrun. When a scheduled case has no recorded room times yet, both boards replay it from its scheduled start time and duration, and **Room Status** shows **"Procedure not recorded"** for that case. **Cancelled cases are not shown on either board and are never replayed from their schedule.**
 
 ### Running Room Status
 1. Open **Room Status** under **Workspaces > Perioperative**. Use the **Room status** selector (*All statuses*, *In progress*, *Running over*, *Turnover*, *Open*) to focus the list, or select **Refresh** to pull the latest snapshot.
@@ -56,6 +56,14 @@ Perioperative leaders and OR nursing coordinators use Zephyrus to run live opera
 2. Check **Block time** summary tiles (*Total blocks*, *Utilization*, *Below 70% used*, *90% or more used* — these count recorded utilization rather than block releases or requests).
 3. Start with **"Blocks to review"**, which ranks block holders with recorded days below 70% used (most low days first).
 4. Scroll to the **Block calendar**, where each room with a single consistent holder names that holder once on the row; future days read **"Upcoming"** and missing historical days read **"Not recorded"**.
+
+### Reading OR Utilization Forecast
+1. Open **Utilization Forecast** under **Workspaces > Perioperative** and choose your forecast horizon.
+2. Check **Predicted Utilization** (with change stated in percentage points against the last recorded month), **Prediction Range** (the forecast's 95% interval — a wider range means a less certain forecast; no single confidence score is shown), **Projected Case Volume**, and **Bottleneck Risk** (derived from predicted utilization and its trend).
+
+### Checking Pre-Op Blood Bank, Labs & Patient Transport
+- **Blood Bank Readiness** *(Workspaces > Laboratory)*: With no gate-state filter set, leads with **"Needs action"** (cases blocked on blood products, active MTP, or unknown required readiness), followed by expandable **"Ready"** and **"No blood requirement"** lists; countdowns read in hours and minutes (for example, *"2 hr 15 min to start"*), and filter labels read plainly (such as **"OR gate"** and **"STAT"**).
+- **Transport Requests & Staffing Office** *(Workspaces > Transport, Staffing)*: Transport moves show the next forward action verb first (stopping outcomes sit behind **"Stop or escalate"**); Staffing Office places gaps and open requests above the reference roster and reads **"Unknown"** when current-shift requirements are not recorded.
 
 ---
 
@@ -84,10 +92,11 @@ Perioperative leaders and OR nursing coordinators use Zephyrus to run live opera
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Run the OR Room Status board** *(Room Status — Workspaces > Perioperative)* | Which operating rooms are running over, in progress, in turnover, or open right now, and what is the next case? | Your staff sign-in. **Labelled simulation replayed against the time of day** (shares one clock with Case Management); scheduled cases with no recorded room times replay from the schedule and display "Procedure not recorded". | `Walkthrough ready (screenshots held)` |
+| **Run the OR Room Status board** *(Room Status — Workspaces > Perioperative)* | Which operating rooms are running over, in progress, in turnover, or open right now, and what is the next case? | Your staff sign-in. **Labelled simulation replayed against the time of day** (shares one clock with Case Management); scheduled cases with no recorded room times replay from the schedule and display "Procedure not recorded"; cancelled cases are not shown. | `Walkthrough ready (screenshots held)` |
 | **Review the surgical Block Schedule** *(Block Schedule — Workspaces > Perioperative)* | Which block holders have days below 70% used, and how are upcoming blocks allocated by room? | Your staff sign-in. Uses live hospital records (future blocks read "Upcoming"; unrecorded historical blocks read "Not recorded"). | `Walkthrough ready (screenshots held)` |
-| **Track & manage surgical cases** *(Case Management — Workspaces > Perioperative)* | Which cases are Not yet in room, In room, or Out of room today? | Your staff sign-in; editing cases needs the operating room case editing permission. **Labelled simulation replayed against the time of day** on the same shared clock as Room Status; cases without recorded room times replay from their schedule. | `Walkthrough ready (screenshots held)` |
-| **Forecast OR utilization, demand & resources** *(Utilization Forecast, Demand Analysis, and OR Resource Planning — Workspaces > Perioperative)* | What surgical volume, room utilization, and staffing demand are projected over the coming window? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
+| **Track & manage surgical cases** *(Case Management — Workspaces > Perioperative)* | Which cases are Not yet in room, In room, or Out of room today? | Your staff sign-in; editing cases needs the operating room case editing permission. **Labelled simulation replayed against the time of day** on the same shared clock as Room Status; cases without recorded room times replay from their schedule; cancelled cases are not shown. | `Walkthrough ready (screenshots held)` |
+| **Review OR Utilization Forecast** *(Utilization Forecast — Workspaces > Perioperative)* | What OR utilization, 95% prediction range, case volume, and bottleneck risk are projected? | Your staff sign-in. Uses live hospital records (shows the 95% Prediction Range instead of a confidence score). | `Walkthrough ready (screenshots held)` |
+| **Review OR Demand Analysis & OR Resource Planning** *(Demand Analysis and OR Resource Planning — Workspaces > Perioperative)* | What surgical demand and staffing/resource needs are projected over the coming window? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 | **Review block, OR & prime-time utilization** *(Block Utilization, OR Utilization, and Primetime Utilization — Study > Analytics)* | Which surgical services consistently under- or over-utilize allocated block and prime-time hours? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 | **Analyze room-running & turnover times** *(Room Running and Turnover Times — Study > Analytics)* | What are our median versus mean room turnover times and late room-running patterns? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
@@ -96,15 +105,15 @@ Perioperative leaders and OR nursing coordinators use Zephyrus to run live opera
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Request pre-op & post-op patient transport** *(Requests and Inpatient — Workspaces > Transport)* | How do we bring patients to pre-op holding or move PACU patients to inpatient units? | Your staff sign-in; creating requests needs the transport request permission. Uses live hospital records. | `screens pending redesign` |
-| **Check perioperative staffing coverage** *(Staffing Office — Workspaces > Staffing)* | Are OR and PACU nursing and technologist shift slots covered? | Your staff sign-in. Uses live hospital records (rehearsal environments label synthetic workforce assumptions). | `screens pending redesign` |
+| **Request pre-op & post-op patient transport** *(Requests and Inpatient — Workspaces > Transport)* | How do we bring patients to pre-op holding or move PACU patients to inpatient units? | Your staff sign-in; creating requests needs the transport request permission. Uses live hospital records (next forward step first; stopping outcomes behind "Stop or escalate"). | `Walkthrough ready (screenshots held)` |
+| **Check perioperative staffing coverage** *(Staffing Office — Workspaces > Staffing)* | Are OR and PACU nursing and technologist shift slots covered? | Your staff sign-in. Uses live hospital records (reads "Unknown" when shift requirements are absent; gaps sit above the reference roster; rehearsal environments label synthetic workforce assumptions). | `Walkthrough ready (screenshots held)` |
 
 ### 6. Ancillary
 *Technical details: [Capability Reference §6](../capability-reference.md#6-ancillary-radiology-laboratory-pharmacy-and-evs)*
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Confirm Blood Bank & pre-op lab readiness** *(Blood Bank Readiness and Decision-Pending Results — Workspaces > Laboratory)* | Are crossmatched blood products and pre-op lab results ready before incision? | Your staff sign-in; patient-level details need the ancillary patient detail permission. Uses live records (morning lab readiness includes an optional labeled planning model). | `screens pending redesign` |
+| **Confirm Blood Bank & pre-op lab readiness** *(Blood Bank Readiness and Decision-Pending Results — Workspaces > Laboratory)* | Which surgical cases need blood action before start, and are pre-op lab results ready? | Your staff sign-in; patient-level details need the ancillary patient detail permission. Blood Bank leads with "Needs action" above expandable "Ready" and "No blood requirement" groups; durations read in hours and minutes with plain-word labels like "OR gate" and "STAT" (morning lab readiness includes an optional labeled planning model). | `Walkthrough ready (screenshots held)` |
 | **Review Interventional Radiology utilization** *(IR Suite Utilization — Study > Analytics)* | How is Interventional Radiology suite demand interacting with procedural scheduling? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 ### 8. Analysis and Improvement

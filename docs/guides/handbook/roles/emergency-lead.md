@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Emergency Department charge nurses, triage nurses, and emergency physicians.  
 **Scope:** Staff desktop web application and ED charge wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** **Cockpit, Decision Queue, Capacity (Bed Placement & Global Huddle), and Emergency (Triage & Treatment)** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
+**Status:** **Cockpit, Decision Queue, Capacity (Bed Placement & Global Huddle), Emergency (Triage & Treatment), Transport, and Ancillary boards** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -48,8 +48,10 @@ Emergency Department leaders use Zephyrus to track live crowding (NEDOCS), triag
 2. The **Active Treatment Board** opens directly on **"Needs action"** — patients who already have a disposition set (boarding, admit decision, transfer, or discharge ready) or who have a fresh imaging, laboratory, or medication readiness blocker.
 3. Use the counted filter buttons — **"Needs action"**, **"No blocker"**, and **"All"** — to check everyone else in treatment with one click.
 
-### Coordinating Downstream Beds (Capacity)
-- Open **Bed Placement** or **Global Huddle** (*Hospital Bed Meeting*) under **Workspaces > Capacity** to see longest-waiting ED bed requests, ranked safe beds, and which inpatient units are short of beds by 2 pm.
+### Coordinating Downstream Beds, Transport & STAT Ancillary
+- **Bed Placement & Global Huddle** *(Workspaces > Capacity)*: Review longest-waiting ED bed requests, ranked safe beds, and which inpatient units are short of beds by 2 pm.
+- **Transport Requests, EMS & Transfers** *(Workspaces > Transport)*: Active moves show the next forward action verb first (stopping outcomes sit behind **"Stop or escalate"**); **Transfers** clearly labels its regional optimization network as a demonstration network of seeded examples.
+- **STAT Imaging, Labs, Blood Bank & Pharmacy** *(Workspaces > Radiology, Laboratory, Pharmacy)*: All ages, lags, and timers display in hours and minutes (for example, *"14 hr 22 min"*), filter labels read as plain words (**"STAT"**, **"ED"**, **"First dose"**, **"OR gate"**), and **Blood Bank Readiness** leads with **"Needs action"** cases before expandable **"Ready"** and **"No blood requirement"** lists.
 
 ---
 
@@ -90,16 +92,16 @@ Emergency Department leaders use Zephyrus to track live crowding (NEDOCS), triag
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Request ED transport & monitor EMS / transfers** *(Requests, EMS, and Transfers — Workspaces > Transport)* | How do I call imaging or admission transport, or review inbound EMS and outgoing transfers? | Your staff sign-in; creating requests needs the transport request permission. Uses live records except Transfers, which currently uses a simulated regional facility network. | `screens pending redesign` |
+| **Request ED transport & monitor EMS / transfers** *(Requests, EMS, and Transfers — Workspaces > Transport)* | How do I call imaging or admission transport, or review inbound EMS and outgoing transfers? | Your staff sign-in; creating requests needs the transport request permission. Forward action verbs appear first; stopping outcomes sit behind "Stop or escalate". Uses live records except Transfers, which explicitly labels its regional optimization panel as a demonstration network. | `Walkthrough ready (screenshots held)` |
 
 ### 6. Ancillary
 *Technical details: [Capability Reference §6](../capability-reference.md#6-ancillary-radiology-laboratory-pharmacy-and-evs)*
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Track STAT imaging & critical reads** *(Imaging Flow Board and Reads & Results — Workspaces > Radiology)* | Which ED imaging studies are approaching turnaround limits or waiting on radiologist reads? | Your staff sign-in; patient details need the ancillary patient detail permission and raising barriers needs the ancillary barriers permission. Uses live hospital records. | `screens pending redesign` |
-| **Track STAT labs & blood readiness** *(Laboratory Flow Board, Decision-Pending Results, and Blood Bank Readiness — Workspaces > Laboratory)* | Which ED specimens or pending results are delaying disposition? | Your staff sign-in (ancillary patient detail / barriers permissions for patient detail and barrier actions). Uses live records (morning lab readiness includes an optional labeled planning model). | `screens pending redesign` |
-| **Check ED medication flow** *(Medication Flow Board and Dispense & Delivery — Workspaces > Pharmacy)* | Are urgent first-dose or discharge medications backed up in pharmacy? | Your staff sign-in (ancillary patient detail permission for patient detail). Uses live records (Dispense & Delivery includes an optional labeled stockout forecast). | `screens pending redesign` |
+| **Track STAT imaging & critical reads** *(Imaging Flow Board and Reads & Results — Workspaces > Radiology)* | Which ED imaging studies are approaching turnaround limits or waiting on radiologist reads? | Your staff sign-in; patient details need the ancillary patient detail permission and raising barriers needs the ancillary barriers permission. Uses live hospital records (durations in hours and minutes; plain-word filter labels like "STAT" and "ED"). | `Walkthrough ready (screenshots held)` |
+| **Track STAT labs & blood readiness** *(Laboratory Flow Board, Decision-Pending Results, and Blood Bank Readiness — Workspaces > Laboratory)* | Which ED specimens, pending results, or blood-product gates are delaying disposition? | Your staff sign-in (ancillary patient detail / barriers permissions for patient detail and barrier actions). Blood Bank leads with "Needs action"; durations read in hours and minutes with plain-word filter labels (morning lab readiness includes an optional labeled planning model). | `Walkthrough ready (screenshots held)` |
+| **Check ED medication flow** *(Medication Flow Board and Dispense & Delivery — Workspaces > Pharmacy)* | Are urgent first-dose or discharge medications backed up in pharmacy? | Your staff sign-in (ancillary patient detail permission for patient detail). Uses live records (durations in hours and minutes; plain-word labels like "STAT" and "First dose"; Dispense & Delivery includes an optional labeled stockout forecast). | `Walkthrough ready (screenshots held)` |
 
 ### 7. Home and Patient Messages
 *Technical details: [Capability Reference §7](../capability-reference.md#7-home-and-patient-messages)*

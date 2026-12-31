@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Transport dispatchers, transfer center coordinators, transport operations leads, and staffing office coordinators.  
 **Scope:** Staff desktop web application and dispatch or staffing-office wall displays. Transporter mobile workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** **Cockpit, Decision Queue, and Hospital Bed Meeting (Global Huddle)** walkthroughs ready below *(screenshots held until remaining domains merge)*; Transport, Staffing, and remaining screens are **`screens pending redesign`**.  
+**Status:** **Cockpit, Decision Queue, Hospital Bed Meeting (Global Huddle), Transport worklists/Dispatch/Resources/Transfers, and Staffing Office** walkthroughs ready below *(screenshots held until remaining domains merge)*; Transport Analytics, Staffing Alignment, and remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -40,6 +40,25 @@ This guide supports two closely linked logistics teams:
 
 ---
 
+## Ready Now: Transport Operations and Staffing Office
+
+### Working Transport Queues & Dispatch
+1. Open **Requests**, **Dispatch**, **Inpatient**, **Transfers**, **Discharge**, **EMS**, or **Care Transitions** under **Workspaces > Transport**.
+2. Every active request row puts the **next forward step first** as a clear action verb — **Dispatch**, **Arrive at pickup**, **Patient ready**, **Pick up**, **Start en route**, **Arrive at destination**, **Start handoff**, **Structured handoff**, or **Complete** — alongside its due time in hours and minutes.
+3. Outcomes that interrupt or end a move (**Patient not ready…**, **Escalate…**, **Mark failed…**, and **Cancel request…**) sit behind the **"Stop or escalate"** disclosure so they never sit right beside the next forward step; each prompts for a reason.
+4. On a live feed, an empty worklist reads **"No active transport requests"** (`New requests appear here as they are raised.`). The **"Create sample request (demo)"** button appears only on synthetic demonstration data.
+
+### Checking Transport Resources & Interfacility Transfers
+- **Transport Resources** *(Workspaces > Transport)*: Under **Internal Resources**, note the explicit label that capacity is a **configured planning figure, not a live count** — only busy counts come from active assignments.
+- **Interfacility Transfers** *(Workspaces > Transport)*: Below the live transfer worklist, **Regional Transfer Optimization** displays an explicit notice: **"Demonstration network. Facilities, open beds and scores are seeded examples, not a live regional feed."**
+
+### Operating the Staffing Office
+1. Open **Staffing Office** under **Workspaces > Staffing**.
+2. Review the top tiles: **Coverage**, **Units at risk**, **Gap headcount**, and **Open requests**. When no current-shift staffing requirements are recorded, **Coverage**, **Units at risk**, and **Gap headcount** all read **"Unknown"** rather than zero.
+3. Work operational priorities from the top down: **units at risk** and the **gap-mitigation / open-request queue** appear first, with the reference workforce roster below.
+
+---
+
 ## Tasks by Domain
 
 ### 1. Cockpit
@@ -64,13 +83,13 @@ This guide supports two closely linked logistics teams:
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Intake & triage Transport Requests** *(Requests — Workspaces > Transport)* | What new patient move requests have arrived and what priority or equipment do they need? | Your staff sign-in; creating or editing requests needs the transport request permission. Uses live hospital records. | `screens pending redesign` |
-| **Run the Transport Dispatch Board** *(Dispatch — Workspaces > Transport)* | Which transporter or team should take the next job, and which active runs are overdue? | Your staff sign-in; dispatching needs the transport dispatch permission and updating job progress needs the transport progress permission. Uses live hospital records. | `screens pending redesign` |
-| **Work Inpatient, Discharge, EMS & Care Transitions queues** *(Inpatient, Discharge, EMS, and Care Transitions — Workspaces > Transport)* | How are specialized transport queues moving across internal transfers, discharges, EMS, and post-acute handoffs? | Your staff sign-in (changes require the matching transport request, dispatch, or progress permission). Uses live hospital records. | `screens pending redesign` |
-| **Coordinate Inter-Facility Transfers** *(Transfers — Workspaces > Transport)* | What regional transfer requests and hospital diversion states affect sending or receiving patients? | Your staff sign-in (changes require transport permissions). Currently uses a simulated regional hospital network and diversion scenarios. | `screens pending redesign` |
-| **Check Transport Resources** *(Transport Resources — Workspaces > Transport)* | How many transport staff and vendor units are available versus actively assigned? | Your staff sign-in. Uses a configured baseline team count minus live active assignments. | `screens pending redesign` |
+| **Intake & triage Transport Requests** *(Requests — Workspaces > Transport)* | What new patient move requests have arrived and what priority or equipment do they need? | Your staff sign-in; creating or editing requests needs the transport request permission. Forward action verbs appear first; stopping outcomes sit behind "Stop or escalate". Uses live hospital records ("Create sample request (demo)" appears only on demonstration data). | `Walkthrough ready (screenshots held)` |
+| **Run the Transport Dispatch Board** *(Dispatch — Workspaces > Transport)* | Which transporter or team should take the next job, and what is the next step for each active run? | Your staff sign-in; dispatching needs the transport dispatch permission and updating job progress needs the transport progress permission. Forward verbs (Dispatch, Start en route, Complete) appear first; stopping outcomes sit behind "Stop or escalate". Uses live hospital records. | `Walkthrough ready (screenshots held)` |
+| **Work Inpatient, Discharge, EMS & Care Transitions queues** *(Inpatient, Discharge, EMS, and Care Transitions — Workspaces > Transport)* | How are specialized transport queues moving across internal transfers, discharges, EMS, and post-acute handoffs? | Your staff sign-in (changes require the matching transport request, dispatch, or progress permission). Forward verbs appear first; stopping outcomes sit behind "Stop or escalate". Uses live hospital records. | `Walkthrough ready (screenshots held)` |
+| **Coordinate Inter-Facility Transfers** *(Transfers — Workspaces > Transport)* | What transfer requests are active, and how does the demonstration regional panel score destinations? | Your staff sign-in (changes require transport permissions). Transfer worklist uses live records; Regional Transfer Optimization is explicitly labeled a demonstration network of seeded examples. | `Walkthrough ready (screenshots held)` |
+| **Check Transport Resources** *(Transport Resources — Workspaces > Transport)* | How many transport teams and vendor units are busy versus configured planning capacity? | Your staff sign-in. Explicitly labeled as a configured planning figure (not a live count), with busy counted from active assignments. | `Walkthrough ready (screenshots held)` |
 | **Review Transport Analytics** *(Transport Analytics — Study > Analytics)* | What are our response times, completion times, and peak demand windows by origin and destination? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
-| **Operate the Staffing Office** *(Staffing Office — Workspaces > Staffing)* | Which units have open clinical shifts, acuity-weighted deficits, or pending float requests? | Your staff sign-in; filling or updating shifts needs the staffing operations permission. Uses live hospital records (rehearsal environments label synthetic workforce assumptions). | `screens pending redesign` |
+| **Operate the Staffing Office** *(Staffing Office — Workspaces > Staffing)* | Which units are at risk, what open staffing requests need fulfillment, and are shift requirements recorded? | Your staff sign-in; filling or updating shifts needs the staffing operations permission. Reads "Unknown" when shift requirements are absent; gaps and open requests sit above the reference workforce roster (rehearsal environments label synthetic workforce assumptions). | `Walkthrough ready (screenshots held)` |
 | **Review Staffing Alignment Administration** *(Staffing Alignment — Workspaces > Staffing)* | How are imported staff rosters aligned to hospital units and roles? | Needs the manage enterprise setup permission (typically held by enterprise or facility administrators). Uses live hospital records. | `screens pending redesign` |
 
 ### 7. Home and Patient Messages

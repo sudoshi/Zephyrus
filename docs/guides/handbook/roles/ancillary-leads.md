@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Radiology leads, radiologists, imaging technologists, sonographers, medical laboratory scientists, pharmacists, pharmacy technicians, and process improvement leads (plus a mobile-only cross-reference for Environmental Services).  
 **Scope:** Staff desktop web application and department wall displays. Environmental Services bed-cleaning workflows run in the separate Hummingbird mobile app, and patient-facing apps (Nightingale) are separate products.  
-**Status:** **Cockpit, Decision Queue, and Capacity Huddle / Discharge Priorities** walkthroughs ready below *(screenshots held until remaining domains merge)*; Ancillary and remaining screens are **`screens pending redesign`**.  
+**Status:** **Cockpit, Decision Queue, Capacity Huddle / Discharge Priorities, and Ancillary operational boards (Radiology, Laboratory, Blood Bank, Pharmacy)** walkthroughs ready below *(screenshots held until remaining domains merge)*; Modality Utilization, Study turnaround analytics, and Improvement screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -41,6 +41,21 @@ Diagnostic Imaging, Clinical Laboratory & Blood Bank, Inpatient Pharmacy, and Pr
 
 ---
 
+## Ready Now: Radiology, Laboratory, Blood Bank, and Pharmacy Boards
+
+### Blood Bank Readiness ("Needs action" first)
+1. Open **Blood Bank Readiness** under **Workspaces > Laboratory**.
+2. Review the summary tiles (**Cases shown**, **Required**, **Ready**, **Active MTP**) and filter by **Gate state**, **Product class**, **Service**, or **Room**, then select **Apply filters**.
+3. With **Gate state** left on all cases, the page leads with **"Needs action"** (cases blocked on blood products, active MTP, or a required product whose readiness is unknown — reading *"No case is waiting on blood products."* when clear).
+4. **Ready** cases and **No blood requirement** cases sit below as counted expandable groups so you only open them on demand. Choosing a specific **Gate state** filter shows every matching case in full.
+
+### Reading Durations & Filter Labels Across Radiology, Lab & Pharmacy
+- **Hours and minutes:** Order ages, lags, frozen-section timers, and time-to-start read as hours and minutes (for example, *"14 hr 22 min"*, *"12 hr 28 min lag"*, *"2 hr 15 min to start"*) rather than raw triple-digit minutes; chart axes remain in minutes.
+- **Plain-word filter labels:** Priority, setting, report-state, and readiness filters read as plain words with clinical abbreviations upper-case — such as **"STAT"**, **"First dose"**, **"ED"**, **"OR gate"**, **"CT"**, **"MRI"**, **"IV"**, **"MTP"**, and **"BUD"**.
+- **Ancillary Flow Boards & Worklists:** Use each department's Flow Board (**Imaging Flow Board**, **Laboratory Flow Board**, **Medication Flow Board**) to scan oldest open items and barrier counts, open the specialized worklists for full detail, and annotate barriers when you hold the ancillary barriers permission.
+
+---
+
 ## Tasks by Domain
 
 ### 1. Cockpit
@@ -66,30 +81,30 @@ Diagnostic Imaging, Clinical Laboratory & Blood Bank, Inpatient Pharmacy, and Pr
 #### Radiology & Diagnostic Imaging
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Run the Imaging Flow Board** *(Imaging Flow Board — Workspaces > Radiology)* | Which modalities or priority tiers are approaching or breaching turnaround targets? | Your staff sign-in; patient detail needs the ancillary patient detail permission and barrier updates need the ancillary barriers permission. Uses live hospital records. | `screens pending redesign` |
-| **Work the Radiology Order Worklist** *(Order Worklist — Workspaces > Radiology)* | Which exams need scheduling, transport, prep, or escalation to avoid turnaround breach? | Your staff sign-in (ancillary patient detail and barriers permissions for detail and barrier updates). Uses live records plus an optional labeled breach-risk planning model. | `screens pending redesign` |
+| **Run the Imaging Flow Board** *(Imaging Flow Board — Workspaces > Radiology)* | Which modalities or priority tiers are approaching or breaching turnaround targets? | Your staff sign-in; patient detail needs the ancillary patient detail permission and barrier updates need the ancillary barriers permission. Uses live hospital records (durations in hours and minutes; plain-word filter labels like "STAT" and "ED"). | `Walkthrough ready (screenshots held)` |
+| **Work the Radiology Order Worklist** *(Order Worklist — Workspaces > Radiology)* | Which exams need scheduling, transport, prep, or escalation to avoid turnaround breach? | Your staff sign-in (ancillary patient detail and barriers permissions for detail and barrier updates). Uses live records (durations in hours and minutes; plain-word labels) plus an optional labeled breach-risk planning model. | `Walkthrough ready (screenshots held)` |
 | **Monitor Modality Utilization** *(Modality Utilization — Workspaces > Radiology)* | How heavily loaded are CT, MRI, Ultrasound, and X-ray scanners across the shift? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
-| **Track Reads & Critical Results** *(Reads & Results — Workspaces > Radiology)* | Which completed studies are awaiting radiologist interpretation or critical-finding handoff? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records. | `screens pending redesign` |
+| **Track Reads & Critical Results** *(Reads & Results — Workspaces > Radiology)* | Which completed studies are awaiting radiologist interpretation or critical-finding handoff? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records (durations in hours and minutes; plain-word report-state labels). | `Walkthrough ready (screenshots held)` |
 | **Analyze Radiology TAT & IR Suite Utilization** *(Radiology TAT and IR Suite Utilization — Study > Analytics)* | Where are structural order-to-scan, scan-to-read, and Interventional Radiology bottlenecks? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 #### Clinical Laboratory & Blood Bank
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Run the Laboratory Flow Board** *(Laboratory Flow Board — Workspaces > Laboratory)* | Which benches or STAT queues have collection, receipt, or verification backlogs? | Your staff sign-in (ancillary patient detail and barriers permissions for detail and barrier updates). Uses live hospital records. | `screens pending redesign` |
-| **Track Specimens** *(Specimen Tracker — Workspaces > Laboratory)* | Where are delayed, hemolyzed, or unreceived specimens stalling? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records. | `screens pending redesign` |
-| **Prioritize Decision-Pending Lab Results** *(Decision-Pending Results — Workspaces > Laboratory)* | Which pending results are holding up clinical disposition or morning discharge readiness? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live records plus an optional labeled morning-readiness planning model. | `screens pending redesign` |
-| **Monitor Blood Bank Readiness** *(Blood Bank Readiness — Workspaces > Laboratory)* | Are type-and-screen, crossmatch, and blood-product inventory ready for OR and ED demand? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records. | `screens pending redesign` |
-| **Monitor Anatomic Pathology Aging** *(AP Case Aging — Workspaces > Laboratory)* | Which pathology cases are aging past turnaround targets? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records. | `screens pending redesign` |
+| **Run the Laboratory Flow Board** *(Laboratory Flow Board — Workspaces > Laboratory)* | Which benches or STAT queues have collection, receipt, or verification backlogs? | Your staff sign-in (ancillary patient detail and barriers permissions for detail and barrier updates). Uses live hospital records (durations in hours and minutes; plain-word labels like "STAT", "ED", "OR gate"). | `Walkthrough ready (screenshots held)` |
+| **Track Specimens** *(Specimen Tracker — Workspaces > Laboratory)* | Where are delayed, hemolyzed, or unreceived specimens stalling? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records (durations in hours and minutes; plain-word labels). | `Walkthrough ready (screenshots held)` |
+| **Prioritize Decision-Pending Lab Results** *(Decision-Pending Results — Workspaces > Laboratory)* | Which pending results are holding up clinical disposition or morning discharge readiness? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live records (durations in hours and minutes; plain-word labels) plus an optional labeled morning-readiness planning model. | `Walkthrough ready (screenshots held)` |
+| **Monitor Blood Bank Readiness** *(Blood Bank Readiness — Workspaces > Laboratory)* | Which surgical cases need blood action before start, and which are ready or have no blood requirement? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Leads with "Needs action" above expandable "Ready" and "No blood requirement" groups; durations in hours and minutes; plain-word filter labels. Uses live hospital records. | `Walkthrough ready (screenshots held)` |
+| **Monitor Anatomic Pathology Aging** *(AP Case Aging — Workspaces > Laboratory)* | Which pathology cases are aging past turnaround targets? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records (durations in hours and minutes; plain-word labels). | `Walkthrough ready (screenshots held)` |
 | **Analyze Laboratory TAT** *(Laboratory TAT — Study > Analytics)* | How are collect-to-receive and receive-to-result turnaround percentiles trending? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 #### Inpatient Pharmacy
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Run the Medication Flow Board** *(Medication Flow Board — Workspaces > Pharmacy)* | Where are order-verification, dispensing, or delivery queues backing up? | Your staff sign-in (ancillary patient detail and barriers permissions for detail and barrier updates). Uses live hospital records. | `screens pending redesign` |
-| **Manage Discharge Med Readiness** *(Discharge Med Readiness — Workspaces > Pharmacy)* | Which patients slated for discharge need medication reconciliation or meds-to-beds completion? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records. | `screens pending redesign` |
-| **Monitor IV Room & Sterile Batches** *(IV Room & Batches — Workspaces > Pharmacy)* | Are sterile compounding batches on schedule and within sterile Beyond-Use Date limits? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records. | `screens pending redesign` |
-| **Manage Dispense & Delivery** *(Dispense & Delivery — Workspaces > Pharmacy)* | Which unit deliveries or cabinet restocks face stockout risk? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live records plus an optional labeled stockout forecast model. | `screens pending redesign` |
-| **Audit Controlled Substances** *(Controlled Substances — Workspaces > Pharmacy)* | Are there open controlled-substance discrepancies or DEA audit exceptions? | Needs the controlled substances operations permission. Uses live hospital records. | `screens pending redesign` |
+| **Run the Medication Flow Board** *(Medication Flow Board — Workspaces > Pharmacy)* | Where are order-verification, dispensing, or delivery queues backing up? | Your staff sign-in (ancillary patient detail and barriers permissions for detail and barrier updates). Uses live hospital records (durations in hours and minutes; plain-word labels like "STAT", "First dose", "ED"). | `Walkthrough ready (screenshots held)` |
+| **Manage Discharge Med Readiness** *(Discharge Med Readiness — Workspaces > Pharmacy)* | Which patients slated for discharge need medication reconciliation or meds-to-beds completion? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records (durations in hours and minutes; plain-word labels). | `Walkthrough ready (screenshots held)` |
+| **Monitor IV Room & Sterile Batches** *(IV Room & Batches — Workspaces > Pharmacy)* | Are sterile compounding batches on schedule and within sterile Beyond-Use Date limits? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live hospital records (durations in hours and minutes; plain-word labels). | `Walkthrough ready (screenshots held)` |
+| **Manage Dispense & Delivery** *(Dispense & Delivery — Workspaces > Pharmacy)* | Which unit deliveries or cabinet restocks face stockout risk? | Your staff sign-in; patient detail needs the ancillary patient detail permission. Uses live records (durations in hours and minutes; plain-word labels) plus an optional labeled stockout forecast model. | `Walkthrough ready (screenshots held)` |
+| **Audit Controlled Substances** *(Controlled Substances — Workspaces > Pharmacy)* | Are there open controlled-substance discrepancies or DEA audit exceptions? | Needs the controlled substances operations permission. Uses live hospital records (durations in hours and minutes; plain-word labels). | `Walkthrough ready (screenshots held)` |
 | **Analyze Pharmacy TAT** *(Pharmacy TAT — Study > Analytics)* | How are verify-to-dispense and discharge-medication turnaround times trending? | Your staff sign-in. Uses live hospital records. | `screens pending redesign` |
 
 #### Environmental Services (Mobile-Only Reference)

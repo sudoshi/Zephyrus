@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Charge nurses, bedside nurses, hospitalists, intensivists, case managers, and discharge coordinators.  
 **Scope:** Staff desktop web application and unit wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** **Cockpit, Decision Queue, and Capacity Huddles / Discharge Priorities** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
+**Status:** **Cockpit, Decision Queue, Capacity Huddles / Discharge Priorities, Transport & Staffing Office, and Ancillary boards** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -57,6 +57,11 @@ Unit clinical leaders and inpatient care teams use Zephyrus to run unit and serv
 2. Filter by **Hospital**, **Service**, or **Unit**. The board opens automatically on the most urgent tier that has patients (**Priority 1** through **Priority 4**); select any tier card to switch.
 3. Review each patient's stay against expected stay, readiness label (*Well past expected stay*, *Past expected stay*, or *Not yet ready*), unit capacity, discharge risk, and any clickable ancillary readiness checks, discharge transport status, or unit staffing links.
 
+### Transport, Staffing Office & Ancillary Checks
+- **Transport Requests & queues** *(Workspaces > Transport)*: Each active move shows the next forward action first (such as **Dispatch**, **Start en route**, or **Complete**). Cancelling, escalating, or marking a patient not ready sits behind **"Stop or escalate"** and asks for a reason. On a live feed, an empty list simply says no active requests.
+- **Staffing Office** *(Workspaces > Staffing)*: Units at risk and open staffing requests sit above the reference workforce roster. If current-shift staffing requirements are not recorded, coverage, units at risk, and gap headcount read **"Unknown"** rather than zero.
+- **Discharge Meds, Pending Labs & Radiology Reads** *(Workspaces > Pharmacy, Laboratory, Radiology)*: Ages, lags, and timers read in hours and minutes (for example, *"14 hr 22 min"*), and filter labels read as plain words with clinical abbreviations upper-case (such as **"STAT"**, **"First dose"**, **"ED"**, and **"OR gate"**).
+
 ---
 
 ## Tasks by Domain
@@ -90,16 +95,16 @@ Unit clinical leaders and inpatient care teams use Zephyrus to run unit and serv
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Request & track patient transport** *(Requests, Inpatient, Discharge, and Care Transitions — Workspaces > Transport)* | How do I request intrahospital or discharge transport for a patient on my unit? | Your staff sign-in; creating or updating requests needs the transport request permission. Uses live hospital records. | `screens pending redesign` |
-| **Check shift nursing coverage** *(Staffing Office — Workspaces > Staffing)* | What is our current shift coverage and open-shift fulfillment status? | Your staff sign-in. Uses live hospital records (rehearsal environments label synthetic workforce assumptions). | `screens pending redesign` |
+| **Request & track patient transport** *(Requests, Inpatient, Discharge, and Care Transitions — Workspaces > Transport)* | How do I request intrahospital or discharge transport and follow each move's next step? | Your staff sign-in; creating or updating requests needs the transport request permission. Uses live hospital records (next forward verb first; stopping outcomes behind "Stop or escalate"). | `Walkthrough ready (screenshots held)` |
+| **Check shift nursing coverage** *(Staffing Office — Workspaces > Staffing)* | What is our current shift coverage, units at risk, and open-shift fulfillment status? | Your staff sign-in. Uses live hospital records (reads "Unknown" when shift requirements are not recorded; rehearsal environments label synthetic workforce assumptions). | `Walkthrough ready (screenshots held)` |
 
 ### 6. Ancillary
 *Technical details: [Capability Reference §6](../capability-reference.md#6-ancillary-radiology-laboratory-pharmacy-and-evs)*
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Check discharge medication readiness** *(Discharge Med Readiness — Workspaces > Pharmacy)* | Are discharge prescriptions reconciled and ready before patient release? | Your staff sign-in; patient-level details need the ancillary patient detail permission. Uses live hospital records. | `screens pending redesign` |
-| **Check decision-pending labs & imaging reads** *(Decision-Pending Results — Workspaces > Laboratory; Reads & Results — Workspaces > Radiology)* | Are pending lab results or diagnostic reads holding up a discharge decision? | Your staff sign-in; patient-level details need the ancillary patient detail permission. Uses live records (morning lab readiness includes an optional labeled planning model). | `screens pending redesign` |
+| **Check discharge medication readiness** *(Discharge Med Readiness — Workspaces > Pharmacy)* | Are discharge prescriptions reconciled and ready before patient release? | Your staff sign-in; patient-level details need the ancillary patient detail permission. Uses live hospital records (durations in hours and minutes; plain-word filter labels). | `Walkthrough ready (screenshots held)` |
+| **Check decision-pending labs & imaging reads** *(Decision-Pending Results — Workspaces > Laboratory; Reads & Results — Workspaces > Radiology)* | Are pending lab results or diagnostic reads holding up a discharge decision? | Your staff sign-in; patient-level details need the ancillary patient detail permission. Uses live records (durations in hours and minutes; plain-word labels like "STAT", "ED", "OR gate"; morning lab readiness includes an optional labeled planning model). | `Walkthrough ready (screenshots held)` |
 | **Bed cleaning turns (EVS)** *(Hummingbird mobile app)* | How do Environmental Services staff work room clean requests? | Handled by Environmental Services staff in the Hummingbird mobile app rather than on the desktop website. | `mobile app only` |
 
 ### 7. Home and Patient Messages

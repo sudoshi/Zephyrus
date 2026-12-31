@@ -2,7 +2,7 @@
 
 **Who this guide is for:** Bed managers, house supervisors, capacity leads, and operations leaders.  
 **Scope:** Staff desktop web application and command-center wall displays. Mobile companion workflows (Hummingbird) and patient-facing apps (Nightingale) are separate products.  
-**Status:** **Cockpit, Decision Queue, Capacity (Bed Placement, Huddles, Discharge Priorities), Perioperative boards, and Emergency Triage/Treatment** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
+**Status:** **Cockpit, Decision Queue, Capacity (Bed Placement, Huddles, Discharge Priorities), Perioperative boards, Emergency Triage/Treatment, and Transport & Staffing Office** walkthroughs ready below *(screenshots held until remaining domains merge)*; remaining screens are **`screens pending redesign`**.  
 **Related:** [Handbook Index](../README.md) · [Technical Capability Reference](../capability-reference.md) *(for routes, role codes, permissions, and feature flags)*
 
 ---
@@ -57,9 +57,11 @@ Bed managers, house supervisors, and capacity leads coordinate house-wide patien
 - **Service Huddle:** Filter **Units and Departments** by unit or service to inspect active encounters and workload; treat any **Lab readiness forecast — planning aid (synthetic)** card as a planning estimate only.
 - **Discharge Priorities:** Opens on the most urgent non-empty **Priority 1–4** tier (estimated from length of stay, open barriers, and acuity — not a clinical assessment) with Hospital/Service/Unit filters, clickable ancillary readiness checks, and links to discharge transport and staffing.
 
-### Checking Downstream Perioperative & Emergency Boards
-- **Perioperative Room Status & Case Management** *(Workspaces > Perioperative)*: Both boards are a **labelled simulation replayed against the time of day**, sharing one clock. **Room Status** groups rooms into **Running over**, **In progress**, and **Open rooms**; **Case Management** opens on **In room** cases with phase filters **Not yet in room / In room / Out of room / All**. Cases with no recorded room times replay from their schedule and show **"Procedure not recorded"** on Room Status.
+### Checking Downstream Perioperative, Emergency, Transport & Staffing Boards
+- **Perioperative Room Status & Case Management** *(Workspaces > Perioperative)*: Both boards are a **labelled simulation replayed against the time of day**, sharing one clock. **Room Status** groups rooms into **Running over**, **In progress**, and **Open rooms**; **Case Management** opens on **In room** cases with phase filters **Not yet in room / In room / Out of room / All**. Cases with no recorded room times replay from their schedule and show **"Procedure not recorded"** on Room Status; **cancelled cases are never shown and never replayed**.
 - **Emergency Triage & Treatment** *(Workspaces > Emergency)*: **Triage** opens on **"Waiting"** (with counted views for *Waiting*, *In treatment*, and *All*); **Treatment** opens on **"Needs action"** (patients with a disposition set or a fresh imaging, lab, or medication blocker, with counted views for *Needs action*, *No blocker*, and *All*).
+- **Transport Dispatch, Queues & Transfers** *(Workspaces > Transport)*: Each request puts the next forward verb first (**Dispatch**, **Start en route**, **Complete**); stopping outcomes sit behind **"Stop or escalate"** and ask for a reason. **Transfers** clearly notes its regional optimization network is a **demonstration network** of seeded examples.
+- **Staffing Office** *(Workspaces > Staffing)*: Units at risk and open gap-mitigation requests sit above the reference workforce roster; when shift requirements are not recorded, **Coverage**, **Units at risk**, and **Gap headcount** all read **"Unknown"**.
 
 ---
 
@@ -95,7 +97,7 @@ Bed managers, house supervisors, and capacity leads coordinate house-wide patien
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Check surgical suite activity** *(Room Status and Case Management — Workspaces > Perioperative)* | Which operating rooms are running over or finishing soon and feeding PACU/inpatient demand? | Your staff sign-in. Both boards are a **labelled simulation replayed against the time of day** on one shared clock; scheduled cases without recorded room times replay from the schedule and show "Procedure not recorded" on Room Status. | `Walkthrough ready (screenshots held)` |
+| **Check surgical suite activity** *(Room Status and Case Management — Workspaces > Perioperative)* | Which operating rooms are running over or finishing soon and feeding PACU/inpatient demand? | Your staff sign-in. Both boards are a **labelled simulation replayed against the time of day** on one shared clock; scheduled cases without recorded room times replay from the schedule and show "Procedure not recorded" on Room Status; cancelled cases are not shown. | `Walkthrough ready (screenshots held)` |
 | **Check surgical demand forecast** *(Demand Analysis — Workspaces > Perioperative)* | What surgical volume is projected over the upcoming schedule? | Your staff sign-in. Uses live surgical records. | `screens pending redesign` |
 
 ### 4. Emergency
@@ -112,8 +114,8 @@ Bed managers, house supervisors, and capacity leads coordinate house-wide patien
 
 | Task | Question It Answers | What You Need | Status |
 |---|---|---|---|
-| **Coordinate priority transport & transfers** *(Dispatch, Inpatient, Discharge, and Transfers — Workspaces > Transport)* | Are transport queues or inter-facility transfer requests slowing down bed turnover? | Your staff sign-in; creating requests needs the transport request permission and dispatching needs the transport dispatch permission. Uses live records except Transfers, which currently uses a simulated regional facility network. | `screens pending redesign` |
-| **Verify staffed-bed capacity** *(Staffing Office — Workspaces > Staffing)* | Are any beds constrained or closed by shift nursing staffing gaps? | Your staff sign-in. Uses live hospital records (rehearsal environments label synthetic workforce assumptions). | `screens pending redesign` |
+| **Coordinate priority transport & transfers** *(Dispatch, Inpatient, Discharge, and Transfers — Workspaces > Transport)* | Are transport queues or inter-facility transfer requests slowing down bed turnover? | Your staff sign-in; creating requests needs the transport request permission and dispatching needs the transport dispatch permission. Forward action verbs appear first; stopping outcomes sit behind "Stop or escalate". Uses live records except Transfers, which explicitly labels its regional optimization panel as a demonstration network. | `Walkthrough ready (screenshots held)` |
+| **Verify staffed-bed capacity** *(Staffing Office — Workspaces > Staffing)* | Are any beds constrained by shift nursing staffing gaps, or are shift requirements not yet recorded? | Your staff sign-in. Uses live hospital records (reads "Unknown" when shift requirements are absent; gaps sit above the reference roster; rehearsal environments label synthetic workforce assumptions). | `Walkthrough ready (screenshots held)` |
 
 ### 7. Home and Patient Messages
 *Technical details: [Capability Reference §7](../capability-reference.md#7-home-and-patient-messages)*
