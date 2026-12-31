@@ -70,10 +70,10 @@ class StaffingWriteApiTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_plain_admin_is_forbidden_writes_are_narrower_than_reads(): void
+    public function test_an_auditor_is_forbidden_writes_are_narrower_than_reads(): void
     {
-        // 'admin' can read the console but NOT write staffing config.
-        $this->actingAs($this->admin('admin'))
+        // An auditor can read the console but NOT write staffing config.
+        $this->actingAs($this->admin('auditor'))
             ->getJson('/api/deployment/staffing/sources')
             ->assertForbidden();
     }

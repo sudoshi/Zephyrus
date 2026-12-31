@@ -29,8 +29,8 @@ describe('Triage duration target', () => {
   it('uses the shared duration display in visible target copy and definition', () => {
     render(<Triage kpis={{ medianDoorToTriage: 12 }} />);
 
-    expect(screen.getByText('Target: 10 min 0 sec')).toBeInTheDocument();
-    expect(screen.getByText('Median time from arrival to triage completion. Target 10 min 0 sec.')).toBeInTheDocument();
+    expect(screen.getByText('Target: 10 min')).toBeInTheDocument();
+    expect(screen.getByText('Median time from arrival to triage completion. Target 10 min.')).toBeInTheDocument();
     expect(screen.queryByText(/10m/)).not.toBeInTheDocument();
   });
 });

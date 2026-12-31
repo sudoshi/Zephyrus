@@ -22,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Illuminate\Validation\ValidationException;
@@ -73,11 +74,12 @@ class UserController extends Controller
     /**
      * Show the form for creating a new user.
      */
-    public function create()
+    public function create(Request $request)
     {
         Gate::authorize('manageIdentity');
 
         return Inertia::render('Admin/Users/Create', [
+            'assignable_roles' => $this->roleOptions($request->user()),
             'sso_only' => $this->localCredentials->ssoOnly(),
         ]);
     }
@@ -94,7 +96,7 @@ class UserController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class, 'email')],
             'username' => ['required', 'string', 'max:255', Rule::unique(User::class, 'username')],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
-            'role' => 'required|string|in:user,admin,superuser',
+            'role' => ['required', 'string', Rule::in($this->assignableRoles($request->user()))],
             'is_active' => 'boolean',
             'change_reason' => ['required', Rule::in(['new_account', 'approved_privileged_account'])],
         ]);
@@ -219,6 +221,7 @@ class UserController extends Controller
             ->values();
 
         return Inertia::render('Admin/Users/Edit', [
+            'assignable_roles' => $this->roleOptions($request->user(), (string) $user->role),
             'user' => [
                 ...$user->only([
                     'id', 'name', 'username', 'role', 'is_active', 'is_protected',
@@ -286,7 +289,9 @@ class UserController extends Controller
             'name' => 'required|string|max:255',
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class, 'email')->ignore($user)],
             'username' => ['required', 'string', 'max:255', Rule::unique(User::class, 'username')->ignore($user)],
-            'role' => 'required|string|in:user,admin,superuser',
+            // The current role stays valid so a profile edit never fails on a
+            // role the actor could not have assigned.
+            'role' => ['required', 'string', Rule::in([...$this->assignableRoles($request->user()), (string) $user->role])],
             'is_active' => 'boolean',
             'change_reason' => ['required', Rule::in([
                 'routine_profile_update',
@@ -440,5 +445,47 @@ class UserController extends Controller
                 $exception->field => [$exception->getMessage()],
             ]);
         }
+    }
+
+    private const ROLE_LABEL_ACRONYMS = ['Ed' => 'ED', 'Or' => 'OR', 'Evs' => 'EVS', 'Pi' => 'PI', 'Ai' => 'AI'];
+
+    /**
+     * Every configured role, except that only a super admin may hand out the
+     * super admin role.
+     *
+     * @return list<string>
+     */
+    private function assignableRoles(User $actor): array
+    {
+        $roles = array_keys((array) config('authorization.role_capabilities', []));
+        $actorRole = str_replace([' ', '-'], '_', strtolower((string) $actor->role));
+        if ($actorRole !== 'super_admin') {
+            $roles = array_values(array_diff($roles, ['super_admin']));
+        }
+
+        $first = array_values(array_intersect(['user', 'admin', 'superuser'], $roles));
+        $rest = array_values(array_diff($roles, $first));
+        sort($rest);
+
+        return [...$first, ...$rest];
+    }
+
+    /**
+     * @return list<array{value: string, label: string}>
+     */
+    private function roleOptions(User $actor, ?string $current = null): array
+    {
+        $roles = $this->assignableRoles($actor);
+        if ($current !== null && $current !== '' && ! in_array($current, $roles, true)) {
+            $roles[] = $current;
+        }
+
+        return array_map(fn (string $role): array => [
+            'value' => $role,
+            'label' => implode(' ', array_map(
+                fn (string $word): string => self::ROLE_LABEL_ACRONYMS[$word] ?? $word,
+                explode(' ', Str::headline($role)),
+            )),
+        ], $roles);
     }
 }

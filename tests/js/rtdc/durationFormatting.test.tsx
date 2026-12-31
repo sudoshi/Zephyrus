@@ -17,9 +17,9 @@ describe('RTDC duration formatting', () => {
       ]} />,
     );
 
-    expect(screen.getByText('1 hr 1 min 31 sec')).toBeInTheDocument();
-    expect(screen.getByText('30 min 15 sec')).toBeInTheDocument();
-    expect(screen.getByText('15 min 30 sec')).toBeInTheDocument();
+    expect(screen.getByText('1 hr 2 min')).toBeInTheDocument();
+    expect(screen.getByText('30 min')).toBeInTheDocument();
+    expect(screen.getByText('16 min')).toBeInTheDocument();
   });
 
   it('formats Trends table and summary durations while preserving wall-clock cells', async () => {
@@ -37,11 +37,11 @@ describe('RTDC duration formatting', () => {
       />,
     );
 
-    await waitFor(() => expect(screen.getByText('1 hr 0 min 53 sec')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('1 hr 1 min')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Show as table' }));
 
     expect(screen.getByRole('columnheader', { name: 'Wait' })).toBeInTheDocument();
-    expect(screen.getAllByText('1 hr 0 min 15 sec').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('1 hr').length).toBeGreaterThan(0);
     expect(screen.getAllByText(new Date(firstTime).toLocaleString()).length).toBeGreaterThan(0);
     expect(screen.queryByText('Wait Time (min)')).not.toBeInTheDocument();
   });

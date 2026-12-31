@@ -5,6 +5,8 @@ namespace App\Services\Demo\Ancillary;
 use App\Models\Lab\AnatomicPathologyCase;
 use App\Services\Demo\DemoClock;
 use App\Services\Operations\PerioperativeBoardSource;
+use App\Services\Operations\PerioperativeClock;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
@@ -120,31 +122,40 @@ final class PathologyDemoGenerator extends AbstractAncillaryDemoGenerator
     private function caseIds(DemoClock $clock): array
     {
         $source = app(PerioperativeBoardSource::class);
-        $operatingDate = $source->operatingDay($clock->anchor());
-        $all = DB::table('prod.or_cases')->where('is_deleted', false)->whereDate('surgery_date', $operatingDate)
-            ->orderBy('scheduled_start_time')->orderBy('case_id')->pluck('case_id')->map(fn ($id): int => (int) $id)->all();
-        if ($all === []) {
+        $now = $source->localTime($clock->anchor());
+        $operatingDate = $source->operatingDay($now);
+        // The two intraoperative cases must be in the room at the perioperative
+        // clock, the same clock the case board reads, so an active frozen
+        // section is never attached to a case that has already left the room.
+        $rows = DB::table('prod.or_cases as c')
+            ->leftJoin('prod.or_logs as l', fn ($join) => $join->on('l.case_id', '=', 'c.case_id')->where('l.is_deleted', false))
+            ->where('c.is_deleted', false)->whereDate('c.surgery_date', $operatingDate)
+            ->orderBy('c.scheduled_start_time')->orderBy('c.case_id')
+            ->get(['c.case_id', 'c.scheduled_start_time', 'c.scheduled_duration', 'l.or_in_time', 'l.or_out_time', 'l.procedure_start_time']);
+        $periop = app(PerioperativeClock::class);
+        $rows = $periop->replay($rows);
+        // The overnight and frozen cohorts share the board's ordered case list.
+        $all = $rows->pluck('case_id')->map(fn ($id): int => (int) $id)->all();
+        $ids = array_slice($all, 0, 4);
+        if ($ids === []) {
             throw new RuntimeException('Pathology demo requires at least one current OR case.');
         }
+        while (count($ids) < 4) {
+            $ids[] = $ids[count($ids) % count($ids)];
+        }
 
-        // Give the live timer to the active procedure with the most time remaining.
-        $replay = $source->replayClock($operatingDate, $clock->anchor());
-        $active = DB::table('prod.or_logs as log')
-            ->join('prod.or_cases as c', 'c.case_id', '=', 'log.case_id')
-            ->join('prod.rooms as r', 'r.room_id', '=', 'c.room_id')
-            ->join('prod.locations as l', 'l.location_id', '=', 'c.location_id')
-            ->whereIn('c.case_id', $all)->where('log.is_deleted', false)
-            ->where('r.is_deleted', false)->where('r.active_status', true)->where('r.type', 'OR')
-            ->where('l.is_deleted', false)
-            ->orderByDesc('log.or_out_time')->orderBy('c.case_id')
-            ->get(['c.case_id', 'log.or_in_time', 'log.or_out_time'])
-            ->first(fn ($log) => $source->inRoom($log, $replay));
+        $at = $periop->forDay($now, Carbon::parse($operatingDate)->startOfDay(), $rows);
+        $inRoom = $rows
+            ->filter(fn (object $row): bool => $periop->stateOf($row, $at)['phase'] === PerioperativeClock::PHASE_PROCEDURE)
+            ->pluck('case_id')->map(fn ($id): int => (int) $id)->values()->all();
+        if ($inRoom === []) {
+            // No recorded room times cover the clock: fall back to mid-list cases.
+            $inRoom = [$all[min(count($all) - 1, (int) ceil(count($all) * 0.30))]];
+        }
+        $ids[] = $inRoom[0];
+        $ids[] = $inRoom[1] ?? $inRoom[0];
 
-        $frozen = (int) ($active->case_id ?? $all[0]);
-        $others = array_values(array_diff($all, [$frozen])) ?: [$frozen];
-
-        return [$others[0], $others[1] ?? $others[0], $others[2] ?? $others[0],
-            $others[3] ?? $others[0], $frozen, $others[4] ?? $others[0]];
+        return $ids;
     }
 
     /** @return array<string, mixed> */

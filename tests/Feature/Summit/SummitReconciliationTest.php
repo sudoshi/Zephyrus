@@ -15,6 +15,7 @@ use App\Services\Demo\FacilityTime;
 use App\Services\Ed\EdStaffingPlan;
 use App\Services\Ed\ResourceManagementService;
 use App\Services\Ed\WaitTimeService;
+use App\Services\Lab\BloodBankReadinessService;
 use App\Services\Operations\CaseManagementService;
 use App\Services\Operations\RoomStatusService;
 use App\Services\Rtdc\BedTrackingService;
@@ -70,12 +71,12 @@ class SummitReconciliationTest extends TestCase
     public function test_refresh_publishes_a_coherent_synthetic_anchor(): void
     {
         $this->seed([StaffingReferenceSeeder::class, CaseManagementSeeder::class, AncillaryReferenceSeeder::class]);
-        $clock = new DemoClock('2026-12-29T17:30:00Z');
+        $clock = new DemoClock('2026-12-31T00:30:00Z');
         $result = app(DemoRefreshCoordinator::class)->refresh($clock);
         $this->assertTrue($result['published'], json_encode([$result['error'], array_column($result['domains'], 'error')]));
-        $this->assertSame('2026-12-29 17:30:00', DB::table('prod.census_snapshots')->max('captured_at'));
+        $this->assertSame('2026-12-31 00:30:00', DB::table('prod.census_snapshots')->max('captured_at'));
         $initial = app(HouseCensusService::class)->houseTotals();
-        $next = new DemoClock('2027-05-29T17:30:00Z');
+        $next = new DemoClock('2027-05-31T14:00:00Z');
         $coordinator = app(DemoRefreshCoordinator::class);
         foreach ([$clock, $next] as $anchor) {
             // A real refresh starts after the preceding publication committed.
@@ -86,9 +87,23 @@ class SummitReconciliationTest extends TestCase
             DB::commit();
             DB::statement('VACUUM ANALYZE');
             DB::beginTransaction();
+            $this->travelTo($anchor->anchor());
             $attempt = $coordinator->refresh($anchor);
             $this->assertTrue($attempt['published'], json_encode([$attempt['error'], array_column($attempt['domains'], 'error')]));
             $this->assertSame($initial, app(HouseCensusService::class)->houseTotals());
+            $board = app(CaseManagementService::class)->getData();
+            $this->assertSame(FacilityTime::today(), $board['operatingDay']);
+            $timers = collect($board['mockProcedures'])->whereNotNull('frozenSectionTimer');
+            $this->assertCount(1, $timers);
+            $this->assertSame('Procedure', $timers->first()['phase']);
+            $blood = app(BloodBankReadinessService::class)->build();
+            $this->assertSame($board['operatingDay'], $blood['operatingDate']);
+            $this->assertSame('fresh', $blood['freshness']['status']);
+            $this->assertSame('normal', $blood['state']);
+            $gates = collect($blood['data']);
+            $this->assertSame(6, $gates->where('required', true)->sum('requestCount'));
+            $this->assertTrue($gates->where('required', true)->every(fn ($gate) => $gate['freshness']['status'] === 'fresh'));
+            $this->assertNotEmpty($gates->where('state', 'not_applicable'));
             $this->assertFalse(DB::table('prod.encounters')->where('created_by', 'demo-tuning')->where('status', 'active')
                 ->where('admitted_at', '<', $anchor->anchor()->subDays(7))->exists());
             $this->assertSame(24, DB::table('prod.census_snapshots')->where('captured_at', $anchor->anchor())->count());

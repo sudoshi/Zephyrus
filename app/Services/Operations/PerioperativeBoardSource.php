@@ -27,47 +27,24 @@ class PerioperativeBoardSource
     {
         $cases = DB::table('prod.or_cases')->where('is_deleted', false);
 
-        $today = $at?->copy()->setTimezone(FacilityTime::zone())->toDateString() ?? FacilityTime::today();
+        $today = $this->localTime($at)->toDateString();
 
         return (clone $cases)->whereDate('surgery_date', '<=', $today)->max('surgery_date')
             ?? $cases->min('surgery_date');
     }
 
-    /** Seeded OR log timestamps represent wall time on the operating date. */
-    public function replayClock(string $date, ?CarbonInterface $at = null): Carbon
+    /** Project the instant into the same wall time as the synthetic OR entries. */
+    public function localTime(?CarbonInterface $at = null): Carbon
     {
-        $day = Carbon::parse($date);
-        $now = $at?->copy()->setTimezone(FacilityTime::zone()) ?? now(FacilityTime::zone());
-        $cases = DB::table('prod.or_cases as c')->join('prod.or_logs as l', 'l.case_id', '=', 'c.case_id')
-            ->where('c.surgery_date', $date)->where('c.is_deleted', false)->where('l.is_deleted', false)
-            ->get(['l.or_in_time', 'l.or_out_time']);
-        $clock = $day->copy()->setTime(
-            (int) $now->format('G'),
-            (int) $now->format('i'),
-            (int) $now->format('s')
-        );
-
-        if ($cases->contains(fn ($log) => $this->inRoom($log, $clock))) {
-            return $clock;
-        }
-
-        $replay = $day->copy()->setTimeFromTimeString(self::IDLE_REPLAY_TIME);
-
-        return $cases->contains(fn ($log) => $this->inRoom($log, $replay)) ? $replay : $clock;
-    }
-
-    public function inRoom(object $log, Carbon $clock): bool
-    {
-        return $log->or_in_time !== null && $clock->gte($log->or_in_time)
-            && ($log->or_out_time === null || $clock->lt($log->or_out_time));
+        return Carbon::parse($at)->setTimezone(FacilityTime::zone());
     }
 
     /** @return array<string, mixed> */
-    public function forOperatingDay(?string $operatingDay): array
+    public function forOperatingDay(?string $operatingDay, ?Carbon $replay = null): array
     {
         return SourceFreshness::make(
             key: 'prod.or_cases',
-            label: $operatingDay ? 'Operating room replay · '.$this->replayClock($operatingDay)->format('Y-m-d H:i').' '.FacilityTime::zone() : 'Operating room record',
+            label: $replay ? 'Operating room replay · '.$replay->format('Y-m-d H:i').' '.FacilityTime::zone() : 'Operating room record',
             lastObservedAt: $operatingDay === null ? null : $this->lastRecordedAt($operatingDay),
             expectedCadenceMinutes: self::EXPECTED_CADENCE_MINUTES,
             staleAfterMinutes: self::STALE_AFTER_MINUTES,

@@ -40,8 +40,49 @@ describe('BlockSchedule', () => {
     expect(screen.queryByRole('button', { name: 'Week' })).not.toBeInTheDocument();
   });
 
-  it('says when a block has no recorded utilization', () => {
-    render(<BlockSchedule metrics={METRICS} calendar={CALENDAR} />);
-    expect(screen.getByText('Utilization not recorded')).toBeInTheDocument();
+  it('tells a block that has not happened from one nobody recorded', () => {
+    const rows = [{ room: 'OR 1', cells: [CELL, { ...CELL, date: '2026-06-02', upcoming: true }] }];
+    const days = [...CALENDAR.days, { date: '2026-06-02', label: 'Jun 2', weekday: 'Tue' }];
+    render(<BlockSchedule metrics={METRICS} calendar={{ ...CALENDAR, days, rows }} />);
+    expect(screen.getByText('Not recorded')).toBeInTheDocument();
+    expect(screen.getByText('Upcoming')).toBeInTheDocument();
+  });
+
+  it('names the block holder once per room when it does not change', () => {
+    const rows = [{ room: 'OR 1', cells: [CELL, { ...CELL, date: '2026-06-02' }] }];
+    const days = [...CALENDAR.days, { date: '2026-06-02', label: 'Jun 2', weekday: 'Tue' }];
+    render(<BlockSchedule metrics={METRICS} calendar={{ ...CALENDAR, days, rows }} />);
+    expect(screen.getAllByText('Vascular · 07:30–15:30')).toHaveLength(1);
+  });
+
+  it('names the holder in each cell when a room changes hands', () => {
+    const rows = [{ room: 'OR 1', cells: [CELL, { ...CELL, date: '2026-06-02', service: 'Urology' }] }];
+    const days = [...CALENDAR.days, { date: '2026-06-02', label: 'Jun 2', weekday: 'Tue' }];
+    render(<BlockSchedule metrics={METRICS} calendar={{ ...CALENDAR, days, rows }} />);
+    expect(screen.getByText('Vascular · 07:30–15:30')).toBeInTheDocument();
+    expect(screen.getByText('Urology · 07:30–15:30')).toBeInTheDocument();
+  });
+
+  it('lists the block holders with days below 70%, worst first, and none when all are above', () => {
+    const used = (date: string, utilization: number, surgeon: string) => ({
+      ...CELL, date, surgeon, utilization, statusTier: utilization < 70 ? 'warning' as const : 'info' as const,
+      statusLabel: utilization < 70 ? 'Underutilized' : 'On track',
+    });
+    const days = [...CALENDAR.days, { date: '2026-06-02', label: 'Jun 2', weekday: 'Tue' }];
+    const rows = [
+      { room: 'OR 1', cells: [used('2026-06-01', 66, 'Dr A'), used('2026-06-02', 80, 'Dr A')] },
+      { room: 'OR 2', cells: [used('2026-06-01', 61, 'Dr B'), used('2026-06-02', 55, 'Dr B')] },
+      { room: 'OR 3', cells: [used('2026-06-01', 90, 'Dr C'), used('2026-06-02', 75, 'Dr C')] },
+    ];
+    const { unmount } = render(<BlockSchedule metrics={METRICS} calendar={{ ...CALENDAR, days, rows }} />);
+    expect(screen.getByText('2 block holders have days below 70% used')).toBeInTheDocument();
+    const items = screen.getAllByRole('listitem').map((item) => item.textContent);
+    expect(items[0]).toContain('OR 2');
+    expect(items[0]).toContain('2 of 2 recorded days below 70% · lowest 55% on Tue Jun 2');
+    expect(items[1]).toContain('1 of 2 recorded days below 70% · lowest 66% on Mon Jun 1');
+    expect(text()).not.toContain('Dr C · 07:30–15:30 0 of');
+    unmount();
+    render(<BlockSchedule metrics={METRICS} calendar={{ ...CALENDAR, days, rows: [rows[2]] }} />);
+    expect(screen.queryByText('Blocks to review')).not.toBeInTheDocument();
   });
 });

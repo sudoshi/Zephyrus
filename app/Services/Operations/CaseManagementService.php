@@ -25,14 +25,11 @@ use Illuminate\Support\Facades\DB;
  *
  * Design notes:
  *  - Deterministic and safe on empty tables (returns empty board, never throws).
- *  - The seeded demo dataset is historical (every case is status COMP with
- *    journey_progress = 0), so a literal "what is happening right now" board
- *    would be empty. We therefore treat the most recent surgery_date as the
- *    active operating day and derive each case's live board attributes
- *    (phase / status / journey / resourceStatus) deterministically from stable
- *    row inputs (case_id, scheduled order). Those four are SIMULATED, which is
- *    why `source.synthetic` is always true here. Procedure type, service,
- *    surgeon, room, location, start time and duration come off the joined rows.
+ *  - The seeded dataset is historical, so the most recent surgery_date is
+ *    treated as the active operating day and replayed against the time of day
+ *    by PerioperativeClock. Phase, status, delay and progress come from each
+ *    case's recorded room times at that clock, by the same rule Room Status
+ *    uses. The clock is simulated, which is why `source.synthetic` is true.
  *  - All queries respect soft deletes (is_deleted = false).
  *  - The CaseTracker badge / service-line colors key on a small fixed palette
  *    (blue/green/pink/red/yellow) and on literal specialty strings; we reuse
@@ -59,22 +56,24 @@ class CaseManagementService
     ];
 
     /** Board phase buckets the UI filters on. */
-    private const PHASE_PREOP = 'Pre-Op';
+    private const PHASE_PREOP = PerioperativeClock::PHASE_PREOP;
 
-    private const PHASE_PROCEDURE = 'Procedure';
+    private const PHASE_PROCEDURE = PerioperativeClock::PHASE_PROCEDURE;
 
-    private const PHASE_RECOVERY = 'Recovery';
+    private const PHASE_RECOVERY = PerioperativeClock::PHASE_RECOVERY;
 
     public function __construct(
         private readonly BloodBankReadinessService $bloodBank,
         private readonly AnatomicPathologyService $pathology,
         private readonly PerioperativeBoardSource $source,
+        private readonly PerioperativeClock $clock,
     ) {}
 
     /** @return array<string,mixed> */
     public function getData(): array
     {
-        $anchor = $this->activeDate();
+        $now = $this->source->localTime();
+        $anchor = $this->source->operatingDay($now);
 
         if ($anchor === null) {
             return [
@@ -93,7 +92,7 @@ class CaseManagementService
             ];
         }
 
-        $procedures = $this->procedures($anchor);
+        [$procedures, $clock] = $this->procedures($anchor, $now);
         $gates = $this->bloodBank->forCases(array_column($procedures, 'id'));
         $activeProcedureCaseIds = array_column(array_filter(
             $procedures,
@@ -112,29 +111,21 @@ class CaseManagementService
             'locations' => $this->locations($anchor, $procedures),
             'stats' => $this->stats($procedures),
             'operatingDay' => $anchor,
-            'source' => $this->source->forOperatingDay($anchor),
+            'source' => $this->source->forOperatingDay($anchor, $clock),
         ];
     }
 
     /**
-     * Most recent operating day present in the data, or null when empty.
-     */
-    private function activeDate(): ?string
-    {
-        return $this->source->operatingDay();
-    }
-
-    /**
      * The active OR board: every case on the anchor day, joined to its lookups,
-     * with deterministic live-board attributes layered on top of real columns.
+     * with its state at the shared perioperative clock.
      *
-     * @return list<array<string,mixed>>
+     * @return array{list<array<string,mixed>>,Carbon}
      */
-    private function procedures(string $anchor): array
+    private function procedures(string $anchor, Carbon $now): array
     {
         $rows = DB::select(
             'SELECT oc.case_id,
-                    oc.patient_id, log.or_in_time, log.or_out_time,
+                    oc.patient_id,
                     oc.scheduled_start_time,
                     oc.scheduled_duration,
                     oc.journey_progress,
@@ -145,6 +136,8 @@ class CaseManagementService
                     l.name   AS location,
                     ct.name  AS case_type,
                     log.primary_procedure   AS primary_procedure,
+                    log.or_in_time           AS or_in_time,
+                    log.or_out_time          AS or_out_time,
                     log.procedure_start_time AS procedure_start_time,
                     log.procedure_end_time   AS procedure_end_time
              FROM prod.or_cases oc
@@ -154,14 +147,19 @@ class CaseManagementService
              JOIN prod.locations l      ON l.location_id  = oc.location_id
              JOIN prod.case_types ct    ON ct.case_type_id = oc.case_type_id
              LEFT JOIN prod.or_logs log ON log.case_id = oc.case_id AND log.is_deleted = false
-             WHERE oc.is_deleted = false AND r.is_deleted = false AND r.active_status = true AND r.type = \'OR\' AND l.is_deleted = false
+             WHERE oc.is_deleted = false
                AND oc.surgery_date = ?
              ORDER BY oc.scheduled_start_time ASC, oc.case_id ASC',
             [$anchor]
         );
 
+        // The same clock and case-state rule as Room Status, so the two boards
+        // agree on which rooms are in use and which cases are running late.
+        $rows = $this->clock->replay($rows)->all();
+        $clock = $this->clock->forDay($now, Carbon::parse($anchor)->startOfDay(), collect($rows));
+
         $procedures = [];
-        $clock = $this->source->replayClock($anchor);
+
         foreach ($rows as $r) {
             $caseId = (int) $r->case_id;
             $service = (string) $r->service;
@@ -170,19 +168,12 @@ class CaseManagementService
                 ? Carbon::parse($r->scheduled_start_time)->format('H:i')
                 : '07:30';
 
-            $phase = match (true) {
-                $this->source->inRoom($r, $clock) => self::PHASE_PROCEDURE,
-                $r->or_out_time !== null && $clock->gte($r->or_out_time) => self::PHASE_RECOVERY,
-                default => self::PHASE_PREOP,
-            };
-
-            // A small, stable subset is flagged Delayed (every 7th case), but
-            // never a case already in Recovery (a finished case is not "delayed").
-            $isDelayed = ($phase !== self::PHASE_RECOVERY) && ($caseId % 7 === 0);
-
+            $state = $this->clock->stateOf($r, $clock);
+            $phase = $state['phase'];
+            $isDelayed = $state['delayed'];
             $status = $this->statusForPhase($phase, $isDelayed);
             $resourceStatus = $isDelayed ? 'Delayed' : 'On Time';
-            $journey = $this->journeyFor($phase, $caseId);
+            $journey = $state['progress'];
 
             $type = (string) ($r->primary_procedure !== null && $r->primary_procedure !== ''
                 ? $r->primary_procedure
@@ -209,10 +200,9 @@ class CaseManagementService
                 'staff' => [['name' => $surgeon, 'role' => 'Surgeon']],
                 'resources' => [['name' => $room, 'status' => $isDelayed ? 'delayed' : 'onTime']],
             ];
-
         }
 
-        return $procedures;
+        return [$procedures, $clock];
     }
 
     /**
@@ -229,21 +219,6 @@ class CaseManagementService
             self::PHASE_RECOVERY => 'Completed',
             self::PHASE_PROCEDURE => 'In Progress',
             default => 'Pre-Op',
-        };
-    }
-
-    /**
-     * Deterministic 0-100 journey value, banded by phase so progress bars sit in
-     * a plausible range for the phase, but vary case-to-case (stable per case).
-     */
-    private function journeyFor(string $phase, int $caseId): int
-    {
-        $jitter = $caseId % 20; // 0..19, stable
-
-        return match ($phase) {
-            self::PHASE_RECOVERY => 90 + ($caseId % 11),   // 90..100
-            self::PHASE_PROCEDURE => 45 + $jitter,          // 45..64
-            default => 5 + ($caseId % 26),                  // 5..30
         };
     }
 
@@ -293,7 +268,7 @@ class CaseManagementService
             'SELECT l.name AS location, COUNT(DISTINCT r.room_id) AS total
              FROM prod.rooms r
              JOIN prod.locations l ON l.location_id = r.location_id
-             WHERE r.is_deleted = false AND r.active_status = true AND r.type = \'OR\'
+             WHERE r.is_deleted = false
                AND l.is_deleted = false
              GROUP BY l.name
              ORDER BY l.name'
@@ -301,27 +276,27 @@ class CaseManagementService
 
         // In-use = rooms currently hosting an active (Procedure-phase) case.
         $caseLocations = DB::select(
-            'SELECT l.name AS location, oc.room_id, oc.case_id
+            'SELECT l.name AS location, oc.room_id, r.name AS room
              FROM prod.or_cases oc
              JOIN prod.rooms r     ON r.room_id = oc.room_id
              JOIN prod.locations l ON l.location_id = oc.location_id
-             WHERE oc.is_deleted = false AND r.is_deleted = false AND r.active_status = true AND r.type = \'OR\' AND l.is_deleted = false
+             WHERE oc.is_deleted = false
                AND oc.surgery_date = ?',
             [$anchor]
         );
 
         // Map active rooms (Procedure phase) by their case id for accurate inUse.
-        $activeCaseIds = [];
+        $activeRoomNames = [];
         foreach ($procedures as $proc) {
             if (($proc['phase'] ?? null) === self::PHASE_PROCEDURE) {
-                $activeCaseIds[$proc['id']] = true;
+                $activeRoomNames[(string) $proc['location']] = true;
             }
         }
 
         $inUseByLocation = [];
         foreach ($caseLocations as $cl) {
             $loc = (string) $cl->location;
-            if (isset($activeCaseIds[$cl->case_id])) {
+            if (isset($activeRoomNames[(string) $cl->room])) {
                 $inUseByLocation[$loc][(int) $cl->room_id] = true;
             }
         }
