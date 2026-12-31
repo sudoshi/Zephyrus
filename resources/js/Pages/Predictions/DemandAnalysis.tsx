@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Head } from '@inertiajs/react';
 import {
     ComposedChart,
@@ -13,10 +13,55 @@ import {
 } from 'recharts';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
 import PageContentLayout from '@/Components/Common/PageContentLayout';
-import DateRangeSelector from '@/Components/Common/DateRangeSelector';
-import LineChart from '@/Components/Dashboard/Charts/LineChart';
-import BarChart from '@/Components/Dashboard/Charts/BarChart';
+import { BarChart } from '@/Components/Dashboard/Charts/BarChart';
+import { chartToken } from '@/Components/Dashboard/Charts/chartTokens';
 import { Section, MetricGrid, Panel, EmptyState, metric } from '@/Components/system';
+
+interface DemandMetrics {
+    projectedVolume?: number | null;
+    currentVolume?: number | null;
+    projectedDeltaPct?: number | null;
+    growthRatePct?: number | null;
+    seasonalityScore?: number | null;
+    seasonalityLabel?: string | null;
+    peakMonth?: string | null;
+    modelAccuracyPct?: number | null;
+}
+
+interface DemandPoint {
+    label: string;
+    actual?: number | null;
+    forecast?: number | null;
+    lower?: number | null;
+    upper?: number | null;
+}
+
+interface ServiceDemand {
+    service: string;
+    current: number;
+    projected: number;
+}
+
+interface DemandAnalysisProps {
+    metrics?: DemandMetrics;
+    series?: DemandPoint[];
+    byService?: ServiceDemand[];
+    hasData?: boolean;
+    projectionMethod?: string | null;
+}
+
+const SERIES_LABELS: Record<string, string> = {
+    actual: 'Actual',
+    forecast: 'Forecast',
+    upper: 'Upper bound',
+    lower: 'Lower bound',
+};
+
+const formatPercent = (value: number | null | undefined): string =>
+    typeof value === 'number' ? `${value > 0 ? '+' : ''}${value.toFixed(1)}%` : 'Not recorded';
+
+const tooltipFormatter = (value: number | null | undefined, name: string): [string | null, string | null] =>
+    value == null ? [null, null] : [`${value} cases`, SERIES_LABELS[name] ?? name];
 import { useDarkMode } from '@/hooks/useDarkMode';
 
 // Demand Analysis rebuilt on the gold-standard design system: the KPI wall is one
@@ -30,42 +75,39 @@ const DemandAnalysis = ({
     byService = [],
     hasData = false,
     projectionMethod = '',
-}) => {
-    const [selectedService, setSelectedService] = useState('all');
+}: DemandAnalysisProps) => {
     const [isDarkMode] = useDarkMode();
 
-    // Match the surrounding card surface so the lower-band area "cuts out" the
-    // bottom of the upper band, leaving a shaded confidence interval (same
-    // technique as Components/CommandCenter/ForecastCurve).
-    const panelFill = isDarkMode ? '#1E293B' : '#FFFFFF';
-    const axisColor = isDarkMode ? '#CBD5E1' : '#475569';
-    const gridColor = isDarkMode ? '#334155' : '#E2E8F0';
+    // The lower-band area is filled with the panel surface so it cuts the
+    // bottom out of the upper band, leaving a shaded confidence interval.
+    const panelFill = chartToken('surface', isDarkMode);
+    const axisColor = chartToken('text-secondary', isDarkMode);
+    const gridColor = chartToken('border', isDarkMode);
+    const infoColor = chartToken('info', isDarkMode);
+    const successColor = chartToken('success', isDarkMode);
 
-    // Seasonal-patterns panel reuses the single-value LineChart format.
-    const seasonalSeries = useMemo(
-        () =>
-            (series || [])
-                .filter((p) => p.actual !== null && p.actual !== undefined)
-                .map((p) => ({ month: p.label, value: p.actual })),
-        [series]
+    const recordedMonths = useMemo(
+        () => series.filter((point): point is DemandPoint & { actual: number } => typeof point.actual === 'number'),
+        [series],
     );
+    const peakVolume = recordedMonths.reduce((peak, point) => Math.max(peak, point.actual), 0);
 
     // Growth-analysis: current vs projected monthly demand per service.
     const growthData = useMemo(
         () => ({
-            labels: (byService || []).map((s) => s.service),
+            labels: byService.map((row) => row.service),
             datasets: [
                 {
                     label: 'Current',
-                    data: (byService || []).map((s) => s.current),
-                    backgroundColor: 'var(--info)',
+                    data: byService.map((row) => row.current),
+                    backgroundColor: 'rgb(var(--color-healthcare-info))',
                     borderRadius: 4,
                     barPercentage: 0.6,
                 },
                 {
                     label: 'Projected',
-                    data: (byService || []).map((s) => s.projected),
-                    backgroundColor: 'var(--success)',
+                    data: byService.map((row) => row.projected),
+                    backgroundColor: 'rgb(var(--color-healthcare-success))',
                     borderRadius: 4,
                     barPercentage: 0.6,
                 },
@@ -78,28 +120,11 @@ const DemandAnalysis = ({
     // present, otherwise the projected value). Only emitted when ≥2 points exist —
     // never fabricated.
     const volumeTrajectory = useMemo(() => {
-        const pts = (series || [])
-            .map((p) => {
-                const v = p.forecast ?? p.actual;
-                return typeof v === 'number' ? v : null;
-            })
-            .filter((v) => v !== null);
-        return pts.length >= 2 ? pts : null;
+        const points = series
+            .map((point) => point.forecast ?? point.actual)
+            .filter((value): value is number => typeof value === 'number');
+        return points.length >= 2 ? points : null;
     }, [series]);
-
-    const forecastTooltipFormatter = (value, name) => {
-        const labelMap = {
-            actual: 'Actual',
-            forecast: 'Forecast',
-            upper: 'Upper bound',
-            lower: 'Lower bound',
-        };
-        if (value === null || value === undefined) return [null, null];
-        return [`${value} cases`, labelMap[name] || name];
-    };
-
-    const fmtPct = (v) =>
-        typeof v === 'number' ? `${v > 0 ? '+' : ''}${v.toFixed(1)}%` : v;
 
     const growth = Number(metrics.growthRatePct ?? 0);
     const accuracy = Number(metrics.modelAccuracyPct ?? 0);
@@ -114,14 +139,14 @@ const DemandAnalysis = ({
             target: metrics.currentVolume != null ? Number(metrics.currentVolume) : null,
             targetDisplay: metrics.currentVolume != null ? `${Number(metrics.currentVolume).toLocaleString()} current` : null,
             trajectory: volumeTrajectory,
-            caption: `${fmtPct(metrics.projectedDeltaPct)} vs current volume`,
+            caption: `${formatPercent(metrics.projectedDeltaPct)} vs current volume`,
             definition: 'Projected surgical case volume for the forecast horizon.',
         }),
         metric({
             key: 'growth-rate',
             label: 'Growth Rate',
             value: growth,
-            display: fmtPct(growth),
+            display: formatPercent(growth),
             status: growth >= 0 ? 'success' : 'warning',
             caption: 'vs trailing average',
             definition: 'Month-over-month demand growth rate against the trailing average.',
@@ -148,38 +173,19 @@ const DemandAnalysis = ({
         }),
     ];
 
-    const filterControls = (
-        <div className="flex items-center gap-3">
-            <div className="relative">
-                <select
-                    value={selectedService}
-                    onChange={(e) => setSelectedService(e.target.value)}
-                    aria-label="Filter by service"
-                    className="appearance-none rounded-md border-healthcare-border bg-healthcare-surface py-1.5 pl-7 pr-3 text-xs transition-colors duration-300 hover:border-healthcare-info dark:border-healthcare-border-dark dark:bg-healthcare-surface-dark dark:hover:border-healthcare-info-dark"
-                >
-                    <option value="all">All Services</option>
-                    <option value="orthopedics">Orthopedics</option>
-                    <option value="cardiology">Cardiology</option>
-                    <option value="general">General Surgery</option>
-                </select>
-            </div>
-            <DateRangeSelector />
-        </div>
-    );
-
     return (
         <DashboardLayout>
             <Head title="Demand Analysis - ZephyrusOR" />
             <PageContentLayout
                 title="Demand Analysis"
                 subtitle="Analyze and predict surgical service demand patterns"
+                headerContent={null}
             >
                 <div className="flex flex-col gap-5">
                     <Section
                         title="Demand outlook"
                         icon="heroicons:chart-bar"
                         summary={metrics.seasonalityLabel ? `Seasonality: ${metrics.seasonalityLabel}` : 'Projected volume, growth & model fit'}
-                        actions={filterControls}
                     >
                         <MetricGrid metrics={kpiMetrics} />
                     </Section>
@@ -225,7 +231,7 @@ const DemandAnalysis = ({
                                                 }}
                                             />
                                             <Tooltip
-                                                formatter={forecastTooltipFormatter}
+                                                formatter={tooltipFormatter as never}
                                                 contentStyle={{
                                                     backgroundColor: panelFill,
                                                     border: `1px solid ${gridColor}`,
@@ -240,7 +246,7 @@ const DemandAnalysis = ({
                                                 dataKey="upper"
                                                 name="Upper bound"
                                                 stroke="none"
-                                                fill="var(--info)"
+                                                fill={infoColor}
                                                 fillOpacity={0.16}
                                                 connectNulls
                                                 legendType="none"
@@ -259,7 +265,7 @@ const DemandAnalysis = ({
                                                 type="monotone"
                                                 dataKey="actual"
                                                 name="Actual"
-                                                stroke="var(--info)"
+                                                stroke={infoColor}
                                                 strokeWidth={2.5}
                                                 dot={{ r: 3 }}
                                                 connectNulls
@@ -268,7 +274,7 @@ const DemandAnalysis = ({
                                                 type="monotone"
                                                 dataKey="forecast"
                                                 name="Forecast"
-                                                stroke="var(--success)"
+                                                stroke={successColor}
                                                 strokeWidth={2.5}
                                                 strokeDasharray="5 4"
                                                 dot={{ r: 3 }}
@@ -287,16 +293,38 @@ const DemandAnalysis = ({
                         <Section
                             title="Seasonal patterns"
                             icon="heroicons:calendar"
-                            summary="Monthly case volume showing seasonal demand"
+                            summary="Recorded cases by month, against the busiest month"
                         >
                             <Panel className="p-4">
-                                {hasData && seasonalSeries.length > 0 ? (
-                                    <LineChart
-                                        data={seasonalSeries}
-                                        height={350}
-                                        target={metrics.currentVolume ?? 0}
-                                        ariaLabel="Monthly case volume showing seasonal demand patterns"
-                                    />
+                                {hasData && recordedMonths.length > 0 ? (
+                                    <table className="w-full text-left text-sm tabular-nums">
+                                        <thead>
+                                            <tr className="border-b border-healthcare-border last:border-b-0 dark:border-healthcare-border-dark">
+                                                <th scope="col" className="px-3 py-2 text-xs font-medium uppercase tracking-wide text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Month</th>
+                                                <th scope="col" className="px-3 py-2 text-xs font-medium uppercase tracking-wide text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark text-right">Cases</th>
+                                                <th scope="col" className="px-3 py-2 text-xs font-medium uppercase tracking-wide text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">Share of peak month</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {recordedMonths.map((point) => {
+                                                const share = peakVolume > 0 ? Math.round((point.actual / peakVolume) * 100) : 0;
+                                                return (
+                                                    <tr key={point.label} className="border-b border-healthcare-border last:border-b-0 dark:border-healthcare-border-dark">
+                                                        <th scope="row" className="px-3 py-2 text-healthcare-text-primary dark:text-healthcare-text-primary-dark font-medium">{point.label}</th>
+                                                        <td className="px-3 py-2 text-healthcare-text-primary dark:text-healthcare-text-primary-dark text-right">{point.actual.toLocaleString()}</td>
+                                                        <td className="px-3 py-2 text-healthcare-text-primary dark:text-healthcare-text-primary-dark">
+                                                            <div className="flex items-center gap-2">
+                                                                <div className="h-2 flex-1 rounded-full border border-healthcare-border bg-healthcare-well shadow-inset dark:border-healthcare-border-dark dark:bg-healthcare-well-dark">
+                                                                    <div className="h-full rounded-full bg-healthcare-info dark:bg-healthcare-info-dark" style={{ width: `${share}%` }} />
+                                                                </div>
+                                                                <span className="w-10 text-right text-xs text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark">{share}%</span>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
                                 ) : (
                                     <EmptyState message="No monthly history to chart" icon="heroicons:calendar" />
                                 )}

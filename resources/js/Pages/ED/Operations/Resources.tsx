@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { Head } from '@inertiajs/react';
 import { Icon } from '@iconify/react';
 import DashboardLayout from '@/Components/Dashboard/DashboardLayout';
@@ -15,7 +15,48 @@ import { SimulatedFieldsNote } from '@/Components/Operations/OperationalDataStat
 
 // Status token name -> the paired text + chip classes (color is never the only
 // signal; every status is rendered alongside a label and an icon).
-const STATUS_STYLES = {
+type ResourceStatus = 'critical' | 'warning' | 'success';
+
+interface Tile {
+    value: number | null;
+    status: string;
+}
+
+interface ResourceSummary {
+    occupancy: Tile & { occupied: number; total: number };
+    availableBeds: Tile & { cleaning: number; blocked: number };
+    nurseCoverage?: (Tile & { present: number; required: number }) | null;
+    equipmentUtilization?: (Tile & { inUse: number; total: number }) | null;
+    boarding?: Tile | null;
+}
+
+interface ResourceRow {
+    id: string | number;
+    category: string;
+    name: string;
+    icon: string;
+    inUse: number;
+    total: number;
+    available: number;
+    utilization: number;
+    status: string;
+}
+
+interface CapacityChart {
+    labels: string[];
+    capacity: number[];
+    demand: number[];
+}
+
+interface ResourcesProps {
+    summary?: ResourceSummary | null;
+    resources?: ResourceRow[];
+    capacityChart?: CapacityChart | null;
+    simulatedFields?: string[];
+    observedAt?: string | null;
+}
+
+const STATUS_STYLES: Record<ResourceStatus, { chip: string; bar: string; icon: string; label: string }> = {
     critical: {
         chip: 'bg-healthcare-critical/15 text-healthcare-critical dark:text-healthcare-critical-dark',
         bar: 'bg-healthcare-critical dark:bg-healthcare-critical-dark',
@@ -36,15 +77,19 @@ const STATUS_STYLES = {
     },
 };
 
-const CATEGORY_META = {
+const CATEGORY_ORDER = ['Rooms', 'Staffing', 'Equipment'];
+
+const CATEGORY_META: Record<string, { icon: string; label: string }> = {
     Rooms: { icon: 'heroicons:building-office-2', label: 'Rooms & Beds' },
     Staffing: { icon: 'heroicons:user-group', label: 'Staffing' },
     Equipment: { icon: 'heroicons:cube', label: 'Equipment' },
 };
 
-const statusStyle = (status) => STATUS_STYLES[status] ?? STATUS_STYLES.success;
+const isResourceStatus = (status: string): status is ResourceStatus => status in STATUS_STYLES;
 
-const StatusBadge = ({ status }) => {
+const statusStyle = (status: string) => (isResourceStatus(status) ? STATUS_STYLES[status] : STATUS_STYLES.success);
+
+const StatusBadge = ({ status }: { status: string }) => {
     const s = statusStyle(status);
     return (
         <span
@@ -56,7 +101,7 @@ const StatusBadge = ({ status }) => {
     );
 };
 
-const UtilizationBar = ({ value, status }) => {
+const UtilizationBar = ({ value, status }: { value: number; status: string }) => {
     const s = statusStyle(status);
     const width = Math.min(100, Math.max(0, value));
     return (
@@ -75,7 +120,7 @@ const UtilizationBar = ({ value, status }) => {
 };
 
 // Map a service status ('success' = healthy) to a four-color status level.
-const kpiStatus = (status) => (status === 'success' ? 'success' : 'warning');
+const kpiStatus = (status: string): 'success' | 'warning' => (status === 'success' ? 'success' : 'warning');
 
 export default function Resources({
     summary = null,
@@ -83,20 +128,17 @@ export default function Resources({
     capacityChart = null,
     simulatedFields = [],
     observedAt = null,
-}) {
+}: ResourcesProps) {
     const hasData = resources.length > 0;
 
     // Group resource rows by category for the table sections.
-    const grouped = useMemo(() => {
-        const order = ['Rooms', 'Staffing', 'Equipment'];
-        const buckets = resources.reduce((acc, row) => {
-            (acc[row.category] = acc[row.category] || []).push(row);
-            return acc;
-        }, {});
-        return order
-            .filter((cat) => buckets[cat]?.length)
-            .map((cat) => ({ category: cat, rows: buckets[cat] }));
-    }, [resources]);
+    const grouped = useMemo(
+        () =>
+            CATEGORY_ORDER
+                .map((category) => ({ category, rows: resources.filter((row) => row.category === category) }))
+                .filter((group) => group.rows.length > 0),
+        [resources],
+    );
 
     const chartData = useMemo(() => {
         if (!capacityChart) return null;
@@ -154,7 +196,7 @@ export default function Resources({
                             unit: '%', status: kpiStatus(summary.nurseCoverage.status),
                             caption: `${summary.nurseCoverage.present} present · ${summary.nurseCoverage.required} required`,
                         }
-                      : { display: '—', status: 'neutral', caption: 'No staffing plan is recorded for this shift' }),
+                      : { display: '—', status: 'neutral' as const, caption: 'No staffing plan is recorded for this shift' }),
                   definition: 'Nurses present against the count required by the recorded staffing plan for this shift.',
               }),
               ...(summary.equipmentUtilization
@@ -217,7 +259,7 @@ export default function Resources({
                                         </thead>
                                         <tbody className="divide-y divide-healthcare-border dark:divide-healthcare-border-dark">
                                             {grouped.map(({ category, rows }) => (
-                                                <React.Fragment key={category}>
+                                                <Fragment key={category}>
                                                     <tr className="bg-healthcare-background dark:bg-healthcare-background-dark">
                                                         <td
                                                             colSpan={5}
@@ -269,7 +311,7 @@ export default function Resources({
                                                             </td>
                                                         </tr>
                                                     ))}
-                                                </React.Fragment>
+                                                </Fragment>
                                             ))}
                                         </tbody>
                                     </table>
