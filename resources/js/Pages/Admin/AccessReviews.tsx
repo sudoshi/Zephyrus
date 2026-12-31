@@ -362,7 +362,7 @@ export default function AccessReviews({ campaigns, selectedCampaign, reviewers, 
  </div>
  </aside>
 
- <main>
+ <div>
  {!selectedCampaign ? (
  <div className="rounded-md border border-dashed border-healthcare-border p-12 text-center dark:border-healthcare-border-dark"><ShieldCheck className="mx-auto h-7 w-7 text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark" /><p className="mt-2 text-sm">Open a campaign to freeze the current privileged-access population.</p></div>
  ) : (
@@ -425,7 +425,7 @@ export default function AccessReviews({ campaigns, selectedCampaign, reviewers, 
  </section>
  </div>
  )}
- </main>
+ </div>
  </div>
  </div>
  </PageContentLayout>
