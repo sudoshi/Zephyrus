@@ -155,8 +155,8 @@ describe('Medication Flow Board', () => {
     const value = board();
     renderBoard(board({ filters: { ...value.filters, lens: 'sepsis', unitId: 1, source: 'cockpit' } }));
 
-    expect(screen.getByRole('link', { name: 'all' })).toHaveAttribute('href', '/pharmacy?unitId=1&source=cockpit');
-    expect(screen.getByRole('link', { name: 'sepsis' })).toHaveAttribute('href', '/pharmacy?lens=sepsis&unitId=1&source=cockpit');
+    expect(screen.getByRole('link', { name: 'All' })).toHaveAttribute('href', '/pharmacy?unitId=1&source=cockpit');
+    expect(screen.getByRole('link', { name: 'Sepsis' })).toHaveAttribute('href', '/pharmacy?lens=sepsis&unitId=1&source=cockpit');
     expect(document.querySelector('input[name="source"]')).toHaveValue('cockpit');
   });
 

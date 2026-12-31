@@ -187,10 +187,15 @@ class ResourceManagementService
             ? $census['staffed_beds']
             : max($physicalTotal, $active['count'], 1);
 
-        $occupied = $census['occupied'] > 0 ? $census['occupied'] : $physOccupied;
+        // Occupied and available come from the same source. A snapshot that
+        // reports nobody in a bed is not used for occupancy, so its available
+        // count is not used either: beside the physical occupied count it would
+        // show the same beds as both occupied and open.
+        $censusCounted = $census['occupied'] > 0;
+        $occupied = $censusCounted ? $census['occupied'] : $physOccupied;
         $blocked = $census['blocked'] > 0 ? $census['blocked'] : $blockedBeds;
 
-        $available = $census['available'] > 0
+        $available = $censusCounted && $census['available'] > 0
             ? $census['available']
             : max(0, $total - $occupied - $cleaning - $blocked);
         if ($available === 0 && $availableBeds > 0) {
@@ -317,7 +322,11 @@ class ResourceManagementService
         $rows = [];
         foreach (self::STAFF_ROLES as $role => [$label, $icon]) {
             if (isset($staffing[$role])) {
-                $rows[] = $this->resourceRow('staff-'.$role, $label, 'Staffing', $icon, $staffing[$role]['present'], $staffing[$role]['required']);
+                $row = $this->resourceRow('staff-'.$role, $label, 'Staffing', $icon, $staffing[$role]['present'], $staffing[$role]['required']);
+                // A role is judged on coverage, as in the summary: everyone
+                // required being present is covered, not a critical load.
+                $row['status'] = $this->coverageStatus($staffing[$role]['present'], $staffing[$role]['required']);
+                $rows[] = $row;
             }
         }
 
@@ -369,7 +378,7 @@ class ResourceManagementService
                 'present' => $nurses['present'],
                 'required' => $nurses['required'],
                 // Coverage below demand is worse.
-                'status' => $nurseCoverage >= 100 ? 'success' : ($nurseCoverage >= 85 ? 'warning' : 'critical'),
+                'status' => $this->coverageStatus($nurses['present'], $nurses['required']),
             ],
             'equipmentUtilization' => $eqUtil === null ? null : [
                 'value' => $eqUtil,
@@ -457,6 +466,20 @@ class ResourceManagementService
             'utilization' => $utilization,
             'status' => $this->thresholdStatus($utilization),
         ];
+    }
+
+    /**
+     * Staffing status from coverage: present against required. Covered at
+     * 100%, a warning from 85%, critical below that.
+     */
+    private function coverageStatus(int $present, int $required): string
+    {
+        if ($required <= 0) {
+            return 'success';
+        }
+        $coverage = (int) round($present / $required * 100);
+
+        return $coverage >= 100 ? 'success' : ($coverage >= 85 ? 'warning' : 'critical');
     }
 
     /**

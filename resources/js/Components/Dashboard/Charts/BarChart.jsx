@@ -9,6 +9,8 @@ import {
     Tooltip,
     Legend
 } from 'chart.js';
+import { useDarkMode } from '@/hooks/useDarkMode';
+import { chartToken, resolveChartColor } from './chartTokens';
 
 ChartJS.register(
     CategoryScale,
@@ -19,20 +21,21 @@ ChartJS.register(
     Legend
 );
 
-const defaultOptions = {
+const buildDefaultOptions = (isDark) => ({
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
         legend: {
-            display: false
+            display: false,
+            labels: { color: chartToken('text-secondary', isDark), font: { size: 12 } }
         },
         tooltip: {
             mode: 'index',
             intersect: false,
-            backgroundColor: 'rgb(var(--color-healthcare-background))',
-            titleColor: 'rgb(var(--color-healthcare-text-primary))',
-            bodyColor: 'rgb(var(--color-healthcare-text-secondary))',
-            borderColor: 'rgb(var(--color-healthcare-border))',
+            backgroundColor: chartToken('background', isDark),
+            titleColor: chartToken('text-primary', isDark),
+            bodyColor: chartToken('text-secondary', isDark),
+            borderColor: chartToken('border', isDark),
             borderWidth: 1,
             padding: 12,
             bodySpacing: 8,
@@ -58,7 +61,7 @@ const defaultOptions = {
                 drawBorder: false
             },
             ticks: {
-                color: 'rgb(var(--color-healthcare-text-secondary))',
+                color: chartToken('text-secondary', isDark),
                 font: {
                     size: 12
                 }
@@ -66,11 +69,11 @@ const defaultOptions = {
         },
         y: {
             grid: {
-                color: 'rgba(var(--color-healthcare-border), 0.1)',
+                color: chartToken('border', isDark),
                 drawBorder: false
             },
             ticks: {
-                color: 'rgb(var(--color-healthcare-text-secondary))',
+                color: chartToken('text-secondary', isDark),
                 font: {
                     size: 12
                 },
@@ -79,15 +82,32 @@ const defaultOptions = {
             beginAtZero: true
         }
     }
-};
+});
+
+// Pages pass dataset colours as token references; a canvas needs real colours.
+const resolveDatasets = (data, isDark) => ({
+    ...data,
+    datasets: (data?.datasets ?? []).map((dataset) => ({
+        ...dataset,
+        backgroundColor: Array.isArray(dataset.backgroundColor)
+            ? dataset.backgroundColor.map((color) => resolveChartColor(color, isDark))
+            : resolveChartColor(dataset.backgroundColor, isDark),
+        borderColor: resolveChartColor(dataset.borderColor, isDark),
+    })),
+});
 
 export const BarChart = ({ data, options = {} }) => {
+    const [isDarkMode] = useDarkMode();
+    const defaultOptions = buildDefaultOptions(isDarkMode);
     const chartOptions = {
         ...defaultOptions,
         ...options,
         plugins: {
             ...defaultOptions.plugins,
-            ...options.plugins
+            ...options.plugins,
+            // A page that only turns the legend on keeps the themed label colour.
+            legend: { ...defaultOptions.plugins.legend, ...options.plugins?.legend,
+                labels: { ...defaultOptions.plugins.legend.labels, ...options.plugins?.legend?.labels } }
         },
         scales: {
             ...defaultOptions.scales,
@@ -95,7 +115,7 @@ export const BarChart = ({ data, options = {} }) => {
         }
     };
 
-    return <Bar data={data} options={chartOptions} />;
+    return <Bar data={resolveDatasets(data, isDarkMode)} options={chartOptions} />;
 };
 
 export default BarChart;

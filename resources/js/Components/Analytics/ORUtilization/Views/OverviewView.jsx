@@ -52,6 +52,8 @@ const OverviewView = ({ data, derivedMetrics }) => {
 
   return (
     <div>
+      {/* Each card below is its own titled surface, so it sits directly in this
+          panel: a subpanel around a card drew a third frame and a second title. */}
       <Panel title="OR Utilization Overview" className="mb-4">
         <p className="text-healthcare-text-secondary dark:text-healthcare-text-secondary-dark mb-4">
           Comprehensive view of operating room utilization metrics and opportunities for {getSelectedLocationName()}.
@@ -59,38 +61,38 @@ const OverviewView = ({ data, derivedMetrics }) => {
         
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
           {efficiencyMetrics && (
-            <Panel isSubpanel={true} dropLightIntensity="medium" title="Efficiency Metrics">
+            <div>
               <EfficiencyMetricsCard {...efficiencyMetrics} />
-            </Panel>
+            </div>
           )}
           
           {opportunityMetrics && (
-            <Panel isSubpanel={true} dropLightIntensity="medium" title="Opportunity Metrics">
+            <div>
               <OpportunityMetricsCard {...opportunityMetrics} />
-            </Panel>
+            </div>
           )}
         </div>
         
-        <Panel isSubpanel={true} dropLightIntensity="medium" title="Utilization Trends" className="mb-4">
+        <div className="mb-4">
           <UtilizationTrendsCard 
             trendsData={trendsData}
             comparisonTrendsData={[]}
             showComparison={false}
           />
-        </Panel>
+        </div>
         
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <Panel isSubpanel={true} dropLightIntensity="medium" title="Specialty Distribution">
+          <div>
             <SpecialtyDistributionCard 
               specialtyData={data?.specialties || {}}
             />
-          </Panel>
+          </div>
           
-          <Panel isSubpanel={true} dropLightIntensity="medium" title="Room Utilization">
+          <div>
             <RoomUtilizationCard 
               roomData={roomData}
             />
-          </Panel>
+          </div>
         </div>
       </Panel>
     </div>

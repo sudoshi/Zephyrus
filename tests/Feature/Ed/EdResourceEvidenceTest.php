@@ -49,6 +49,42 @@ final class EdResourceEvidenceTest extends TestCase
         $this->assertSame(['value' => 75, 'present' => 9, 'required' => 12, 'status' => 'critical'], $coverage);
     }
 
+    public function test_a_fully_present_role_is_covered_not_critical(): void
+    {
+        $this->plan('rn', 'day', required: 9, scheduled: 9, actual: 9);
+        $this->plan('provider', 'day', required: 3, scheduled: 3, actual: 2);
+
+        $page = app(ResourceManagementService::class)->build();
+        $rows = collect($page['resources'])->where('category', 'Staffing')->keyBy('id');
+
+        // The row and the summary tile use one rule.
+        $this->assertSame('success', $rows['staff-rn']['status']);
+        $this->assertSame('success', $page['summary']['nurseCoverage']['status']);
+        // 2 of 3 present is 67% coverage.
+        $this->assertSame('critical', $rows['staff-provider']['status']);
+    }
+
+    public function test_open_beds_never_overlap_occupied_beds_when_the_snapshot_counts_nobody(): void
+    {
+        // A later snapshot that records no patients but every bed open, beside
+        // a bed table that shows 6 occupied and 2 being cleaned.
+        DB::table('prod.census_snapshots')->insert([
+            'unit_id' => 1, 'staffed_beds' => 40, 'occupied' => 0, 'available' => 40, 'blocked' => 0, 'captured_at' => now()->subMinutes(5),
+        ]);
+        foreach (range(1, 40) as $n) {
+            DB::table('prod.beds')->insert([
+                'unit_id' => 1, 'label' => "ED-{$n}", 'status' => $n <= 6 ? 'occupied' : ($n <= 8 ? 'dirty' : 'available'),
+            ]);
+        }
+
+        $summary = app(ResourceManagementService::class)->build()['summary'];
+
+        $this->assertSame(6, $summary['occupancy']['occupied']);
+        $this->assertSame(32, $summary['availableBeds']['value']);
+        $this->assertSame(2, $summary['availableBeds']['cleaning']);
+        $this->assertLessThanOrEqual(40, $summary['occupancy']['occupied'] + $summary['availableBeds']['value'] + $summary['availableBeds']['cleaning']);
+    }
+
     public function test_the_page_time_is_when_the_census_was_observed(): void
     {
         $this->assertSame('2026-12-23T11:40:00+00:00', app(ResourceManagementService::class)->build()['observedAt']);
