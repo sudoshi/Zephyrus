@@ -165,7 +165,7 @@ class UtilizationForecastService
             $ym = (string) $r->ym;
             $history[] = [
                 'ym' => $ym,
-                'label' => Carbon::createFromFormat('Y-m', $ym)->format('M Y'),
+                'label' => Carbon::createFromFormat('!Y-m', $ym)->format('M Y'),
                 'util' => round((float) ($r->util ?? 0), 1),
                 'cases' => $caseByMonth[$ym] ?? 0,
             ];
@@ -268,7 +268,7 @@ class UtilizationForecastService
         }
 
         $lastYm = $n > 0 ? $history[$n - 1]['ym'] : Carbon::today()->format('Y-m');
-        $cursor = Carbon::createFromFormat('Y-m', $lastYm)->startOfMonth();
+        $cursor = Carbon::createFromFormat('!Y-m', $lastYm)->startOfMonth();
 
         for ($k = 1; $k <= $horizon; $k++) {
             $x = $n - 1 + $k;

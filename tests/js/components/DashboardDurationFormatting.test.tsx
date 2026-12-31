@@ -28,14 +28,14 @@ describe('dashboard duration formatting', () => {
   it('keeps Last Month turnover formatting through its drill-down', () => {
     render(<LastMonthSection />);
 
-    expect(screen.getByText('31 min 0 sec')).toBeInTheDocument();
+    expect(screen.getByText('31 min')).toBeInTheDocument();
     const turnoverButton = screen.getByText('Average Room Turnover').closest('button');
     expect(turnoverButton).not.toBeNull();
     fireEvent.click(turnoverButton!);
 
     expect(screen.getByRole('heading', { name: 'Average Room Turnover Details' })).toBeInTheDocument();
-    expect(screen.getByText('33 min 0 sec')).toBeInTheDocument();
-    expect(screen.getByText('-2 min 0 sec')).toBeInTheDocument();
+    expect(screen.getByText('33 min')).toBeInTheDocument();
+    expect(screen.getByText('-2 min')).toBeInTheDocument();
   });
 
   it('does not reinterpret compound units as elapsed time', () => {
@@ -63,7 +63,7 @@ describe('dashboard duration formatting', () => {
     expect(screen.getByText('+2 patients/min')).toBeInTheDocument();
   });
 
-  it('rounds duration changes once at the whole-second boundary', () => {
+  it('rounds duration changes once at the whole-minute boundary', () => {
     render(
       <DrillDownModal
         isOpen
@@ -72,7 +72,7 @@ describe('dashboard duration formatting', () => {
           key: 'turnover',
           label: 'Turnover',
           value: 61.50834,
-          display: '1 hr 1 min 31 sec',
+          display: '1 hr 2 min',
           unit: 'min',
           status: 'warning',
           target: null,
@@ -84,14 +84,14 @@ describe('dashboard duration formatting', () => {
       />,
     );
 
-    expect(screen.getByText('+31 min 31 sec')).toBeInTheDocument();
+    expect(screen.getByText('+32 min')).toBeInTheDocument();
   });
 
   it('renders Month-to-Date turnover summaries as decomposed durations', () => {
     render(<MonthToDateSection />);
 
-    expect(screen.getByText('32 min 0 sec')).toBeInTheDocument();
-    expect(screen.getByText('22 min 0 sec')).toBeInTheDocument();
-    expect(screen.getByText('1 hr 8 min 0 sec')).toBeInTheDocument();
+    expect(screen.getByText('32 min')).toBeInTheDocument();
+    expect(screen.getByText('22 min')).toBeInTheDocument();
+    expect(screen.getByText('1 hr 8 min')).toBeInTheDocument();
   });
 });

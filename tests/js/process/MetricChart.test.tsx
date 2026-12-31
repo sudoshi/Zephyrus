@@ -32,8 +32,8 @@ describe('MetricChart duration formatting', () => {
       </MetricChart>,
     );
 
-    expect(screen.getByTestId('metric-chart-y-axis')).toHaveTextContent('1 hr 1 min 30 sec');
+    expect(screen.getByTestId('metric-chart-y-axis')).toHaveTextContent('1 hr 2 min');
     expect(screen.getByTestId('metric-chart-y-axis')).toHaveAttribute('data-width', '108');
-    expect(screen.getByTestId('metric-chart-tooltip')).toHaveTextContent('1 hr 1 min 30 sec');
+    expect(screen.getByTestId('metric-chart-tooltip')).toHaveTextContent('1 hr 2 min');
   });
 });

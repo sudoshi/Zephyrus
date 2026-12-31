@@ -92,6 +92,24 @@ describe('Staffing Office opened for one unit', () => {
   });
 });
 
+describe('Staffing Office when coverage is unknown', () => {
+  it('reads unit risk and gap as unknown, not zero, and puts the work above the roster', () => {
+    window.history.replaceState({}, '', '/staffing');
+    const data = { ...overview, metrics: { ...overview.metrics, coverage_pct: null }, coverage: { ...overview.coverage, coverage_pct: null } };
+    vi.mocked(useStaffingOverview).mockReturnValue({ data, isLoading: false, isError: false, refetch: vi.fn() } as never);
+    vi.mocked(useStaffingWorkforce).mockReturnValue({ data: undefined, isLoading: true, isError: false } as never);
+    render(<StaffingOffice />);
+
+    const body = document.body.textContent ?? '';
+    for (const label of ['Coverage', 'Units at risk', 'Gap headcount']) {
+      expect(body).toMatch(new RegExp(`${label}\\W*Unknown`, 'i'));
+    }
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+    expect(headings.indexOf('Gap-mitigation queue')).toBeLessThan(headings.indexOf('Workforce roster'));
+    expect(headings.indexOf('Units at risk')).toBeLessThan(headings.indexOf('Workforce roster'));
+  });
+});
+
 describe('Staffing Office workforce roster', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -157,7 +175,7 @@ describe('Staffing Office workforce roster', () => {
     expect(screen.queryByText('Active people: 2788')).not.toBeInTheDocument();
   });
 
-  it('renders fractional SLA minutes as hours, minutes, and seconds', () => {
+  it('renders fractional SLA minutes as hours and minutes', () => {
     vi.mocked(useStaffingOverview).mockReturnValue({
       data: {
         ...overview,
@@ -214,7 +232,7 @@ describe('Staffing Office workforce roster', () => {
 
     render(<StaffingOffice />);
 
-    expect(screen.getByText(/1 hr 1 min 31 sec remaining/)).toBeInTheDocument();
+    expect(screen.getByText(/1 hr 2 min remaining/)).toBeInTheDocument();
     expect(screen.queryByText(/61\.516666/)).not.toBeInTheDocument();
   });
 });

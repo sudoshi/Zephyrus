@@ -156,9 +156,9 @@ export default function WorklistPage({ title, subtitle, current, requestType, mo
             type="button"
             onClick={handleCreate}
             disabled={createRequest.isPending}
-            className="rounded-md bg-healthcare-primary px-4 py-2 text-sm/[18px] font-semibold text-white hover:opacity-90 disabled:opacity-60"
+            className="rounded-md border border-healthcare-border px-3 py-1.5 text-sm/[18px] font-medium text-healthcare-text-secondary hover:bg-healthcare-hover disabled:opacity-60 dark:border-healthcare-border-dark dark:text-healthcare-text-secondary-dark dark:hover:bg-healthcare-hover-dark"
           >
-            {createRequest.isPending ? 'Creating...' : 'Create sample request'}
+            {createRequest.isPending ? 'Creating...' : 'Create sample request (demo)'}
           </button>
         ) : null}
       </div>
@@ -176,7 +176,7 @@ export default function WorklistPage({ title, subtitle, current, requestType, mo
               </p>
             </div>
           ) : (
-            <EmptyTransportState onCreate={handleCreate} />
+            <EmptyTransportState onCreate={overviewQuery.data?.source.synthetic ? handleCreate : undefined} />
           )
         ) : (
           rows.map((request) => (

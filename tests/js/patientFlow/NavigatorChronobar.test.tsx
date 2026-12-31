@@ -29,7 +29,7 @@ describe('NavigatorChronobar', () => {
     expect(screen.getByRole('slider', { name: /Historical patient flow/ })).toBeInTheDocument();
   });
 
-  it('renders relative replay offsets as hours, minutes, and seconds', () => {
+  it('renders relative replay offsets as hours and minutes', () => {
     const now = Date.parse('2026-07-09T12:00:00Z');
     const current = now + (90 * 60 + 31) * 1_000;
 
@@ -48,7 +48,7 @@ describe('NavigatorChronobar', () => {
       />,
     );
 
-    expect(screen.getByText('Projected · now +1 hr 30 min 31 sec')).toBeInTheDocument();
+    expect(screen.getByText('Projected · now +1 hr 31 min')).toBeInTheDocument();
     expect(screen.queryByText(/1\.5h/)).not.toBeInTheDocument();
   });
 

@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { TransportRequestRow } from '@/Pages/Transport/components';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { EmptyTransportState, TransportRequestRow } from '@/Pages/Transport/components';
 import type { TransportRequest } from '@/features/transport/types';
 
 const request: TransportRequest = {
@@ -50,10 +50,42 @@ const request: TransportRequest = {
 };
 
 describe('TransportRequestRow', () => {
-  it('renders fractional SLA minutes as hours, minutes, and seconds', () => {
+  it('renders fractional SLA minutes as hours and minutes', () => {
     render(<TransportRequestRow request={request} />);
 
-    expect(screen.getByText('1 hr 1 min 31 sec overdue')).toBeInTheDocument();
+    expect(screen.getByText('1 hr 2 min overdue')).toBeInTheDocument();
     expect(screen.queryByText(/61\.516666/)).not.toBeInTheDocument();
+  });
+
+  it('offers the next step directly and keeps stopping outcomes behind a disclosure', () => {
+    const onStatus = vi.fn();
+    const { container } = render(<TransportRequestRow request={request} onStatus={onStatus} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dispatch' }));
+    expect(onStatus).toHaveBeenCalledWith(request, 'dispatched');
+
+    const disclosure = container.querySelector('details');
+    expect(disclosure).not.toBeNull();
+    expect(disclosure).not.toHaveAttribute('open');
+    expect(within(disclosure as HTMLElement).getByText('Stop or escalate')).toBeInTheDocument();
+    const stopping = within(disclosure as HTMLElement).getAllByRole('button', { hidden: true }).map((button) => button.textContent?.trim());
+    expect(stopping).toEqual(['Escalate…', 'Cancel request…', 'Mark failed…']);
+    expect(within(disclosure as HTMLElement).queryByText('Dispatch')).toBeNull();
+  });
+
+  it('shows no disclosure when a request cannot be stopped', () => {
+    const { container } = render(<TransportRequestRow request={{ ...request, allowed_transitions: ['completed'] }} onStatus={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Complete' })).toBeInTheDocument();
+    expect(container.querySelector('details')).toBeNull();
+  });
+});
+
+describe('EmptyTransportState', () => {
+  it('offers a sample request only when the source is synthetic', () => {
+    const { rerender } = render(<EmptyTransportState />);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('New requests appear here as they are raised.')).toBeInTheDocument();
+    rerender(<EmptyTransportState onCreate={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Create sample request (demo)' })).toBeInTheDocument();
   });
 });
