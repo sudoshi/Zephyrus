@@ -11,14 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/**
- * Rolling demo-refresh transport SLA drift (2026-07-20). The refresh re-seeds
- * via CommandCenterDemoSeeder, never OperationalDemoDataService::rollForward,
- * so transport `needed_at` values were frozen at their seed time and every
- * active request eventually drifted past SLA — prod showed 100% overdue. The
- * DemoTuningSeeder SLA refresh now resets them deterministically to a ~20%
- * overdue cohort, matching plausibility_targets.transport_overdue_share_max.
- */
+/** Legacy synthetic queues still need a reset. Current scenarios publish their own deadlines. */
 class TransportSlaRefreshTest extends TestCase
 {
     use RefreshDatabase;
@@ -57,6 +50,24 @@ class TransportSlaRefreshTest extends TestCase
     {
         return collect(app(DemoInvariantService::class)->run(new DemoClock($anchor)))
             ->firstWhere('key', 'plausibility.transport_overdue_share');
+    }
+
+    public function test_tuning_leaves_unrelated_and_retired_transport_deadlines_untouched(): void
+    {
+        $anchor = CarbonImmutable::parse('2026-12-31T00:30:00Z');
+        $this->travelTo($anchor);
+        $this->seedActiveTransport(3, $anchor);
+        $requests = DB::table('prod.transport_requests');
+        (clone $requests)->where('patient_ref', 'sla-drift-0')->update(['requested_by' => 'synthetic-control']);
+        (clone $requests)->where('patient_ref', 'sla-drift-1')->update(['is_deleted' => true]);
+        $before = (clone $requests)->orderBy('patient_ref')->pluck('needed_at');
+
+        $this->seed(DemoTuningSeeder::class);
+
+        $after = (clone $requests)->orderBy('patient_ref')->pluck('needed_at');
+        $this->assertSame($before[0], $after[0]);
+        $this->assertSame($before[1], $after[1]);
+        $this->assertNotSame($before[2], $after[2]);
     }
 
     public function test_tuning_refresh_recovers_a_fully_overdue_transport_queue(): void

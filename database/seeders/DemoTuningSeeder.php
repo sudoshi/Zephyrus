@@ -212,32 +212,25 @@ class DemoTuningSeeder extends Seeder
             WHERE status NOT IN ('completed', 'canceled', 'failed')
         ");
 
-        // Transport deadlines otherwise drift to 100%-overdue: the rolling
-        // refresh re-seeds via CommandCenterDemoSeeder — never
-        // OperationalDemoDataService::rollForward — so nothing resets these
-        // against the moving anchor and every active request eventually breaches
-        // SLA. Reset DETERMINISTICALLY (no random()) so strict demo validation
-        // stays reproducible: every fifth active request, ordered by id, is left
-        // overdue → ~20% breaching, matching the seed-time cohort and the
-        // plausibility_targets.transport_overdue_share_max ceiling. The request
-        // table carries no append-only trigger (only transport_events/commands/
-        // handoff_evidence do), so this UPDATE is sanctioned.
+        // OperationalDemoDataService already assigned the current scenario's
+        // deadlines. Only legacy synthetic requests need an SLA reset here.
+        $anchor = now()->toDateTimeString();
         DB::update("
             WITH ranked AS (
                 SELECT transport_request_id,
                        row_number() OVER (ORDER BY transport_request_id) AS rn
                 FROM prod.transport_requests
-                WHERE completed_at IS NULL
+                WHERE completed_at IS NULL AND requested_by = ? AND NOT is_deleted
             )
             UPDATE prod.transport_requests tr
             SET needed_at = CASE
                     WHEN ranked.rn % 5 = 0
-                        THEN (now() AT TIME ZONE 'UTC') - ((5 + (ranked.rn % 3) * 5)||' minutes')::interval
-                        ELSE (now() AT TIME ZONE 'UTC') + ((15 + (ranked.rn % 4) * 10)||' minutes')::interval
+                        THEN ?::timestamp - ((5 + (ranked.rn % 3) * 5)||' minutes')::interval
+                        ELSE ?::timestamp + ((15 + (ranked.rn % 4) * 10)||' minutes')::interval
                 END
             FROM ranked
             WHERE tr.transport_request_id = ranked.transport_request_id
-        ");
+        ", [OperationalDemoDataService::LEGACY_OWNER, $anchor, $anchor]);
     }
 
     /** 5. Keep only the scenario-owned staffing request targets near the current rehearsal window. */
@@ -245,9 +238,9 @@ class DemoTuningSeeder extends Seeder
     {
         DB::update("
             UPDATE prod.staffing_requests
-            SET needed_by = (now() AT TIME ZONE 'UTC') + ((floor(random()*180) - 30)||' minutes')::interval
+            SET needed_by = ?::timestamp + ((length(role)*17 % 180 - 30)||' minutes')::interval
             WHERE requested_by = ? AND status IN ('requested', 'open', 'sourcing', 'escalated')
-        ", [OperationalDemoDataService::OWNER]);
+        ", [now(), OperationalDemoDataService::OWNER]);
     }
 
     /** 6. Round-robin the four flagship attendings across the anchor day so the board varies. */
